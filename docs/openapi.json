@@ -766,6 +766,72 @@
             }
           }
         }
+      },
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "operationId": "listReceivedServiceOffers",
+        "summary": "Consultar ofertas recibidas vigentes",
+        "description": "Solo TECHNICIAN ACTIVE APPROVED. Technician.id se obtiene de la identidad autenticada. Solo ofertas PENDING dirigidas al técnico, con solicitud PENDING y ahora < expiresAt, usando un único instante de consulta. Al alcanzar expiresAt quedan excluidas aunque todavía figuren PENDING. No exige disponibilidad sin trabajos activos ni vuelve a filtrar especialidad, cobertura o preferredTime para esta lectura. No recibe body ni query; sin paginación ni orden definidos. Devuelve [] sin coincidencias. No incluye dirección exacta, teléfonos, nombres ni datos del cliente. No modifica ofertas, estados ni fechas.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array de ofertas vigentes dirigidas al técnico; vacío cuando no existen coincidencias.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReceivedServiceOffer"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Desafio Bearer."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol distinto de TECHNICIAN o perfil técnico ausente/no APPROVED (/problems/technician-not-approved).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/solicitudes/mias": {
@@ -2089,6 +2155,79 @@
           }
         ],
         "description": "Proyecciones excluyentes por campos presentes. El rol de la sesión determina cuál corresponde. Los campos restringidos se omiten, no se sustituyen por null."
+      },
+      "ReceivedServiceOffer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "description",
+          "neighborhoodId",
+          "neighborhoodName",
+          "preferredTime",
+          "status",
+          "offer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ServiceCategory"
+          },
+          "description": {
+            "type": "string"
+          },
+          "neighborhoodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "neighborhoodName": {
+            "type": "string"
+          },
+          "preferredTime": {
+            "$ref": "#/components/schemas/PreferredTime"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING"
+            ]
+          },
+          "offer": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "status",
+              "createdAt",
+              "expiresAt"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "PENDING"
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "description": "Oferta vigente dirigida al técnico autenticado. Excluye dirección exacta, teléfonos, nombres e identidades del cliente y del técnico. Las fechas pertenecen a la oferta."
       }
     }
   }

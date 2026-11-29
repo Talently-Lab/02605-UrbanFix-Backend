@@ -522,3 +522,162 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
   await caseTest('suspensión concurrente controlada obliga a revalidar la cuenta',
     () => blockedCreation('client-suspension'));
 });
+
+
+test('integración PostgreSQL S5 ofertas recibidas: contrato, aislamiento y consultas', {
+  skip: process.env.URBANFIX_RUN_S5_DB_TESTS !== '1', timeout: 60000,
+}, async t => {
+  const { randomUUID, createHash } = require('node:crypto');
+  const { readFileSync, readdirSync } = require('node:fs');
+  const { join } = require('node:path');
+  const { once } = require('node:events');
+  const { PrismaClient } = require('@prisma/client');
+  const { PrismaPg } = require('@prisma/adapter-pg');
+  const jwt = require('jsonwebtoken');
+  const { createApp } = require('../src/index');
+  const { listReceivedServiceOffers } = require('../src/services/solicitudes.service');
+  const connectionString = validateS5Target(process.env);
+  const writer = new PrismaClient({ adapter: new PrismaPg({ connectionString }), log: [{ emit: 'event', level: 'query' }] });
+  const observer = new PrismaClient({ adapter: new PrismaPg({ connectionString,
+    options: '-c default_transaction_read_only=on -c statement_timeout=5000' }) });
+  let queryCount = 0;let writeCount = 0;
+  writer.$on('query', event => {
+    queryCount++;
+    if (/\b(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP)\b/i.test(event.query)) writeCount++;
+  });
+  const tables = ['user','technician','technicianSpecialty','neighborhood','technicianNeighborhood','serviceRequest','serviceOffer'];
+  const secret = randomUUID();const clientId = randomUUID();const adminId = randomUUID();
+  const technicians = Array.from({ length: 6 }, (_, index) => ({ id: randomUUID(), userId: randomUUID(),
+    approvalStatus: index === 3 ? 'PENDING' : index === 4 ? 'REJECTED' : 'APPROVED' }));
+  const userIds = [clientId,adminId,...technicians.map(row=>row.userId)];
+  const neighborhoodId = randomUUID();const requests = [];const offers = [];
+  const instant = new Date();
+  const fixture = (technician, offerStatus = 'PENDING', requestStatus = 'PENDING', expiresAt = new Date(instant.getTime()+3600000)) => {
+    const request = { id: randomUUID(),clientId,neighborhoodId,category:'GAS',description:'Solicitud exclusiva de ofertas S5.',
+      street:'Calle privada S5',streetNumber:'S/N',preferredTime:'ANY',status:requestStatus,
+      technicianId: requestStatus === 'PENDING' ? null : technician.id };
+    const offer = { id:randomUUID(),requestId:request.id,technicianId:technician.id,status:offerStatus,
+      createdAt:new Date(expiresAt.getTime()-86400000),expiresAt };
+    requests.push(request);offers.push(offer);return {request,offer};
+  };
+  const first = fixture(technicians[0]);const second = fixture(technicians[0]);const other = fixture(technicians[1]);
+  for(const status of ['ACCEPTED','REJECTED','EXPIRED','RELEASED','CANCELLED']) fixture(technicians[0],status);
+  for(const [status,index] of [['ACCEPTED',0],['IN_PROGRESS',1],['COMPLETED',0],['CANCELLED',0]]) fixture(technicians[index],'PENDING',status);
+  const expired = fixture(technicians[0],'PENDING','PENDING',new Date(instant.getTime()-3600000));
+  const fingerprint = async () => observer.$transaction(async tx => {
+    const rows = await Promise.all(tables.map(async model => {
+      const orderBy = model === 'technicianSpecialty' ? [{technicianId:'asc'},{category:'asc'}]
+        : model === 'technicianNeighborhood' ? [{technicianId:'asc'},{neighborhoodId:'asc'}] : {id:'asc'};
+      return [model,await tx[model].findMany({orderBy})];
+    }));
+    return createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+  },{isolationLevel:'RepeatableRead'});
+  let server;let fixturesCommitted = false;
+  const caseTest = (name, action) => t.test(name, async () => {
+    try { await action(); } catch { throw new Error('Falló integración de ofertas S5: ' + name); }
+  });
+  try {
+    const [identity] = await observer.$queryRaw`SELECT current_database() AS database, current_user AS username,
+      current_schema() AS schema, current_setting('transaction_read_only') AS read_only`;
+    assert.deepEqual(identity,{database:S5_DATABASE,username:S5_USER,schema:'public',read_only:'on'});
+    const [role] = await observer.$queryRaw`SELECT rolsuper,rolcreatedb,rolcreaterole,rolbypassrls FROM pg_roles WHERE rolname=current_user`;
+    assert.deepEqual(role,{rolsuper:false,rolcreatedb:false,rolcreaterole:false,rolbypassrls:false});
+    const directory = join(__dirname,'../prisma/migrations');
+    const expected = readdirSync(directory,{withFileTypes:true}).filter(entry=>entry.isDirectory()).map(entry=>({
+      name:entry.name,checksum:createHash('sha256').update(readFileSync(join(directory,entry.name,'migration.sql'))).digest('hex'),
+    })).sort((a,b)=>a.name.localeCompare(b.name));
+    const migrations = await observer.$queryRaw`SELECT migration_name,checksum,finished_at,rolled_back_at,applied_steps_count
+      FROM "_prisma_migrations" ORDER BY migration_name`;
+    assert.deepEqual(migrations.map(row=>({name:row.migration_name,checksum:row.checksum})),expected);
+    assert.ok(migrations.every(row=>row.finished_at && !row.rolled_back_at && row.applied_steps_count>0));
+    for(const model of tables) assert.equal(await observer[model].count(),0,'Destino de integración no vacío');
+    await writer.$transaction(async tx => {
+      await tx.neighborhood.create({data:{id:neighborhoodId,name:'Barrio exclusivo de ofertas S5',comuna:6}});
+      await tx.user.createMany({data:[{id:clientId,role:'CLIENT'},{id:adminId,role:'ADMIN'},
+        ...technicians.map(row=>({id:row.userId,role:'TECHNICIAN'}))].map(user=>({ ...user,
+        name:'Fixture ofertas S5',email:'s5-offers-'+user.id+'@example.test',passwordHash:'fixture-only',
+        phone:user.role==='ADMIN'?null:'+5491123456789',isTestUser:true,
+        accountStatus:user.id===technicians[5].userId?'SUSPENDED':'ACTIVE',
+      }))});
+      await tx.technician.createMany({data:technicians});
+      await tx.technicianSpecialty.createMany({data:technicians.map(row=>({technicianId:row.id,category:'GAS',licenseNumber:'S5-FIXTURE'}))});
+      await tx.technicianNeighborhood.createMany({data:technicians.map(row=>({technicianId:row.id,neighborhoodId}))});
+      await tx.serviceRequest.createMany({data:requests});await tx.serviceOffer.createMany({data:offers});
+    });
+    fixturesCommitted = true;
+    server = createApp({prisma:writer,jwtSecret:secret}).listen(0,'127.0.0.1');await once(server,'listening');
+    const read = async ({userId=technicians[0].userId,role='TECHNICIAN',token}={}) => {
+      const bearer = token === undefined ? jwt.sign({userId,role},secret,{algorithm:'HS256',expiresIn:3600}) : token;
+      return fetch('http://127.0.0.1:'+server.address().port+'/api/solicitudes',{
+        signal:AbortSignal.timeout(10000),headers:bearer===null?{}:{Authorization:'Bearer '+bearer},
+      });
+    };
+    const before = await fingerprint();
+    const writesBeforeGets = writeCount;
+    await caseTest('HTTP real: destinatario, estados, privacidad y técnico con trabajo activo',async () => {
+      const response = await read();assert.equal(response.status,200);const rows = await response.json();
+      assert.deepEqual(rows.map(row=>row.id).sort(),[first.request.id,second.request.id].sort());
+      for(const row of rows) {
+        const expectedOffer = offers.find(offer=>offer.requestId===row.id);
+        assert.deepEqual(row,{id:row.id,category:'GAS',description:'Solicitud exclusiva de ofertas S5.',neighborhoodId,
+          neighborhoodName:'Barrio exclusivo de ofertas S5',preferredTime:'ANY',status:'PENDING',offer:{
+            id:expectedOffer.id,status:'PENDING',createdAt:expectedOffer.createdAt.toISOString(),expiresAt:expectedOffer.expiresAt.toISOString(),
+          }});
+      }
+      const separate = await read({userId:technicians[1].userId});assert.equal(separate.status,200);
+      assert.deepEqual((await separate.json()).map(row=>row.id),[other.request.id]);
+    });
+    await caseTest('HTTP real: autenticación, RBAC y aprobación',async () => {
+      const cases = [[{token:null},401,'authentication-required'],[{token:'invalid'},401,'invalid-token'],
+        [{token:jwt.sign({userId:technicians[0].userId,role:'TECHNICIAN'},secret,{expiresIn:-1})},401,'token-expired'],
+        [{userId:clientId,role:'CLIENT'},403,'forbidden'],[{userId:adminId,role:'ADMIN'},403,'forbidden'],
+        ...[3,4].map(index=>[{userId:technicians[index].userId},403,'technician-not-approved']),
+        [{userId:technicians[5].userId},403,'account-suspended']];
+      for(const [options,status,type] of cases) {
+        const response=await read(options);assert.equal(response.status,status);
+        assert.match(response.headers.get('content-type'),/^application\/problem\+json/);
+        assert.equal((await response.json()).type,'/problems/'+type);
+      }
+    });
+    await caseTest('SQL real: expiresAt -1ms, exacto y +1ms sin actualizar ofertas',async () => {
+      const actor={id:technicians[0].userId,role:'TECHNICIAN',technician:technicians[0]};
+      for(const offset of [-1,0,1]) {
+        const rows=await listReceivedServiceOffers(actor,{prisma:writer,now:()=>new Date(expired.offer.expiresAt.getTime()+offset)});
+        assert.equal(rows.some(row=>row.id===expired.request.id),offset<0);
+      }
+    });
+    await caseTest('SQL real: cero, una y varias ofertas con consultas acotadas',async () => {
+      const counts = [];
+      for(const [index,length] of [[2,0],[1,1],[0,2]]) {
+        const start=queryCount;const response=await read({userId:technicians[index].userId});
+        assert.equal(response.status,200);assert.equal((await response.json()).length,length);
+        const count=queryCount-start;assert.ok(count>0,'Falta instrumentación real');counts.push(count);
+      }
+      assert.equal(counts[1],counts[2],'Consultas deben ser constantes para resultados no vacíos');
+      assert.ok(counts[0]<=counts[1]);
+    });
+    await caseTest('conexión independiente confirma ausencia de escrituras en GET',async () => {
+      assert.equal(await fingerprint(),before);
+      assert.equal(writeCount,writesBeforeGets,'GET no debe emitir sentencias de escritura');
+    });
+  } catch {
+    throw new Error('Falló integración S5 de ofertas recibidas; revisar sin imprimir datos ni errores originales.');
+  } finally {
+    try {
+      if(server) await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+      if(fixturesCommitted) {
+        await writer.$transaction(async tx=>{
+          await tx.serviceOffer.deleteMany({where:{id:{in:offers.map(row=>row.id)}}});
+          await tx.serviceRequest.deleteMany({where:{id:{in:requests.map(row=>row.id)}}});
+          await tx.technicianNeighborhood.deleteMany({where:{technicianId:{in:technicians.map(row=>row.id)}}});
+          await tx.technicianSpecialty.deleteMany({where:{technicianId:{in:technicians.map(row=>row.id)}}});
+          await tx.technician.deleteMany({where:{id:{in:technicians.map(row=>row.id)}}});
+          await tx.user.deleteMany({where:{id:{in:userIds}}});
+          await tx.neighborhood.deleteMany({where:{id:neighborhoodId}});
+        });
+        for(const model of tables) assert.equal(await observer[model].count(),0,'Quedaron fixtures de ofertas S5');
+      }
+    } catch { throw new Error('Limpieza de ofertas S5 pendiente; no resetear ni borrar recursos existentes.'); }
+    finally { await Promise.allSettled([writer.$disconnect(),observer.$disconnect()]); }
+  }
+});

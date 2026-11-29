@@ -1,6 +1,6 @@
 const express = require('express');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
-const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail } = require('../services/solicitudes.service');
+const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers } = require('../services/solicitudes.service');
 const { sendInternalProblem } = require('../lib/internal-problem');
 const { isParserTransportError } = require('../middleware/problem.middleware');
 
@@ -20,6 +20,28 @@ function createSolicitudesRouter({ prisma, jwtSecret }) {
     }
   });
   router.use(handleRequestCreationError);
+  router.get('/', authorize('TECHNICIAN'), async (req, res, next) => {
+    const startedAt = performance.now();
+    const databaseDiagnostics = new Map();
+    try {
+      res.status(200).json(await listReceivedServiceOffers(req.user, { prisma, databaseDiagnostics }));
+    } catch (error) {
+      const context = {
+        method: 'GET', route: '/api/solicitudes', startedAt,
+        databaseOperation: databaseDiagnostics.get(error),
+      };
+      if (res.headersSent) {
+        res.locals.internalProblemContext = context;
+        return next(error);
+      }
+      if (error?.status === 403 && error.type === '/problems/technician-not-approved') {
+        return res.status(403).type('application/problem+json').json({
+          type: error.type, title: 'Aprobación requerida', status: 403, detail: error.message,
+        });
+      }
+      return sendInternalProblem(res, error, context);
+    }
+  });
   router.get('/mias', authorize('CLIENT'), async (req, res, next) => {
     const startedAt = performance.now();
     const databaseDiagnostics = new Map();

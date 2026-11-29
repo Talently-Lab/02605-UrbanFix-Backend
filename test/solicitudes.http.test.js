@@ -498,3 +498,92 @@ for (const failAt of ['user', 'serviceRequest']) {
     }
   });
 }
+
+
+function receivedOfferRow(overrides = {}) {
+  return { id: offerId, technicianId, status: 'PENDING', createdAt: new Date('2026-11-28T12:00:00.000Z'),
+    expiresAt: new Date(Date.now()+86400000), request: detailHttpRow({ status: 'PENDING', technicianId: null }), ...overrides };
+}
+
+async function setupReceivedOffers(t, { user = detailHttpTechnician, rows = [receivedOfferRow()], failAt } = {}) {
+  const queries = [];
+  const prisma = new Proxy({}, { get(target, model) {
+    assert.ok(['user', 'serviceOffer'].includes(model), 'Solo identidad y ofertas');
+    return new Proxy({}, { get(target, operation) {
+      assert.equal(operation, model === 'user' ? 'findUnique' : 'findMany', 'GET solo lee');
+      return async args => {
+        queries.push({ model, operation, args });
+        if (model === failAt) throw new Error('private-db-password Calle privada +5491123456789');
+        if (model === 'user') return user;
+        const where = args.where;
+        return rows.filter(row => row.technicianId === where.technicianId && row.status === where.status &&
+          row.expiresAt > where.expiresAt.gt && row.request.status === where.request.is.status);
+      };
+    } });
+  } });
+  const server = createApp({ prisma, jwtSecret: secret }).listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
+  await once(server, 'listening');
+  const token = jwt.sign({ userId: user?.id ?? clientId, role: 'CLIENT' }, secret, { algorithm: 'HS256', expiresIn: 3600 });
+  return { queries, get: (auth = token) => fetch('http://127.0.0.1:' + server.address().port + '/api/solicitudes',
+    { headers: auth === null ? {} : { Authorization: 'Bearer ' + auth } }) };
+}
+
+test('ofertas HTTP devuelve únicamente contrato y destinatario PENDING vigente', async t => {
+  const valid = receivedOfferRow();
+  const rows = [valid, receivedOfferRow({ technicianId: technicianUserId }), receivedOfferRow({ expiresAt: new Date(0) })];
+  for (const status of ['ACCEPTED','REJECTED','EXPIRED','RELEASED','CANCELLED']) rows.push(receivedOfferRow({ status }));
+  for (const status of ['ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED']) rows.push(receivedOfferRow({ request: detailHttpRow({ status }) }));
+  const f = await setupReceivedOffers(t, { rows }); const response = await f.get();
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), [{ id: requestId, category: 'GAS', description: input.description, neighborhoodId,
+    neighborhoodName: 'Caballito', preferredTime: 'ANY', status: 'PENDING', offer: {
+      id: offerId, status: 'PENDING', createdAt: valid.createdAt.toISOString(), expiresAt: valid.expiresAt.toISOString(),
+    } }]);
+  assert.equal(f.queries.length, 2);
+});
+
+test('ofertas HTTP sin coincidencias devuelve 200 []', async t => {
+  const f = await setupReceivedOffers(t, { rows: [] });const response = await f.get();
+  assert.equal(response.status, 200);assert.deepEqual(await response.json(), []);
+});
+
+for (const [user, type] of [[{ ...detailHttpTechnician, accountStatus: 'SUSPENDED' }, 'account-suspended'],
+  [detailHttpClient, 'forbidden'], [{ ...detailHttpClient, role: 'ADMIN' }, 'forbidden'],
+  [{ ...detailHttpTechnician, technician: null }, 'technician-not-approved'],
+  ...['PENDING','REJECTED'].map(approvalStatus => [{ ...detailHttpTechnician, technician: { id: technicianId, approvalStatus } }, 'technician-not-approved'])]) {
+  test('ofertas HTTP deniega ' + type + ': ' + JSON.stringify(user), async t => {
+    const f = await setupReceivedOffers(t, { user }); const response = await f.get();
+    assert.equal(response.status, 403); assert.equal((await response.json()).type, '/problems/' + type);
+    assert.equal(f.queries.length, 1);
+  });
+}
+
+for (const [token, type] of [[null,'authentication-required'],['bad','invalid-token'],
+  [jwt.sign({ userId: technicianUserId, role: 'TECHNICIAN' }, secret, { expiresIn: -1 }),'token-expired']]) {
+  test('ofertas HTTP autentica antes de consultar: ' + type, async t => {
+    const f = await setupReceivedOffers(t);const response = await f.get(token);
+    assert.equal(response.status, 401);assert.equal((await response.json()).type, '/problems/' + type);
+    assert.match(response.headers.get('www-authenticate'), /^Bearer/);assert.deepEqual(f.queries, []);
+  });
+}
+
+test('ofertas HTTP usuario eliminado devuelve 401', async t => {
+  const f = await setupReceivedOffers(t, { user: null });const response = await f.get();
+  assert.equal(response.status, 401);assert.equal((await response.json()).type, '/problems/invalid-token');
+  assert.equal(f.queries.length, 1);
+});
+
+for (const failAt of ['user','serviceOffer']) {
+  test('ofertas HTTP error sanitizado en ' + failAt, async t => {
+    const logger = t.mock.method(console, 'error', () => {});const f = await setupReceivedOffers(t, { failAt });
+    const response = await f.get(); assert.equal(response.status, 500);
+    assert.match(response.headers.get('content-type'), /^application\/problem\+json/);
+    const body = await response.json();assert.equal(body.type, '/problems/internal-error');
+    const text = logger.mock.calls[0].arguments[0];const log = JSON.parse(text);
+    assert.equal(log.traceId, body.traceId);assert.equal(log.route, '/api/solicitudes');
+    assert.equal(log.method, 'GET');assert.equal(log.modelName, failAt === 'user' ? 'User' : 'ServiceOffer');
+    assert.equal(log.operation, failAt === 'user' ? 'findUnique' : 'findMany');
+    for (const output of [JSON.stringify(body),text]) for (const value of ['private-db-password','Calle privada','+5491123456789',technicianUserId,__dirname]) assert.ok(!output.includes(value));
+  });
+}

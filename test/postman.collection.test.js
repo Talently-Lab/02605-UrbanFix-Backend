@@ -149,3 +149,19 @@ test('scripts Postman detectan filtraciones en búsqueda y detalle por rol sin p
   assert.deepEqual(runResponseScript(detail, { body: active, values: { expectedRole: 'TECHNICIAN' } }).failures, []);
   assert.ok(runResponseScript(detail, { body: { ...active, status: 'COMPLETED' }, values: { expectedRole: 'TECHNICIAN' } }).failures.length > 0);
 });
+
+
+test('Postman ofertas recibidas verifica contrato, roles, privacidad y vigencia sin peticiones', () => {
+  const items = sprint5Items();const item=items.find(entry=>entry.request.method==='GET' && entry.request.url==='{{baseUrl}}/api/solicitudes' && entry.request.auth.type==='bearer');
+  assert.ok(item);assert.ok(item.event.some(event=>event.listen==='prerequest'));
+  assert.ok(items.some(entry=>entry.name==='Ofertas recibidas sin sesión - 401'));
+  assert.ok(items.some(entry=>entry.name==='Ofertas recibidas denegadas a otro rol - 403'));
+  const id='00000000-0000-4000-8000-000000000001';const date=new Date(Date.now()+3600000).toISOString();
+  const row={ id,category:'GAS',description:'Ejemplo',neighborhoodId:id,neighborhoodName:'Caballito',preferredTime:'ANY',status:'PENDING',
+    offer:{ id,status:'PENDING',createdAt:'2026-11-29T12:00:00.000Z',expiresAt:date } };
+  assert.deepEqual(runResponseScript(item,{body:[row]}).failures,[]);
+  assert.deepEqual(runResponseScript(item,{body:[]}).failures,[]);
+  for(const body of [[{...row,clientPhone:'private'}],[{...row,status:'ACCEPTED'}],
+    [{...row,offer:{...row.offer,status:'RELEASED'}}],[{...row,offer:{...row.offer,expiresAt:'2000-01-01T00:00:00.000Z'}}]])
+    assert.ok(runResponseScript(item,{body}).failures.length>0);
+});

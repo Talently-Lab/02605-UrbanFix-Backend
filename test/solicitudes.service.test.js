@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail } = require('../src/services/solicitudes.service');
+const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers } = require('../src/services/solicitudes.service');
 
 const clientId = '11111111-1111-4111-8111-111111111111';
 const technicianId = '22222222-2222-4222-8222-222222222222';
@@ -367,4 +367,62 @@ test('detalle usa una lectura y propaga fallos con diagnóstico controlado', asy
   await assert.rejects(getServiceRequestDetail(requestId, detailClient, { prisma, databaseDiagnostics }), error => error === failure);
   assert.equal(calls, 1);
   assert.deepEqual(databaseDiagnostics.get(failure), { modelName: 'ServiceRequest', operation: 'findFirst' });
+});
+
+
+test('ofertas recibidas usa destinatario, vigencia estricta y proyección contractual con un único reloj', async () => {
+  const queries = [];
+  let clockCalls = 0;
+  const row = { id: offerId, status: 'PENDING', createdAt: issuedAt, expiresAt: new Date(issuedAt.getTime()+86400000),
+    technicianId, request: { id: requestId, category: 'GAS', description: input.description, neighborhoodId,
+      neighborhood: { name: 'Caballito', comuna: 6 }, preferredTime: 'ANY', status: 'PENDING', street: 'private', clientId }, phone: 'private' };
+  const result = await listReceivedServiceOffers(detailTechnician, {
+    prisma: { serviceOffer: { findMany: async args => { queries.push(args); return [row]; } } },
+    now: () => { clockCalls++; return issuedAt; },
+  });
+  assert.equal(clockCalls, 1);
+  assert.deepEqual(queries, [{ where: { technicianId, status: 'PENDING', expiresAt: { gt: issuedAt }, request: { is: { status: 'PENDING' } } },
+    select: { id: true, status: true, createdAt: true, expiresAt: true, request: { select: {
+      id: true, category: true, description: true, neighborhoodId: true, preferredTime: true, status: true,
+      neighborhood: { select: { name: true } },
+    } } } }]);
+  assert.deepEqual(result, [{ id: requestId, category: 'GAS', description: input.description, neighborhoodId,
+    neighborhoodName: 'Caballito', preferredTime: 'ANY', status: 'PENDING',
+    offer: { id: offerId, status: 'PENDING', createdAt: row.createdAt, expiresAt: row.expiresAt } }]);
+});
+
+for (const actor of [{ role: 'CLIENT' }, { role: 'ADMIN' }, { role: 'TECHNICIAN' },
+  { role: 'TECHNICIAN', technician: { id: technicianId, approvalStatus: 'PENDING' } },
+  { role: 'TECHNICIAN', technician: { id: technicianId, approvalStatus: 'REJECTED' } }]) {
+  test('ofertas recibidas deniega antes de consultar: ' + JSON.stringify(actor), async () => {
+    const prisma = new Proxy({}, { get() { assert.fail('No debe consultar'); } });
+    await assert.rejects(listReceivedServiceOffers(actor, { prisma }), error => error.status === 403 &&
+      error.type === (actor.role === 'TECHNICIAN' ? '/problems/technician-not-approved' : '/problems/forbidden'));
+  });
+}
+
+test('ofertas recibidas mantiene una llamada Prisma para cero o muchos resultados', async () => {
+  for (const size of [0, 50]) {
+    let calls = 0;
+    const row = { id: offerId, status: 'PENDING', createdAt: issuedAt, expiresAt: new Date(issuedAt.getTime()+86400000),
+      request: { id: requestId, category: 'GAS', description: input.description, neighborhoodId,
+        neighborhood: { name: 'Caballito' }, preferredTime: 'ANY', status: 'PENDING' } };
+    const prisma = new Proxy({}, { get(target, model) {
+      assert.equal(model, 'serviceOffer');
+      return new Proxy({}, { get(target, operation) {
+        assert.equal(operation, 'findMany');
+        return async () => { calls++; return Array.from({ length: size }, () => row); };
+      } });
+    } });
+    assert.equal((await listReceivedServiceOffers(detailTechnician, { prisma })).length, size);
+    assert.equal(calls, 1);
+  }
+});
+
+test('ofertas recibidas propaga el error original con diagnóstico controlado', async () => {
+  const error = new Error('private'); const diagnostics = new Map();
+  await assert.rejects(listReceivedServiceOffers(detailTechnician, {
+    prisma: { serviceOffer: { findMany: async () => { throw error; } } }, databaseDiagnostics: diagnostics,
+  }), actual => actual === error);
+  assert.deepEqual(diagnostics.get(error), { modelName: 'ServiceOffer', operation: 'findMany' });
 });

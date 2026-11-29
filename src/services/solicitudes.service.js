@@ -158,4 +158,34 @@ async function getServiceRequestDetail(id, actor, { prisma, now = () => new Date
   return result;
 }
 
-module.exports = { createServiceRequest, lockRequestParticipants, listOwnServiceRequests, getServiceRequestDetail };
+async function listReceivedServiceOffers(actor, { prisma, now = () => new Date(), databaseDiagnostics }) {
+  if (actor.role !== 'TECHNICIAN') {
+    throw requestError(403, 'forbidden', 'Tu rol no tiene permiso para realizar esta acción.');
+  }
+  if (!actor.technician?.id || actor.technician.approvalStatus !== 'APPROVED') {
+    throw requestError(403, 'technician-not-approved', 'Tu perfil técnico debe estar aprobado para realizar esta acción.');
+  }
+  const instant = new Date(now());
+  const offers = await databaseOperation(databaseDiagnostics, 'ServiceOffer', 'findMany', () =>
+    prisma.serviceOffer.findMany({
+      where: {
+        technicianId: actor.technician.id, status: 'PENDING', expiresAt: { gt: instant },
+        request: { is: { status: 'PENDING' } },
+      },
+      select: {
+        id: true, status: true, createdAt: true, expiresAt: true,
+        request: { select: {
+          id: true, category: true, description: true, neighborhoodId: true,
+          neighborhood: { select: { name: true } }, preferredTime: true, status: true,
+        } },
+      },
+    }));
+  return offers.map(offer => ({
+    id: offer.request.id, category: offer.request.category, description: offer.request.description,
+    neighborhoodId: offer.request.neighborhoodId, neighborhoodName: offer.request.neighborhood.name,
+    preferredTime: offer.request.preferredTime, status: offer.request.status,
+    offer: { id: offer.id, status: offer.status, createdAt: offer.createdAt, expiresAt: offer.expiresAt },
+  }));
+}
+
+module.exports = { createServiceRequest, lockRequestParticipants, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers };

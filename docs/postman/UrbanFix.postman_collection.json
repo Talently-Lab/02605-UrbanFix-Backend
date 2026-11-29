@@ -1245,6 +1245,200 @@
               }
             }
           ]
+        },
+        {
+          "name": "Ofertas recibidas vigentes",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes",
+            "description": "Requiere TECHNICIAN ACTIVE APPROVED. Solo ofertas dirigidas y vigentes. Sin filtros ni historial de trabajos. No realiza escrituras; no acepta ni rechaza ofertas."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get('expectedRole') !== 'TECHNICIAN') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 200 y ofertas recibidas sin datos restringidos', () => {",
+                  "  ensure(pm.response.code === 200, 'Se esperaba HTTP 200');",
+                  "  const rows=pm.response.json(); ensure(Array.isArray(rows), 'Array requerido');",
+                  "  for (const row of rows) {",
+                  "    keys(row,['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','offer']);",
+                  "    ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "    ensure(categories.includes(row.category) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime) && row.status === 'PENDING', 'Enum inválido');",
+                  "    ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "    keys(row.offer,['id','status','createdAt','expiresAt']);",
+                  "    ensure(uuid(row.offer.id) && row.offer.status === 'PENDING', 'Oferta inválida');",
+                  "    ensure(timestamp(row.offer.createdAt) && timestamp(row.offer.expiresAt) && Date.parse(row.offer.expiresAt) > Date.parse(row.offer.createdAt), 'Vigencia inválida');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ofertas recibidas sin sesión - 401",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes",
+            "description": "No envía Bearer; no crea datos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 401 y RFC 9457 sin datos restringidos', () => {",
+                  "  ensure(pm.response.code === 401, 'HTTP inesperado');",
+                  "  const body=pm.response.json(); keys(body,['type','title','status','detail'],['errors','traceId']);",
+                  "  ensure(body.status === 401 && body.type === '/problems/authentication-required', 'Problema inesperado');",
+                  "  ensure(typeof body.title === 'string' && typeof body.detail === 'string', 'Problema inválido');",
+                  "  ensure((pm.response.headers.get('Content-Type') || '').startsWith('application/problem+json'), 'Content-Type inválido');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ofertas recibidas denegadas a otro rol - 403",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes",
+            "description": "Usar una cuenta ACTIVE del rol configurado; no cambia usuarios ni permisos."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!['CLIENT','ADMIN'].includes(pm.environment.get('expectedRole'))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 403 y RFC 9457 sin datos restringidos', () => {",
+                  "  ensure(pm.response.code === 403, 'HTTP inesperado');",
+                  "  const body=pm.response.json(); keys(body,['type','title','status','detail'],['errors','traceId']);",
+                  "  ensure(body.status === 403 && body.type === '/problems/forbidden', 'Problema inesperado');",
+                  "  ensure(typeof body.title === 'string' && typeof body.detail === 'string', 'Problema inválido');",
+                  "  ensure((pm.response.headers.get('Content-Type') || '').startsWith('application/problem+json'), 'Content-Type inválido');",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

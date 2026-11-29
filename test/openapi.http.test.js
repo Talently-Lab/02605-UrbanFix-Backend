@@ -14,7 +14,7 @@ test('Swagger y OpenAPI públicos describen solo las operaciones implementadas s
   const spec = await response.json();
   assert.equal(spec.openapi, '3.0.3');
   assert.deepEqual(Object.entries(spec.paths).flatMap(([path, methods]) => Object.keys(methods).map(method => `${method} ${path}`)).sort(), [
-    'get /', 'get /api/barrios', 'get /api/especialidades', 'get /api/solicitudes/mias',
+    'get /', 'get /api/barrios', 'get /api/especialidades', 'get /api/solicitudes', 'get /api/solicitudes/mias',
     'get /api/solicitudes/{id}', 'get /api/tecnicos', 'get /api/usuarios/me',
     'patch /api/usuarios/me', 'post /api/auth/login', 'post /api/auth/register', 'post /api/solicitudes',
   ]);
@@ -82,7 +82,7 @@ test('OpenAPI Sprint 5 documenta parámetros, permisos, Location y errores imple
   const creation = spec.paths['/api/solicitudes'].post;
   assert.equal(creation.requestBody.required, true);
   assert.equal(creation.responses['201'].headers.Location.schema.type, 'string');
-  assert.equal(spec.paths['/api/solicitudes'].get, undefined);
+  assert.deepEqual(spec.paths['/api/solicitudes'].get.security, [{ bearerAuth: [] }]);
   assert.equal(spec.paths['/api/solicitudes/mias'].get.parameters, undefined);
   assert.match(spec.info.description, /Sprint 5/);
   assert.match(spec.info.description, /remot/i);
@@ -158,4 +158,23 @@ test('OpenAPI resuelve referencias y conserva schemas, permisos y errores del co
   for (const status of [400, 401, 403, 500]) assert.ok(spec.paths['/api/usuarios/me'].patch.responses[status]);
   assert.equal(spec.paths['/api/barrios'].get.security, undefined);
   assert.equal(schemas.Neighborhood.properties.comuna, undefined);
+});
+
+
+test('OpenAPI ofertas recibidas define contrato estricto, privacidad, vigencia y errores', () => {
+  const spec = require('../docs/openapi.json');const operation = spec.paths['/api/solicitudes'].get;
+  assert.ok(operation);assert.equal(operation.parameters, undefined);assert.equal(operation.requestBody, undefined);
+  assert.deepEqual(Object.keys(operation.responses).map(Number), [200,401,403,500]);
+  assert.match(operation.description, /TECHNICIAN/);assert.match(operation.description, /APPROVED/);
+  assert.match(operation.description, /expiresAt/);
+  const schema = spec.components.schemas.ReceivedServiceOffer;
+  const id = '00000000-0000-4000-8000-000000000001';const date = '2026-11-29T12:00:00.000Z';
+  const row = { id, category: 'GAS', description: 'Ejemplo', neighborhoodId: id, neighborhoodName: 'Caballito',
+    preferredTime: 'ANY', status: 'PENDING', offer: { id, status: 'PENDING', createdAt: date, expiresAt: date } };
+  assert.ok(schemaAccepts(schema,row,spec));
+  for (const field of Object.keys(row)) { const missing = { ...row };delete missing[field];assert.equal(schemaAccepts(schema,missing,spec),false); }
+  for (const field of ['clientId','technicianId','name','phone','clientPhone','address','street']) assert.equal(schemaAccepts(schema,{ ...row,[field]: 'private' },spec),false);
+  for (const status of ['ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED']) assert.equal(schemaAccepts(schema,{ ...row,status },spec),false);
+  for (const status of ['ACCEPTED','REJECTED','EXPIRED','RELEASED','CANCELLED']) assert.equal(schemaAccepts(schema,{ ...row,offer: { ...row.offer,status } },spec),false);
+  assert.equal(schemaAccepts(schema,{ ...row,offer: { ...row.offer,technicianId: id } },spec),false);
 });
