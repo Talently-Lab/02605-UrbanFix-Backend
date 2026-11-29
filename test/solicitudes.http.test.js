@@ -294,3 +294,207 @@ for (const loggerFails of [false, true]) {
     }
   });
 }
+
+const detailHttpClient = { id: clientId, role: 'CLIENT', accountStatus: 'ACTIVE' };
+const detailHttpTechnician = { id: technicianUserId, role: 'TECHNICIAN', accountStatus: 'ACTIVE',
+  technician: { id: technicianId, approvalStatus: 'APPROVED' } };
+
+function detailHttpRow(overrides = {}) {
+  return { ...ownListingRow(), completedAt: null, cancelledAt: null,
+    street: 'Calle privada', streetNumber: '123', floor: null, apartment: null, directions: null,
+    client: { phone: '+5491123456789', email: 'private-client' },
+    technician: { user: { name: 'Técnico aceptado', phone: '+5491198765432', email: 'private-tech' } },
+    offers: [], ...overrides };
+}
+
+function matchesDetailQuery(row, where) {
+  return Object.entries(where).every(([field, condition]) => {
+    if (field === 'OR') return condition.some(branch => matchesDetailQuery(row, branch));
+    if (field === 'offers') return row.offers.some(offer => matchesDetailQuery(offer, condition.some));
+    if (condition && typeof condition === 'object') {
+      if (Object.hasOwn(condition, 'in')) return condition.in.includes(row[field]);
+      if (Object.hasOwn(condition, 'gt')) return row[field] > condition.gt;
+      assert.fail(`Operador de consulta no previsto: ${field}`);
+    }
+    return row[field] === condition;
+  });
+}
+
+async function setupDetail(t, { user = detailHttpClient, rows = [detailHttpRow()], failAt } = {}) {
+  const queries = [];
+  const prisma = new Proxy({}, { get(target, model) {
+    assert.ok(['user', 'serviceRequest'].includes(model));
+    return new Proxy({}, { get(target, operation) {
+      assert.equal(operation, model === 'user' ? 'findUnique' : 'findFirst', 'Solo lecturas de identidad y detalle');
+      return async args => {
+        queries.push({ model, operation, args });
+        if (model === failAt) throw Object.assign(new Error('private-db-password Calle privada +5491123456789'),
+          { meta: { detail: 'private-db-password' } });
+        return model === 'user' ? user : rows.find(row => matchesDetailQuery(row, args.where)) ?? null;
+      };
+    } });
+  } });
+  const server = createApp({ prisma, jwtSecret: secret }).listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
+  await once(server, 'listening');
+  const token = jwt.sign({ userId: user?.id ?? clientId, role: user?.role ?? 'CLIENT' }, secret,
+    { algorithm: 'HS256', expiresIn: 3600 });
+  return { queries, get: (id = requestId, auth = token) => fetch(
+    `http://127.0.0.1:${server.address().port}/api/solicitudes/${id}`,
+    { headers: auth === null ? {} : { Authorization: `Bearer ${auth}` } }) };
+}
+
+function expectedGeneralDetail(row) {
+  return { id: row.id, category: row.category, description: row.description,
+    neighborhoodId: row.neighborhoodId, neighborhoodName: row.neighborhood.name,
+    preferredTime: row.preferredTime, status: row.status, technicianId: row.technicianId,
+    technicianName: row.status === 'PENDING' ? null : 'Técnico aceptado',
+    createdAt: row.createdAt.toISOString(), acceptedAt: row.acceptedAt?.toISOString() ?? null,
+    completedAt: row.completedAt?.toISOString() ?? null, cancelledAt: row.cancelledAt?.toISOString() ?? null };
+}
+
+for (const status of ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+  test(`detalle HTTP CLIENT titular ${status}: contrato y privacidad`, async t => {
+    const row = detailHttpRow({ status, technicianId: status === 'PENDING' ? null : technicianId,
+      acceptedAt: status === 'PENDING' ? null : new Date('2026-11-28T16:00:00Z') });
+    const f = await setupDetail(t, { rows: [row] });
+    const response = await f.get();
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^application\/json/);
+    const expected = expectedGeneralDetail(row);
+    if (status !== 'PENDING') expected.technicianPhone = '+5491198765432';
+    assert.deepEqual(await response.json(), expected);
+    assert.equal(f.queries.length, 2);
+  });
+}
+
+for (const status of ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+  test(`detalle HTTP TECHNICIAN ${status}: contrato y D-043`, async t => {
+    const row = detailHttpRow({ status, technicianId: status === 'PENDING' ? null : technicianId,
+      acceptedAt: status === 'PENDING' ? null : new Date('2026-11-28T16:00:00Z'),
+      completedAt: status === 'COMPLETED' ? new Date('2026-11-28T17:00:00Z') : null,
+      cancelledAt: status === 'CANCELLED' ? new Date('2026-11-28T17:00:00Z') : null,
+      offers: [{ technicianId, status: 'PENDING', expiresAt: new Date('2100-01-01T00:00:00Z') }] });
+    const f = await setupDetail(t, { user: detailHttpTechnician, rows: [row] });
+    const response = await f.get();
+    assert.equal(response.status, 200);
+    const expected = expectedGeneralDetail(row);
+    if (['ACCEPTED', 'IN_PROGRESS'].includes(status)) {
+      expected.address = { street: 'Calle privada', streetNumber: '123', floor: null, apartment: null, directions: null };
+      expected.clientPhone = '+5491123456789';
+    }
+    assert.deepEqual(await response.json(), expected);
+    assert.equal(f.queries.length, 2);
+  });
+}
+
+test('detalle HTTP conserva nulls y oculta datos del técnico sin relación técnica o aceptación', async t => {
+  for (const row of [detailHttpRow({ technician: null }), detailHttpRow({ acceptedAt: null })]) {
+    const f = await setupDetail(t, { rows: [row] });
+    const response = await f.get();
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.technicianName, null);
+    assert.equal(Object.hasOwn(body, 'technicianPhone'), false);
+    assert.equal(body.acceptedAt, row.acceptedAt?.toISOString() ?? null);
+  }
+});
+
+for (const status of ['REJECTED', 'EXPIRED', 'RELEASED', 'CANCELLED', 'ACCEPTED']) {
+  test(`detalle HTTP oferta ${status} no habilita acceso`, async t => {
+    const row = detailHttpRow({ status: 'PENDING', technicianId: null, acceptedAt: null,
+      offers: [{ technicianId, status, expiresAt: new Date('2100-01-01T00:00:00Z') }] });
+    const f = await setupDetail(t, { user: detailHttpTechnician, rows: [row] });
+    const response = await f.get();
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).type, '/problems/not-found');
+  });
+}
+
+test('detalle HTTP oferta PENDING vencida o dirigida a otro técnico no habilita acceso', async t => {
+  for (const offer of [
+    { technicianId, status: 'PENDING', expiresAt: new Date('2000-01-01T00:00:00Z') },
+    { technicianId: clientId, status: 'PENDING', expiresAt: new Date('2100-01-01T00:00:00Z') },
+  ]) {
+    const f = await setupDetail(t, { user: detailHttpTechnician,
+      rows: [detailHttpRow({ status: 'PENDING', technicianId: null, offers: [offer] })] });
+    assert.equal((await f.get()).status, 404);
+  }
+});
+
+test('detalle HTTP 404 idéntico para inexistente, cliente ajeno y técnico sin relación', async t => {
+  const expected = { type: '/problems/not-found', title: 'Recurso no encontrado', status: 404,
+    detail: 'El recurso solicitado no está disponible.' };
+  for (const options of [{ rows: [] }, { rows: [detailHttpRow({ clientId: technicianUserId })] },
+    { user: detailHttpTechnician, rows: [detailHttpRow({ technicianId: clientId })] }]) {
+    const f = await setupDetail(t, options);
+    const response = await f.get();
+    assert.equal(response.status, 404);
+    assert.match(response.headers.get('content-type'), /^application\/problem\+json/);
+    assert.deepEqual(await response.json(), expected);
+  }
+});
+
+test('detalle HTTP UUID incorrecto devuelve 400 sin leer solicitudes', async t => {
+  const f = await setupDetail(t);
+  const response = await f.get('bad');
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.type, '/problems/validation-error');
+  assert.ok(body.errors.some(error => error.field === 'id'));
+  assert.equal(f.queries.length, 1);
+});
+
+for (const [user, type] of [
+  [{ id: clientId, role: 'ADMIN', accountStatus: 'ACTIVE' }, 'forbidden'],
+  [{ ...detailHttpTechnician, technician: null }, 'technician-not-approved'],
+  ...['PENDING', 'REJECTED'].map(approvalStatus => [
+    { ...detailHttpTechnician, technician: { id: technicianId, approvalStatus } }, 'technician-not-approved']),
+  [{ ...detailHttpClient, accountStatus: 'SUSPENDED' }, 'account-suspended'],
+]) {
+  test(`detalle HTTP ${type} precede al UUID inválido: ${JSON.stringify(user)}`, async t => {
+    const f = await setupDetail(t, { user });
+    const response = await f.get('bad');
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).type, `/problems/${type}`);
+    assert.equal(f.queries.length, 1);
+  });
+}
+
+for (const [token, type] of [[null, 'authentication-required'], ['bad', 'invalid-token'], [sign({ expiresIn: -1 }), 'token-expired']]) {
+  test(`detalle HTTP ${type} no consulta Prisma`, async t => {
+    const f = await setupDetail(t);
+    const response = await f.get('bad', token);
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).type, `/problems/${type}`);
+    assert.match(response.headers.get('www-authenticate'), /^Bearer realm="urbanfix"/);
+    assert.deepEqual(f.queries, []);
+  });
+}
+
+for (const failAt of ['user', 'serviceRequest']) {
+  test(`detalle HTTP fallo ${failAt} no filtra datos en respuesta ni diagnóstico`, async t => {
+    const logger = t.mock.method(console, 'error', () => {});
+    const f = await setupDetail(t, { failAt });
+    const response = await f.get();
+    assert.equal(response.status, 500);
+    assert.match(response.headers.get('content-type'), /^application\/problem\+json/);
+    const body = await response.json();
+    assert.equal(body.type, '/problems/internal-error');
+    const text = logger.mock.calls[0].arguments[0];
+    const log = JSON.parse(text);
+    assert.equal(log.traceId, body.traceId);
+    assert.match(body.traceId, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/);
+    if (failAt === 'serviceRequest') {
+      assert.equal(log.route, '/api/solicitudes/:id');
+      assert.equal(log.method, 'GET');
+      assert.equal(log.modelName, 'ServiceRequest');
+      assert.equal(log.operation, 'findFirst');
+    }
+    for (const output of [JSON.stringify(body), text]) {
+      for (const secret of ['private-db-password', 'Calle privada', '+5491123456789', clientId, requestId, __dirname]) {
+        assert.ok(!output.includes(secret));
+      }
+    }
+  });
+}

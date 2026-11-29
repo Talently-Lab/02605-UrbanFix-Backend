@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createServiceRequest, listOwnServiceRequests } = require('../src/services/solicitudes.service');
+const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail } = require('../src/services/solicitudes.service');
 
 const clientId = '11111111-1111-4111-8111-111111111111';
 const technicianId = '22222222-2222-4222-8222-222222222222';
@@ -216,4 +216,155 @@ test('listado propaga el error original con diagnóstico controlado', async () =
   const prisma = { serviceRequest: { findMany: async () => { throw failure; } } };
   await assert.rejects(listOwnServiceRequests(clientId, { prisma, databaseDiagnostics }), error => error === failure);
   assert.deepEqual(databaseDiagnostics.get(failure), { modelName: 'ServiceRequest', operation: 'findMany' });
+});
+
+const detailClient = { id: clientId, role: 'CLIENT', accountStatus: 'ACTIVE' };
+const detailTechnician = { id: technicianUserId, role: 'TECHNICIAN', accountStatus: 'ACTIVE',
+  technician: { id: technicianId, approvalStatus: 'APPROVED' } };
+
+function detailRow(overrides = {}) {
+  return { ...listingRow(), completedAt: null, cancelledAt: null,
+    street: 'Calle privada', streetNumber: 'S/N', floor: null, apartment: null, directions: null,
+    client: { phone: '+5491123456789', email: 'private' },
+    technician: { user: { name: 'Técnico aceptado', phone: '+5491198765432', passwordHash: 'private' } },
+    ...overrides };
+}
+
+function detailDatabase(row) {
+  const queries = [];
+  const prisma = new Proxy({}, { get(target, model) {
+    assert.equal(model, 'serviceRequest');
+    return new Proxy({}, { get(target, operation) {
+      assert.equal(operation, 'findFirst', 'Detalle solo puede leer solicitudes');
+      return async args => { queries.push(args); return row; };
+    } });
+  } });
+  return { prisma, queries, now: () => new Date(issuedAt) };
+}
+
+test('detalle CLIENT incorpora titularidad y proyección explícita sin dirección ni datos del cliente', async () => {
+  const f = detailDatabase(detailRow());
+  const result = await getServiceRequestDetail(requestId, detailClient, f);
+  assert.deepEqual(f.queries, [{ where: { id: requestId, clientId }, select: {
+    id: true, category: true, description: true, neighborhoodId: true, neighborhood: { select: { name: true } },
+    preferredTime: true, status: true, technicianId: true, createdAt: true, acceptedAt: true, completedAt: true, cancelledAt: true,
+    technician: { select: { user: { select: { name: true, phone: true } } } },
+  } }]);
+  assert.deepEqual(result, { id: requestId, category: 'GAS', description: 'a'.repeat(20), neighborhoodId,
+    neighborhoodName: 'Caballito', preferredTime: 'ANY', status: 'ACCEPTED', technicianId,
+    technicianName: 'Técnico aceptado', technicianPhone: '+5491198765432', createdAt: issuedAt,
+    acceptedAt: issuedAt, completedAt: null, cancelledAt: null });
+});
+
+test('detalle TECHNICIAN incorpora asignación o solicitud PENDING con oferta vigente usando Technician.id', async () => {
+  const f = detailDatabase(detailRow());
+  await getServiceRequestDetail(requestId, detailTechnician, f);
+  assert.deepEqual(f.queries[0].where, { id: requestId, OR: [
+    { technicianId, status: { in: ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] } },
+    { status: 'PENDING', offers: { some: { technicianId, status: 'PENDING', expiresAt: { gt: issuedAt } } } },
+  ] });
+  assert.deepEqual(f.queries[0].select, {
+    id: true, category: true, description: true, neighborhoodId: true, neighborhood: { select: { name: true } },
+    preferredTime: true, status: true, technicianId: true, createdAt: true, acceptedAt: true, completedAt: true, cancelledAt: true,
+    technician: { select: { user: { select: { name: true } } } },
+    street: true, streetNumber: true, floor: true, apartment: true, directions: true,
+    client: { select: { phone: true } },
+  });
+  const offerFilter = f.queries[0].where.OR[1].offers.some;
+  for (const status of ['PENDING', 'REJECTED', 'EXPIRED', 'RELEASED', 'CANCELLED', 'ACCEPTED']) {
+    for (const offset of [-1, 0, 1]) {
+      const satisfies = id => id === offerFilter.technicianId && status === offerFilter.status &&
+        new Date(issuedAt.getTime() + offset) > offerFilter.expiresAt.gt;
+      assert.equal(satisfies(technicianId), status === 'PENDING' && offset > 0, `${status} ${offset}ms`);
+      assert.equal(satisfies(clientId), false);
+    }
+  }
+});
+
+for (const status of ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+  for (const assigned of [false, true]) {
+    for (const accepted of [false, true]) {
+      test(`detalle CLIENT privacidad ${status}, asignado=${assigned}, aceptación=${accepted}`, async () => {
+        const row = detailRow({ status, technicianId: assigned ? technicianId : null, acceptedAt: accepted ? issuedAt : null });
+        const result = await getServiceRequestDetail(requestId, detailClient, detailDatabase(row));
+        const visible = status !== 'PENDING' && assigned && accepted;
+        assert.equal(result.technicianName, visible ? 'Técnico aceptado' : null);
+        assert.equal(Object.hasOwn(result, 'technicianPhone'), visible);
+        assert.equal(Object.hasOwn(result, 'address'), false);
+        assert.equal(Object.hasOwn(result, 'clientPhone'), false);
+        assert.equal(result.acceptedAt, row.acceptedAt);
+      });
+    }
+  }
+}
+
+for (const status of ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+  test(`detalle TECHNICIAN proyección y D-043 en ${status}`, async () => {
+    const row = detailRow({ status, technicianId: status === 'PENDING' ? null : technicianId,
+      acceptedAt: status === 'PENDING' ? null : issuedAt,
+      completedAt: status === 'COMPLETED' ? issuedAt : null, cancelledAt: status === 'CANCELLED' ? issuedAt : null });
+    const result = await getServiceRequestDetail(requestId, detailTechnician, detailDatabase(row));
+    const sensitive = ['ACCEPTED', 'IN_PROGRESS'].includes(status);
+    assert.equal(Object.hasOwn(result, 'address'), sensitive);
+    assert.equal(Object.hasOwn(result, 'clientPhone'), sensitive);
+    assert.equal(Object.hasOwn(result, 'technicianPhone'), false);
+    if (sensitive) {
+      assert.deepEqual(result.address, { street: 'Calle privada', streetNumber: 'S/N', floor: null, apartment: null, directions: null });
+      assert.equal(result.clientPhone, '+5491123456789');
+    }
+    assert.equal(result.completedAt, row.completedAt);
+    assert.equal(result.cancelledAt, row.cancelledAt);
+    assert.equal(Object.hasOwn(result, 'client'), false);
+    assert.equal(Object.hasOwn(result, 'offers'), false);
+  });
+}
+
+test('detalle no entrega datos del cliente si la asignación devuelta no coincide con el técnico', async () => {
+  const row = detailRow({ technicianId: clientId });
+  const result = await getServiceRequestDetail(requestId, detailTechnician, detailDatabase(row));
+  assert.equal(Object.hasOwn(result, 'address'), false);
+  assert.equal(Object.hasOwn(result, 'clientPhone'), false);
+});
+
+test('detalle CLIENT sin relación técnica omite teléfono y mantiene nombre null', async () => {
+  const result = await getServiceRequestDetail(requestId, detailClient, detailDatabase(detailRow({ technician: null })));
+  assert.equal(result.technicianName, null);
+  assert.equal(Object.hasOwn(result, 'technicianPhone'), false);
+});
+
+for (const actor of [detailClient, detailTechnician]) {
+  test(`detalle inexistente o invisible para ${actor.role} devuelve el mismo 404`, async () => {
+    const f = detailDatabase(null);
+    await assert.rejects(getServiceRequestDetail(requestId, actor, f), error => error.status === 404 &&
+      error.type === '/problems/not-found' && error.message === 'El recurso solicitado no está disponible.');
+    assert.equal(f.queries.length, 1);
+  });
+}
+
+for (const actor of [{ id: clientId, role: 'ADMIN' },
+  { ...detailTechnician, technician: null },
+  ...['PENDING', 'REJECTED'].map(approvalStatus => ({ ...detailTechnician, technician: { id: technicianId, approvalStatus } })),
+]) {
+  test(`detalle deniega rol/aprobación antes de validar id y sin consultar: ${JSON.stringify(actor)}`, async () => {
+    const f = detailDatabase(null);
+    await assert.rejects(getServiceRequestDetail('bad', actor, f), error => error.status === 403 &&
+      error.type === (actor.role === 'ADMIN' ? '/problems/forbidden' : '/problems/technician-not-approved'));
+    assert.deepEqual(f.queries, []);
+  });
+}
+
+test('detalle id inválido no consulta Prisma', async () => {
+  const f = detailDatabase(null);
+  await assert.rejects(getServiceRequestDetail('bad', detailClient, f), error => error.status === 400);
+  assert.deepEqual(f.queries, []);
+});
+
+test('detalle usa una lectura y propaga fallos con diagnóstico controlado', async () => {
+  const failure = new Error('private detail');
+  const databaseDiagnostics = new Map();
+  let calls = 0;
+  const prisma = { serviceRequest: { findFirst: async () => { calls++; throw failure; } } };
+  await assert.rejects(getServiceRequestDetail(requestId, detailClient, { prisma, databaseDiagnostics }), error => error === failure);
+  assert.equal(calls, 1);
+  assert.deepEqual(databaseDiagnostics.get(failure), { modelName: 'ServiceRequest', operation: 'findFirst' });
 });

@@ -1,4 +1,5 @@
 const { ServiceCategory, PreferredTime } = require('@prisma/client');
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function validateRequestCreation(input) {
   const errors = [];
@@ -10,9 +11,8 @@ function validateRequestCreation(input) {
     for (const field of Object.keys(input)) {
       if (!fields.includes(field)) errors.push({ field, detail: 'Campo no permitido.' });
     }
-    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     for (const field of ['neighborhoodId', 'technicianId']) {
-      if (typeof input[field] !== 'string' || !uuid.test(input[field])) {
+      if (typeof input[field] !== 'string' || !uuidPattern.test(input[field])) {
         errors.push({ field, detail: 'Informá un UUID válido.' });
       }
     }
@@ -44,4 +44,13 @@ function validateRequestCreation(input) {
   };
 }
 
-module.exports = { validateRequestCreation };
+function validateRequestId(id) {
+  if (typeof id !== 'string' || !uuidPattern.test(id)) {
+    throw Object.assign(new Error('Revisá los campos indicados.'), {
+      status: 400, type: '/problems/validation-error', errors: [{ field: 'id', detail: 'Informá un UUID válido.' }],
+    });
+  }
+  return id;
+}
+
+module.exports = { validateRequestCreation, validateRequestId };

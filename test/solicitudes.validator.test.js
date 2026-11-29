@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateRequestCreation } = require('../src/validators/solicitudes.validator');
+const { validateRequestCreation, validateRequestId } = require('../src/validators/solicitudes.validator');
 
 const input = {
   category: 'GAS', neighborhoodId: '11111111-1111-4111-8111-111111111111',
@@ -57,4 +57,17 @@ for (const field of ['clientId', 'phone', 'status', 'createdAt', 'addressLine', 
 
 for (const category of ['ELECTRICITY', 'PLUMBING', 'GAS', 'LOCKSMITH', 'MASONRY']) {
   test(`acepta ${category}`, () => assert.equal(validateRequestCreation({ ...input, category }).category, category));
+}
+
+test('detalle acepta UUID sin convertir el identificador', () => {
+  for (const id of ['abcdef12-3456-4789-abcd-123456789abc', 'ABCDEF12-3456-4789-ABCD-123456789ABC']) {
+    assert.equal(validateRequestId(id), id);
+  }
+});
+
+for (const id of [undefined, null, '', 'mias', 'bad', ' abcdef12-3456-4789-abcd-123456789abc', 123, [], {}]) {
+  test(`detalle rechaza UUID inválido ${JSON.stringify(id)}`, () => {
+    assert.throws(() => validateRequestId(id), error => error.status === 400 &&
+      error.type === '/problems/validation-error' && error.errors.some(item => item.field === 'id'));
+  });
 }

@@ -1,6 +1,6 @@
 const express = require('express');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
-const { createServiceRequest, listOwnServiceRequests } = require('../services/solicitudes.service');
+const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail } = require('../services/solicitudes.service');
 const { sendInternalProblem } = require('../lib/internal-problem');
 const { isParserTransportError } = require('../middleware/problem.middleware');
 
@@ -33,6 +33,36 @@ function createSolicitudesRouter({ prisma, jwtSecret }) {
       if (res.headersSent) {
         res.locals.internalProblemContext = context;
         return next(error);
+      }
+      return sendInternalProblem(res, error, context);
+    }
+  });
+  router.get('/:id', authorize('CLIENT', 'TECHNICIAN'), async (req, res, next) => {
+    const startedAt = performance.now();
+    const databaseDiagnostics = new Map();
+    try {
+      res.status(200).json(await getServiceRequestDetail(req.params.id, req.user, { prisma, databaseDiagnostics }));
+    } catch (error) {
+      const context = {
+        method: 'GET', route: '/api/solicitudes/:id', startedAt,
+        databaseOperation: databaseDiagnostics.get(error),
+      };
+      if (res.headersSent) {
+        res.locals.internalProblemContext = context;
+        return next(error);
+      }
+      const problems = {
+        '/problems/validation-error': { status: 400, title: 'Datos inválidos' },
+        '/problems/forbidden': { status: 403, title: 'Acceso prohibido' },
+        '/problems/technician-not-approved': { status: 403, title: 'Aprobación requerida' },
+        '/problems/not-found': { status: 404, title: 'Recurso no encontrado' },
+      };
+      const problem = problems[error?.type];
+      if (problem && problem.status === error.status) {
+        return res.status(problem.status).type('application/problem+json').json({
+          type: error.type, title: problem.title, status: problem.status, detail: error.message,
+          ...(problem.status === 400 && { errors: error.errors }),
+        });
       }
       return sendInternalProblem(res, error, context);
     }

@@ -1,4 +1,4 @@
-const { validateRequestCreation } = require('../validators/solicitudes.validator');
+const { validateRequestCreation, validateRequestId } = require('../validators/solicitudes.validator');
 const { technicianProfileEligibilityWhere } = require('./tecnicos.service');
 
 function requestError(status, type, message) {
@@ -102,4 +102,60 @@ async function listOwnServiceRequests(clientId, { prisma, databaseDiagnostics })
   }));
 }
 
-module.exports = { createServiceRequest, lockRequestParticipants, listOwnServiceRequests };
+async function getServiceRequestDetail(id, actor, { prisma, now = () => new Date(), databaseDiagnostics }) {
+  if (!['CLIENT', 'TECHNICIAN'].includes(actor.role)) {
+    throw requestError(403, 'forbidden', 'Tu rol no tiene permiso para realizar esta acción.');
+  }
+  const isClient = actor.role === 'CLIENT';
+  if (!isClient && (!actor.technician?.id || actor.technician.approvalStatus !== 'APPROVED')) {
+    throw requestError(403, 'technician-not-approved', 'Tu perfil técnico debe estar aprobado para realizar esta acción.');
+  }
+  validateRequestId(id);
+  const where = isClient ? { id, clientId: actor.id } : {
+    id,
+    OR: [
+      { technicianId: actor.technician.id, status: { in: ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] } },
+      { status: 'PENDING', offers: { some: {
+        technicianId: actor.technician.id, status: 'PENDING', expiresAt: { gt: new Date(now()) },
+      } } },
+    ],
+  };
+  const request = await databaseOperation(databaseDiagnostics, 'ServiceRequest', 'findFirst', () =>
+    prisma.serviceRequest.findFirst({
+      where,
+      select: {
+        id: true, category: true, description: true, neighborhoodId: true, neighborhood: { select: { name: true } },
+        preferredTime: true, status: true, technicianId: true,
+        createdAt: true, acceptedAt: true, completedAt: true, cancelledAt: true,
+        technician: { select: { user: { select: { name: true, ...(isClient && { phone: true }) } } } },
+        ...(!isClient && {
+          street: true, streetNumber: true, floor: true, apartment: true, directions: true,
+          client: { select: { phone: true } },
+        }),
+      },
+    }));
+  if (!request) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
+
+  const technicianVisible = Boolean(request.technicianId && request.acceptedAt &&
+    ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].includes(request.status));
+  const result = {
+    id: request.id, category: request.category, description: request.description,
+    neighborhoodId: request.neighborhoodId, neighborhoodName: request.neighborhood.name,
+    preferredTime: request.preferredTime, status: request.status, technicianId: request.technicianId,
+    technicianName: technicianVisible ? request.technician?.user?.name ?? null : null,
+    createdAt: request.createdAt, acceptedAt: request.acceptedAt, completedAt: request.completedAt, cancelledAt: request.cancelledAt,
+  };
+  if (isClient && technicianVisible && request.technician?.user?.phone != null) {
+    result.technicianPhone = request.technician.user.phone;
+  }
+  if (!isClient && request.technicianId === actor.technician.id && ['ACCEPTED', 'IN_PROGRESS'].includes(request.status)) {
+    result.address = {
+      street: request.street, streetNumber: request.streetNumber, floor: request.floor,
+      apartment: request.apartment, directions: request.directions,
+    };
+    result.clientPhone = request.client.phone;
+  }
+  return result;
+}
+
+module.exports = { createServiceRequest, lockRequestParticipants, listOwnServiceRequests, getServiceRequestDetail };
