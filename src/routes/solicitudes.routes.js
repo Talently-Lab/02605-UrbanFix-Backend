@@ -1,6 +1,6 @@
 const express = require('express');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
-const { createServiceRequest } = require('../services/solicitudes.service');
+const { createServiceRequest, listOwnServiceRequests } = require('../services/solicitudes.service');
 const { sendInternalProblem } = require('../lib/internal-problem');
 const { isParserTransportError } = require('../middleware/problem.middleware');
 
@@ -20,6 +20,23 @@ function createSolicitudesRouter({ prisma, jwtSecret }) {
     }
   });
   router.use(handleRequestCreationError);
+  router.get('/mias', authorize('CLIENT'), async (req, res, next) => {
+    const startedAt = performance.now();
+    const databaseDiagnostics = new Map();
+    try {
+      res.status(200).json(await listOwnServiceRequests(req.user.id, { prisma, databaseDiagnostics }));
+    } catch (error) {
+      const context = {
+        method: 'GET', route: '/api/solicitudes/mias', startedAt,
+        databaseOperation: databaseDiagnostics.get(error),
+      };
+      if (res.headersSent) {
+        res.locals.internalProblemContext = context;
+        return next(error);
+      }
+      return sendInternalProblem(res, error, context);
+    }
+  });
   return router;
 }
 

@@ -168,3 +168,129 @@ for (const failAt of ['accounts.lock', 'technician.lock', 'request.create', 'off
     assert.deepEqual(f.persisted, []);
   });
 }
+
+async function setupListing(t, { user = { id: clientId, role: 'CLIENT', accountStatus: 'ACTIVE' }, rows = [], fail = false } = {}) {
+  const queries = [];
+  const prisma = new Proxy({}, { get(target, model) {
+    assert.ok(['user', 'serviceRequest'].includes(model), 'El listado solo consulta identidad y solicitudes');
+    return new Proxy({}, { get(target, operation) {
+      assert.equal(operation, model === 'user' ? 'findUnique' : 'findMany', 'Solo se permiten lecturas');
+      return async args => {
+        queries.push({ model, operation, args });
+        if (model === 'user') return user;
+        if (fail) throw new Error('private-password-sql');
+        return rows.filter(row => row.clientId === args.where.clientId);
+      };
+    } });
+  } });
+  const server = createApp({ prisma, jwtSecret: secret }).listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
+  await once(server, 'listening');
+  return { queries, get: (token = sign(), suffix = '') => fetch(
+    `http://127.0.0.1:${server.address().port}/api/solicitudes/mias${suffix}`,
+    { headers: token === null ? {} : { Authorization: `Bearer ${token}` } }) };
+}
+
+function ownListingRow(overrides = {}) {
+  return {
+    id: requestId, clientId, category: 'GAS', description: 'a'.repeat(20), neighborhoodId,
+    neighborhood: { name: 'Caballito' }, preferredTime: 'ANY', status: 'ACCEPTED',
+    technicianId, technician: { user: { name: 'Técnico aceptado', phone: 'private' } },
+    createdAt: new Date('2026-11-28T15:00:00.000Z'), acceptedAt: new Date('2026-11-28T16:00:00.000Z'),
+    street: 'private', phone: 'private', passwordHash: 'private', offers: ['private'], ...overrides,
+  };
+}
+
+test('GET mias devuelve exclusivamente solicitudes propias y campos contractuales con fechas UTC', async t => {
+  const f = await setupListing(t, { rows: [ownListingRow(), ownListingRow({ clientId: technicianUserId, id: 'foreign' })] });
+  const response = await f.get(sign(), `?clientId=${technicianUserId}&status=CANCELLED&limit=0`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^application\/json/);
+  assert.deepEqual(await response.json(), [{
+    id: requestId, category: 'GAS', description: 'a'.repeat(20), neighborhoodId, neighborhoodName: 'Caballito',
+    preferredTime: 'ANY', status: 'ACCEPTED', technicianId, technicianName: 'Técnico aceptado',
+    createdAt: '2026-11-28T15:00:00.000Z', acceptedAt: '2026-11-28T16:00:00.000Z',
+  }]);
+  assert.deepEqual(f.queries[1].args.where, { clientId });
+  assert.equal(f.queries.length, 2);
+});
+
+test('GET mias sin solicitudes devuelve 200 []', async t => {
+  const f = await setupListing(t);
+  const response = await f.get();
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), []);
+  assert.equal(f.queries.length, 2);
+});
+
+test('GET mias conserva todos los estados y oculta nombre sin aceptación o asignación', async t => {
+  const states = ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
+  const f = await setupListing(t, { rows: [
+    ...states.map(status => ownListingRow({ status })),
+    ownListingRow({ status: 'CANCELLED', acceptedAt: null }),
+    ownListingRow({ status: 'COMPLETED', technicianId: null, technician: null }),
+  ] });
+  const response = await f.get();
+  assert.equal(response.status, 200);
+  const rows = await response.json();
+  assert.deepEqual(rows.map(row => row.technicianName), [null, ...Array(4).fill('Técnico aceptado'), null, null]);
+  assert.deepEqual(rows.slice(0, 5).map(row => row.status), states);
+  assert.equal(rows[0].acceptedAt, '2026-11-28T16:00:00.000Z', 'No se modifica acceptedAt en PENDING');
+  for (const row of rows) {
+    for (const field of ['phone', 'technicianPhone', 'street', 'clientId', 'offers', 'passwordHash', 'technician']) {
+      assert.ok(!Object.hasOwn(row, field));
+    }
+  }
+});
+
+for (const [token, type] of [[null, 'authentication-required'], ['invalid', 'invalid-token'], [sign({ expiresIn: -1 }), 'token-expired']]) {
+  test(`GET mias ${type} no consulta Prisma`, async t => {
+    const f = await setupListing(t);
+    const response = await f.get(token);
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).type, `/problems/${type}`);
+    assert.match(response.headers.get('www-authenticate'), /^Bearer realm="urbanfix"/);
+    assert.deepEqual(f.queries, []);
+  });
+}
+
+for (const [user, status, type] of [
+  [null, 401, 'invalid-token'],
+  [{ id: clientId, role: 'CLIENT', accountStatus: 'SUSPENDED' }, 403, 'account-suspended'],
+  [{ id: clientId, role: 'TECHNICIAN', accountStatus: 'ACTIVE', technician: { approvalStatus: 'APPROVED' } }, 403, 'forbidden'],
+  [{ id: clientId, role: 'ADMIN', accountStatus: 'ACTIVE' }, 403, 'forbidden'],
+]) {
+  test(`GET mias deniega identidad persistida ${JSON.stringify(user)}`, async t => {
+    const f = await setupListing(t, { user });
+    const response = await f.get();
+    assert.equal(response.status, status);
+    assert.match(response.headers.get('content-type'), /^application\/problem\+json/);
+    assert.equal((await response.json()).type, `/problems/${type}`);
+    assert.equal(f.queries.length, 1);
+  });
+}
+
+for (const loggerFails of [false, true]) {
+  test(`GET mias error sanitizado y contexto GET, loggerFails=${loggerFails}`, async t => {
+    const logger = t.mock.method(console, 'error', () => { if (loggerFails) throw new Error('logger failure'); });
+    const f = await setupListing(t, { fail: true });
+    const response = await f.get();
+    assert.equal(response.status, 500);
+    assert.match(response.headers.get('content-type'), /^application\/problem\+json/);
+    const body = await response.json();
+    assert.equal(body.type, '/problems/internal-error');
+    const text = logger.mock.calls[0].arguments[0];
+    const log = JSON.parse(text);
+    assert.equal(log.traceId, body.traceId);
+    assert.match(body.traceId, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/);
+    assert.equal(log.method, 'GET');
+    assert.equal(log.route, '/api/solicitudes/mias');
+    assert.equal(log.modelName, 'ServiceRequest');
+    assert.equal(log.operation, 'findMany');
+    for (const output of [JSON.stringify(body), text]) {
+      assert.ok(!output.includes('private-password-sql'));
+      assert.ok(!output.includes(clientId));
+      assert.ok(!output.includes(__dirname));
+    }
+  });
+}

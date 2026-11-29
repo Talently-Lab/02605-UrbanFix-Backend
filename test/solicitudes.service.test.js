@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createServiceRequest } = require('../src/services/solicitudes.service');
+const { createServiceRequest, listOwnServiceRequests } = require('../src/services/solicitudes.service');
 
 const clientId = '11111111-1111-4111-8111-111111111111';
 const technicianId = '22222222-2222-4222-8222-222222222222';
@@ -140,4 +140,80 @@ test('opciones explícitas se conservan y el horario no interviene en elegibilid
   assert.equal(data.apartment, 'A');
   assert.equal(data.directions, 'Timbre');
   assert.ok(!JSON.stringify(f.calls.find(call => call.step === 'eligibility').args).includes('preferredTime'));
+});
+
+function listingRow(overrides = {}) {
+  return {
+    id: requestId, category: 'GAS', description: 'a'.repeat(20), neighborhoodId,
+    neighborhood: { name: 'Caballito' }, preferredTime: 'ANY', status: 'ACCEPTED',
+    technicianId, technician: { user: { name: 'Técnico aceptado', phone: 'private' } },
+    createdAt: issuedAt, acceptedAt: issuedAt,
+    street: 'private', phone: 'private', offers: ['private'], clientId,
+    ...overrides,
+  };
+}
+
+test('listado filtra por titular con selección explícita y sin orden, paginación ni filtros de estado', async () => {
+  const queries = [];
+  const prisma = { serviceRequest: { findMany: async args => { queries.push(args); return [listingRow()]; } } };
+  const result = await listOwnServiceRequests(clientId, { prisma });
+  assert.deepEqual(queries, [{
+    where: { clientId },
+    select: {
+      id: true, category: true, description: true, neighborhoodId: true,
+      neighborhood: { select: { name: true } }, preferredTime: true, status: true,
+      technicianId: true, technician: { select: { user: { select: { name: true } } } },
+      createdAt: true, acceptedAt: true,
+    },
+  }]);
+  assert.deepEqual(result, [{
+    id: requestId, category: 'GAS', description: 'a'.repeat(20), neighborhoodId, neighborhoodName: 'Caballito',
+    preferredTime: 'ANY', status: 'ACCEPTED', technicianId, technicianName: 'Técnico aceptado',
+    createdAt: issuedAt, acceptedAt: issuedAt,
+  }]);
+});
+
+for (const status of ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+  for (const assigned of [false, true]) {
+    for (const accepted of [false, true]) {
+      test(`visibilidad del nombre: ${status}, asignado=${assigned}, aceptación=${accepted}`, async () => {
+        const row = listingRow({ status, technicianId: assigned ? technicianId : null, acceptedAt: accepted ? issuedAt : null });
+        const prisma = { serviceRequest: { findMany: async () => [row] } };
+        const [result] = await listOwnServiceRequests(clientId, { prisma });
+        assert.equal(result.technicianName, status !== 'PENDING' && assigned && accepted ? 'Técnico aceptado' : null);
+        assert.equal(result.technicianId, row.technicianId);
+        assert.equal(result.acceptedAt, row.acceptedAt, 'No debe reescribir el historial de acceptedAt');
+      });
+    }
+  }
+}
+
+test('sin relación técnica no intenta obtener el nombre ni utiliza el destinatario de una oferta', async () => {
+  const prisma = { serviceRequest: { findMany: async () => [listingRow({ technician: null })] } };
+  assert.equal((await listOwnServiceRequests(clientId, { prisma }))[0].technicianName, null);
+});
+
+test('listado vacío o de muchos registros mantiene una llamada Prisma de lectura', async () => {
+  for (const count of [0, 1, 100]) {
+    let calls = 0;
+    const prisma = new Proxy({}, { get(target, model) {
+      assert.equal(model, 'serviceRequest');
+      return new Proxy({}, { get(target, operation) {
+        assert.equal(operation, 'findMany');
+        return async () => { calls++; return Array.from({ length: count }, () => listingRow()); };
+      } });
+    } });
+    const result = await listOwnServiceRequests(clientId, { prisma });
+    assert.equal(result.length, count);
+    assert.equal(calls, 1);
+    if (count === 0) assert.deepEqual(result, []);
+  }
+});
+
+test('listado propaga el error original con diagnóstico controlado', async () => {
+  const failure = new Error('private query');
+  const databaseDiagnostics = new Map();
+  const prisma = { serviceRequest: { findMany: async () => { throw failure; } } };
+  await assert.rejects(listOwnServiceRequests(clientId, { prisma, databaseDiagnostics }), error => error === failure);
+  assert.deepEqual(databaseDiagnostics.get(failure), { modelName: 'ServiceRequest', operation: 'findMany' });
 });

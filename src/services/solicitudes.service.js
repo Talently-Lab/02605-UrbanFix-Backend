@@ -80,4 +80,26 @@ async function createServiceRequest(input, clientId, { prisma, now = () => new D
   }, { isolationLevel: 'ReadCommitted' });
 }
 
-module.exports = { createServiceRequest, lockRequestParticipants };
+async function listOwnServiceRequests(clientId, { prisma, databaseDiagnostics }) {
+  const requests = await databaseOperation(databaseDiagnostics, 'ServiceRequest', 'findMany', () =>
+    prisma.serviceRequest.findMany({
+      where: { clientId },
+      select: {
+        id: true, category: true, description: true, neighborhoodId: true,
+        neighborhood: { select: { name: true } }, preferredTime: true, status: true,
+        technicianId: true, technician: { select: { user: { select: { name: true } } } },
+        createdAt: true, acceptedAt: true,
+      },
+    }));
+  return requests.map(request => ({
+    id: request.id, category: request.category, description: request.description,
+    neighborhoodId: request.neighborhoodId, neighborhoodName: request.neighborhood.name,
+    preferredTime: request.preferredTime, status: request.status, technicianId: request.technicianId,
+    technicianName: request.technicianId && request.acceptedAt &&
+      ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].includes(request.status)
+      ? request.technician?.user?.name ?? null : null,
+    createdAt: request.createdAt, acceptedAt: request.acceptedAt,
+  }));
+}
+
+module.exports = { createServiceRequest, lockRequestParticipants, listOwnServiceRequests };

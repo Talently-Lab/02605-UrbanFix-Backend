@@ -65,9 +65,9 @@ test('ADMIN llega al montaje de ambos dominios usando el rol persistido', async 
   assert.equal(fixture.queries(), 2);
 });
 
-test('routers de producción no implementan endpoints de negocio', async t => {
+test('rutas reservadas siguen sin implementar y mias deniega ADMIN', async t => {
   const fixture = await setup(t, 'ADMIN');
-  for (const path of ['/api/admin/usuarios', '/api/solicitudes', '/api/solicitudes/mias']) {
+  for (const path of ['/api/admin/usuarios', '/api/solicitudes']) {
     const response = await fixture.get(path, `Bearer ${sign()}`);
     assert.equal(response.status, 404);
     assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
@@ -76,6 +76,9 @@ test('routers de producción no implementan endpoints de negocio', async t => {
       detail: 'El recurso solicitado no está disponible.',
     });
   }
+  const ownRequests = await fixture.get('/api/solicitudes/mias', `Bearer ${sign()}`);
+  assert.equal(ownRequests.status, 403);
+  assert.equal((await ownRequests.json()).type, '/problems/forbidden');
   assert.equal(fixture.queries(), 3);
   const root = await fixture.get('/');
   assert.equal(root.status, 200);
