@@ -559,7 +559,6 @@ requestId es un UUID opcional. Se envía cuando la búsqueda corresponde a una s
 [
   {
     "id": "00000000-0000-4000-8000-000000000003",
-    "name": "Luis Gómez",
     "specialties": ["ELECTRICITY"],
     "neighborhoods": [
       {
@@ -571,7 +570,9 @@ requestId es un UUID opcional. Se envía cuando la búsqueda corresponde a una s
 ]
 ```
 
-id identifica Technician. name es string. specialties es un array de ServiceCategory. neighborhoods es un array de objetos con id UUID y name string.
+id identifica Technician. specialties es un array de ServiceCategory. neighborhoods es un array de objetos con id UUID y name string.
+
+La búsqueda no devuelve el nombre ni el teléfono del técnico. Conforme a RN-015 y RN-032, el cliente solo puede acceder a estos datos después de que el técnico acepte la solicitud.
 
 Solo aparecen técnicos aprobados, con cuenta activa, que coinciden con el servicio y el barrio y no tienen trabajos ACCEPTED o IN_PROGRESS.
 
