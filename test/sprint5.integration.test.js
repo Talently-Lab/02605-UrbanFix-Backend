@@ -1,0 +1,524 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const S5_DATABASE = 'urbanfix_s5_integration_test';
+const S5_USER = 'urbanfix_s5_integration';
+
+function validateS5Target(env) {
+  const invalid = () => new Error('Destino o habilitación S5 no autorizado');
+  const value = env.URBANFIX_S5_DATABASE_URL;
+  if (env.URBANFIX_RUN_S5_DB_TESTS !== '1' || env.URBANFIX_RUN_DB_TESTS === '1' ||
+      env.URBANFIX_RUN_SEED_DB_TESTS === '1' || typeof value !== 'string' ||
+      !/^postgres(?:ql)?:\/\/[^@/?#\\\s]+@127\.0\.0\.1:55432\/urbanfix_s5_integration_test$/.test(value)) {
+    throw invalid();
+  }
+  let url;
+  try { url = new URL(value); } catch { throw invalid(); }
+  if (!['postgresql:', 'postgres:'].includes(url.protocol) || url.hostname !== '127.0.0.1' ||
+      url.port !== '55432' || url.pathname !== `/${S5_DATABASE}` || url.username !== S5_USER ||
+      !url.password || url.search || url.hash) throw invalid();
+  return value;
+}
+
+test('guardas S5: acepta exclusivamente el destino independiente aprobado', () => {
+  const url = `postgresql://${S5_USER}:fixture@127.0.0.1:55432/${S5_DATABASE}`;
+  assert.equal(validateS5Target({ URBANFIX_RUN_S5_DB_TESTS: '1', URBANFIX_S5_DATABASE_URL: url,
+    DATABASE_URL: 'postgresql://untrusted.invalid/other' }), url);
+});
+
+test('guardas S5: rechaza destino, habilitación o integraciones incompatibles sin revelar la URL', () => {
+  const url = `postgresql://${S5_USER}:fixture@127.0.0.1:55432/${S5_DATABASE}`;
+  const base = { URBANFIX_RUN_S5_DB_TESTS: '1', URBANFIX_S5_DATABASE_URL: url };
+  const cases = [
+    {}, { DATABASE_URL: url, URBANFIX_RUN_S5_DB_TESTS: '1' },
+    { ...base, URBANFIX_RUN_S5_DB_TESTS: '0' },
+    { ...base, URBANFIX_RUN_DB_TESTS: '1' }, { ...base, URBANFIX_RUN_SEED_DB_TESTS: '1' },
+    ...[undefined, '', 'invalid', url.replace('127.0.0.1', 'localhost'), url.replace('55432', '55434'),
+      url.replace(S5_DATABASE, 'urbanfix_s3_test'), url.replace(S5_DATABASE, 'urbanfix_seed_cp3_golden_test'),
+      url.replace(S5_DATABASE, 'urbanfix_seed_cp4_volume_test'), url.replace(S5_USER, 'urbanfix_test'),
+      url.replace('postgresql:', 'https:'), `${url}?host=elsewhere`, `${url}#fragment`,
+    ].map(value => ({ ...base, URBANFIX_S5_DATABASE_URL: value })),
+  ];
+  for (const env of cases) {
+    assert.throws(() => validateS5Target(env), error => error.message === 'Destino o habilitación S5 no autorizado');
+  }
+});
+
+test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia', {
+  skip: process.env.URBANFIX_RUN_S5_DB_TESTS !== '1', timeout: 120000,
+}, async t => {
+  const { randomUUID, createHash } = require('node:crypto');
+  const { readFileSync, readdirSync } = require('node:fs');
+  const { join } = require('node:path');
+  const { once } = require('node:events');
+  const { PrismaClient } = require('@prisma/client');
+  const { PrismaPg } = require('@prisma/adapter-pg');
+  const { Client } = require('pg');
+  const jwt = require('jsonwebtoken');
+  const { createApp } = require('../src/index');
+  const connectionString = validateS5Target(process.env);
+  const writer = new PrismaClient({ adapter: new PrismaPg({ connectionString }),
+    log: [{ emit: 'event', level: 'query' }] });
+  const observer = new PrismaClient({ adapter: new PrismaPg({ connectionString,
+    options: '-c default_transaction_read_only=on -c statement_timeout=5000' }) });
+  let queryCount = 0;
+  writer.$on('query', () => { queryCount++; });
+  const tables = ['user', 'technician', 'technicianSpecialty', 'neighborhood',
+    'technicianNeighborhood', 'serviceRequest', 'serviceOffer'];
+  const secret = randomUUID();
+  let server;
+  let fixturesCommitted = false;
+  const clients = Array.from({ length: 3 }, () => ({ id: randomUUID(), role: 'CLIENT' }));
+  const admin = { id: randomUUID(), role: 'ADMIN' };
+  const suspendedClient = { id: randomUUID(), role: 'CLIENT', accountStatus: 'SUSPENDED' };
+  const technicians = Array.from({ length: 9 }, (_, index) => ({ id: randomUUID(), userId: randomUUID(), index }));
+  const users = [...clients, admin, suspendedClient,
+    ...technicians.map(({ userId }) => ({ id: userId, role: 'TECHNICIAN' }))].map(user => ({
+    ...user, name: `S5 ${user.role}`, email: `s5-${user.id}@example.test`,
+    phone: user.role === 'ADMIN' ? null : '+5491123456789', passwordHash: 's5-integration-fixture',
+    accountStatus: user.accountStatus ?? 'ACTIVE', isTestUser: true,
+  }));
+  users.find(user => user.id === technicians[3].userId).accountStatus = 'SUSPENDED';
+  const userIds = users.map(user => user.id);
+  const neighborhoods = [{ id: randomUUID(), name: 'Caballito', comuna: 6 }, { id: randomUUID(), name: 'Almagro', comuna: 5 }];
+  const historical = new Date('2026-11-20T12:00:00.000Z');
+  const requestData = (overrides = {}) => ({
+    id: randomUUID(), clientId: clients[0].id, technicianId: null, neighborhoodId: neighborhoods[0].id,
+    category: 'GAS', street: 'Calle exclusiva S5', streetNumber: 'S/N', description: 'Solicitud exclusiva de integración S5.',
+    floor: null, apartment: null, directions: null, preferredTime: 'ANY', status: 'PENDING',
+    createdAt: historical, ...overrides,
+  });
+  const pending = requestData();
+  const accepted = requestData({ technicianId: technicians[4].id, status: 'ACCEPTED', acceptedAt: historical });
+  const inProgress = requestData({ clientId: clients[1].id, technicianId: technicians[5].id,
+    status: 'IN_PROGRESS', acceptedAt: historical });
+  const completed = requestData({ technicianId: technicians[0].id, status: 'COMPLETED',
+    acceptedAt: historical, completedAt: historical });
+  const cancelled = requestData({ technicianId: technicians[0].id, status: 'CANCELLED',
+    acceptedAt: historical, cancelledAt: historical });
+  const unaccepted = requestData({ status: 'CANCELLED', cancelledAt: historical });
+  const expired = requestData();
+  const rejected = requestData();
+  const released = requestData();
+  const requests = [pending, accepted, inProgress, completed, cancelled, unaccepted, expired, rejected, released];
+  const offerData = (request, technician, status, expiresAt) => {
+    const createdAt = status === 'PENDING' && !expiresAt ? new Date(Date.now() - 60000) : historical;
+    return { id: randomUUID(), requestId: request.id, technicianId: technician.id, status, createdAt,
+      expiresAt: expiresAt ?? new Date(createdAt.getTime() + 86400000) };
+  };
+  const offers = [offerData(pending, technicians[0], 'PENDING'), offerData(accepted, technicians[4], 'ACCEPTED'),
+    offerData(inProgress, technicians[5], 'ACCEPTED'), offerData(completed, technicians[0], 'ACCEPTED'),
+    offerData(cancelled, technicians[0], 'ACCEPTED'),
+    offerData(expired, technicians[0], 'PENDING', new Date('2026-11-21T12:00:00Z')),
+    offerData(rejected, technicians[0], 'REJECTED'), offerData(released, technicians[0], 'RELEASED')];
+  const payload = { category: 'GAS', neighborhoodId: neighborhoods[0].id, technicianId: technicians[0].id,
+    street: 'Calle exclusiva S5', streetNumber: 'S/N', description: 'Nueva solicitud de integración S5.' };
+  const techActor = index => ({ id: technicians[index].userId, role: 'TECHNICIAN' });
+  const fingerprint = async () => observer.$transaction(async tx => {
+    const data = await Promise.all(tables.map(async model => {
+      const orderBy = model === 'technicianSpecialty' ? [{ technicianId: 'asc' }, { category: 'asc' }]
+        : model === 'technicianNeighborhood' ? [{ technicianId: 'asc' }, { neighborhoodId: 'asc' }] : { id: 'asc' };
+      return [model, await tx[model].findMany({ orderBy })];
+    }));
+    return createHash('sha256').update(JSON.stringify(data)).digest('hex');
+  }, { isolationLevel: 'RepeatableRead' });
+  const startServer = async prisma => {
+    const instance = createApp({ prisma, jwtSecret: secret }).listen(0, '127.0.0.1');
+    await once(instance, 'listening');
+    return instance;
+  };
+  const closeServer = instance => new Promise((resolve, reject) => instance.close(error => error ? reject(error) : resolve()));
+  const send = (path, { actor = clients[0], method = 'GET', body, token, instance = server } = {}) => {
+    const authorization = token === undefined ? jwt.sign({ userId: actor.id, role: actor.role }, secret,
+      { algorithm: 'HS256', expiresIn: 3600 }) : token;
+    return fetch(`http://127.0.0.1:${instance.address().port}/api${path}`, {
+      method, signal: AbortSignal.timeout(10000),
+      headers: { ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(authorization !== null && { Authorization: `Bearer ${authorization}` }) },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  };
+  const read = async (path, options, status = 200) => {
+    const response = await send(path, options);
+    assert.equal(response.status, status);
+    return response.json();
+  };
+  let failed = false;
+  const caseTest = (name, action) => t.test(name, { skip: failed }, async st => {
+    try { await action(st); } catch (error) {
+      failed = true;
+      const code = ['ERR_ASSERTION', 'P2002', 'P2003', 'P2028', 'P2034', '55P03'].includes(error?.code) ? error.code : 'UNEXPECTED';
+      throw new Error(`Falló integración S5: ${name} (${code}). No se imprimen datos ni errores originales.`);
+    }
+  });
+
+  t.after(async () => {
+    try {
+      if (server) await closeServer(server);
+      if (fixturesCommitted) {
+        await writer.$transaction(async tx => {
+          await tx.serviceOffer.deleteMany({ where: { request: { clientId: { in: userIds } } } });
+          await tx.serviceRequest.deleteMany({ where: { clientId: { in: userIds } } });
+          await tx.technicianSpecialty.deleteMany({ where: { technicianId: { in: technicians.map(item => item.id) } } });
+          await tx.technicianNeighborhood.deleteMany({ where: { technicianId: { in: technicians.map(item => item.id) } } });
+          await tx.technician.deleteMany({ where: { id: { in: technicians.map(item => item.id) } } });
+          await tx.user.deleteMany({ where: { id: { in: userIds } } });
+          await tx.neighborhood.deleteMany({ where: { id: { in: neighborhoods.map(item => item.id) } } });
+        });
+        for (const model of tables) assert.equal(await observer[model].count(), 0, 'Quedaron fixtures S5');
+      }
+    } catch {
+      throw new Error('Limpieza S5 pendiente: detenerse sin resetear ni borrar la base.');
+    } finally {
+      await Promise.allSettled([writer.$disconnect(), observer.$disconnect()]);
+    }
+  });
+
+  let prerequisites = false;
+  await caseTest('precondiciones de identidad, aislamiento y migraciones', async () => {
+    const [identity] = await observer.$queryRaw`SELECT current_database() AS database, current_user AS username,
+      current_schema() AS schema, current_setting('transaction_read_only') AS read_only`;
+    assert.deepEqual(identity, { database: S5_DATABASE, username: S5_USER, schema: 'public', read_only: 'on' });
+    const [role] = await observer.$queryRaw`SELECT rolsuper, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname = current_user`;
+    assert.deepEqual(role, { rolsuper: false, rolcreatedb: false, rolcreaterole: false });
+    const directory = join(__dirname, '../prisma/migrations');
+    const expected = readdirSync(directory, { withFileTypes: true }).filter(item => item.isDirectory())
+      .map(item => ({ name: item.name, checksum: createHash('sha256')
+        .update(readFileSync(join(directory, item.name, 'migration.sql'))).digest('hex') }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const migrations = await observer.$queryRaw`SELECT migration_name, checksum, finished_at, rolled_back_at,
+      applied_steps_count FROM "_prisma_migrations" ORDER BY migration_name`;
+    assert.deepEqual(migrations.map(row => ({ name: row.migration_name, checksum: row.checksum })), expected);
+    assert.ok(migrations.every(row => row.finished_at && !row.rolled_back_at && row.applied_steps_count > 0));
+    for (const model of tables) assert.equal(await observer[model].count(), 0, 'La base S5 debe estar vacía');
+    prerequisites = true;
+  });
+  if (!prerequisites) return;
+  await caseTest('fixtures exclusivos, sin seeds', async () => {
+    await writer.$transaction(async tx => {
+      await tx.neighborhood.createMany({ data: neighborhoods });
+      await tx.user.createMany({ data: users });
+      await tx.technician.createMany({ data: technicians.map(({ id, userId, index }) => ({
+        id, userId, approvalStatus: index === 1 ? 'PENDING' : index === 2 ? 'REJECTED' : 'APPROVED',
+      })) });
+      await tx.technicianSpecialty.createMany({ data: technicians.map(({ id, index }) => ({
+        technicianId: id, category: index === 6 ? 'PLUMBING' : 'GAS', licenseNumber: 'S5-FIXTURE',
+      })) });
+      await tx.technicianNeighborhood.createMany({ data: technicians.map(({ id, index }) => ({
+        technicianId: id, neighborhoodId: neighborhoods[index === 7 ? 1 : 0].id,
+      })) });
+      await tx.serviceRequest.createMany({ data: requests });
+      await tx.serviceOffer.createMany({ data: offers });
+    });
+    fixturesCommitted = true;
+    server = await startServer(writer);
+  });
+  if (!fixturesCommitted || !server) return;
+
+  await caseTest('GET técnicos: elegibilidad, disponibilidad y exclusiones por solicitud', async () => {
+    const path = `/tecnicos?category=GAS&neighborhoodId=${neighborhoods[0].id}`;
+    const before = await fingerprint();
+    const rows = await read(path);
+    assert.deepEqual(rows.map(row => row.id).sort(), [technicians[0].id, technicians[8].id].sort());
+    assert.deepEqual(await read(`/tecnicos?category=ELECTRICITY&neighborhoodId=${neighborhoods[0].id}`), []);
+    for (const row of rows) {
+      assert.deepEqual(Object.keys(row).sort(), ['id', 'neighborhoods', 'specialties']);
+    }
+    for (const request of [expired, rejected]) {
+      assert.deepEqual((await read(`${path}&requestId=${request.id}`)).map(row => row.id), [technicians[8].id]);
+    }
+    assert.ok((await read(`${path}&requestId=${released.id}`)).some(row => row.id === technicians[0].id));
+    assert.equal(await fingerprint(), before);
+  });
+
+  await caseTest('GET propios y detalle: titularidad, estados, ofertas y D-043 sin escrituras', async () => {
+    const before = await fingerprint();
+    const own = await read('/solicitudes/mias');
+    assert.deepEqual(own.map(row => row.id).sort(), requests.filter(row => row.clientId === clients[0].id).map(row => row.id).sort());
+    assert.deepEqual(await read('/solicitudes/mias', { actor: clients[2] }), []);
+    for (const row of own) assert.equal(Object.hasOwn(row, 'technicianPhone'), false);
+    for (const request of [pending, accepted, inProgress, completed, cancelled]) {
+      const owner = request.clientId === clients[0].id ? clients[0] : clients[1];
+      const clientDetail = await read(`/solicitudes/${request.id}`, { actor: owner });
+      assert.equal(Object.hasOwn(clientDetail, 'address'), false);
+      assert.equal(Object.hasOwn(clientDetail, 'clientPhone'), false);
+      assert.equal(Object.hasOwn(clientDetail, 'technicianPhone'), request.status !== 'PENDING');
+      const index = request === accepted ? 4 : request === inProgress ? 5 : 0;
+      const detail = await read(`/solicitudes/${request.id}`, { actor: techActor(index) });
+      const active = ['ACCEPTED', 'IN_PROGRESS'].includes(request.status);
+      assert.equal(Object.hasOwn(detail, 'address'), active);
+      assert.equal(Object.hasOwn(detail, 'clientPhone'), active);
+      assert.equal(Object.hasOwn(detail, 'technicianPhone'), false);
+      if (active) {
+        assert.equal(detail.address.floor, null);
+        assert.equal(detail.clientPhone, '+5491123456789');
+      }
+    }
+    const notFound = await read(`/solicitudes/${randomUUID()}`, undefined, 404);
+    assert.deepEqual(await read(`/solicitudes/${pending.id}`, { actor: clients[1] }, 404), notFound);
+    for (const request of [expired, rejected, released]) {
+      assert.deepEqual(await read(`/solicitudes/${request.id}`, { actor: techActor(0) }, 404), notFound);
+    }
+    assert.equal(await fingerprint(), before);
+  });
+
+  await caseTest('autenticación, RBAC, validación y ausencia de escrituras en GET', async () => {
+    const before = await fingerprint();
+    const path = `/tecnicos?category=GAS&neighborhoodId=${neighborhoods[0].id}`;
+    for (const endpoint of [path, '/solicitudes/mias', `/solicitudes/${pending.id}`]) {
+      await read(endpoint, { token: null }, 401);
+      await read(endpoint, { token: 'invalid' }, 401);
+      const token = jwt.sign({ userId: clients[0].id, role: 'CLIENT' }, secret, { algorithm: 'HS256', expiresIn: -1 });
+      await read(endpoint, { token }, 401);
+      await read(endpoint, { actor: suspendedClient }, 403);
+      await read(endpoint, { actor: admin }, 403);
+    }
+    await read(path, { actor: techActor(0) }, 403);
+    await read('/solicitudes/mias', { actor: techActor(0) }, 403);
+    for (const index of [1, 2]) await read(`/solicitudes/${pending.id}`, { actor: techActor(index) }, 403);
+    await read('/solicitudes/bad', undefined, 400);
+    await read('/tecnicos?category=invalid', undefined, 400);
+    assert.equal(await fingerprint(), before);
+  });
+
+  await caseTest('SQL real: límite exacto expiresAt sin persistir EXPIRED', async () => {
+    const { searchEligibleTechnicians } = require('../src/services/tecnicos.service');
+    const { getServiceRequestDetail } = require('../src/services/solicitudes.service');
+    const before = await fingerprint();
+    const boundary = offers.find(offer => offer.requestId === expired.id).expiresAt;
+    const actor = await writer.user.findUnique({ where: { id: technicians[0].userId },
+      select: { id: true, role: true, technician: { select: { id: true, approvalStatus: true } } } });
+    for (const offset of [-1, 0, 1]) {
+      const instant = new Date(boundary.getTime() + offset);
+      const rows = await searchEligibleTechnicians({ category: 'GAS', neighborhoodId: neighborhoods[0].id,
+        requestId: expired.id }, clients[0].id, { prisma: writer, now: instant });
+      assert.equal(rows.some(row => row.id === technicians[0].id), offset < 0);
+      const detail = () => getServiceRequestDetail(expired.id, actor, { prisma: writer, now: () => instant });
+      if (offset < 0) assert.equal((await detail()).id, expired.id);
+      else await assert.rejects(detail(), error => error.status === 404 && error.type === '/problems/not-found');
+    }
+    assert.equal(await fingerprint(), before);
+  });
+
+  await caseTest('SQL real: instrumentación activa y consultas acotadas para cardinalidades existentes', async () => {
+    const before = await fingerprint();
+    let start = queryCount;
+    await writer.neighborhood.count();
+    assert.ok(queryCount > start, 'El adapter debe emitir eventos reales de consulta');
+    const measure = async (path, actor) => {
+      start = queryCount;
+      const rows = await read(path, { actor });
+      const count = queryCount - start;
+      assert.ok(count > 0);
+      return { rows, count };
+    };
+    const empty = await measure('/solicitudes/mias', clients[2]);
+    const one = await measure('/solicitudes/mias', clients[1]);
+    const many = await measure('/solicitudes/mias', clients[0]);
+    assert.equal(empty.rows.length, 0);
+    assert.equal(one.rows.length, 1);
+    assert.ok(many.rows.length > one.rows.length);
+    assert.equal(one.count, many.count, 'El número de SELECT no debe crecer por cada solicitud');
+    assert.ok(empty.count <= many.count);
+    const path = `/tecnicos?category=GAS&neighborhoodId=${neighborhoods[0].id}`;
+    const singleTechnician = await measure(`${path}&requestId=${rejected.id}`, clients[0]);
+    const multipleTechnicians = await measure(`${path}&requestId=${released.id}`, clients[0]);
+    assert.equal(singleTechnician.rows.length, 1);
+    assert.equal(multipleTechnicians.rows.length, 2);
+    assert.equal(singleTechnician.count, multipleTechnicians.count);
+    assert.equal(await fingerprint(), before);
+  });
+
+  await caseTest('POST real: commit observable, relaciones, defaults y 24 horas exactas', async () => {
+    const response = await send('/solicitudes', { method: 'POST', body: payload });
+    assert.equal(response.status, 201);
+    const body = await response.json();
+    assert.equal(response.headers.get('location'), `/api/solicitudes/${body.id}`);
+    assert.deepEqual(Object.keys(body).sort(), ['createdAt', 'id', 'offer', 'status']);
+    assert.deepEqual(Object.keys(body.offer).sort(), ['createdAt', 'expiresAt', 'id', 'status', 'technicianId']);
+    const request = await observer.serviceRequest.findUnique({ where: { id: body.id } });
+    const offer = await observer.serviceOffer.findUnique({ where: { id: body.offer.id } });
+    assert.equal(request.clientId, clients[0].id);
+    assert.equal(request.technicianId, null);
+    assert.equal(request.status, 'PENDING');
+    assert.equal(request.preferredTime, 'ANY');
+    for (const key of ['floor', 'apartment', 'directions', 'acceptedAt', 'completedAt', 'cancelledAt']) assert.equal(request[key], null);
+    assert.equal(offer.requestId, request.id);
+    assert.equal(offer.technicianId, technicians[0].id);
+    assert.equal(offer.status, 'PENDING');
+    assert.equal(offer.createdAt.getTime(), request.createdAt.getTime());
+    assert.equal(offer.expiresAt - offer.createdAt, 86400000);
+  });
+
+  await caseTest('POST inválido o técnico no elegible no deja escrituras', async () => {
+    const before = await fingerprint();
+    for (const [body, status] of [
+      [{ ...payload, clientId: clients[1].id }, 400], [{ ...payload, description: 'short' }, 400],
+      [{ ...payload, technicianId: randomUUID() }, 404], [{ ...payload, neighborhoodId: randomUUID() }, 404],
+      ...[1, 2, 3, 6, 7].map(index => [{ ...payload, technicianId: technicians[index].id }, 409]),
+      ...[4, 5].map(index => [{ ...payload, technicianId: technicians[index].id }, 409]),
+    ]) await read('/solicitudes', { method: 'POST', body }, status);
+    for (const actor of [admin, suspendedClient, techActor(0)]) {
+      await read('/solicitudes', { method: 'POST', body: payload, actor }, 403);
+    }
+    assert.equal(await fingerprint(), before);
+  });
+
+  await caseTest('rollback PostgreSQL real tras fallo de aplicación o FK del adapter', async st => {
+    const logger = st.mock.method(console, 'error', () => {});
+    for (const mode of ['application', 'foreign-key']) {
+      const before = await fingerprint();
+      let createdId;
+      let originalCode;
+      const isolated = new Proxy(writer, { get(target, key) {
+        if (key === '$transaction') return (callback, options) => target.$transaction(tx => {
+          const wrapped = new Proxy(tx, { get(transaction, model) {
+            if (model === 'serviceRequest') return { create: async args => {
+              const row = await transaction.serviceRequest.create(args);
+              createdId = row.id;
+              return row;
+            } };
+            if (model === 'serviceOffer') return { create: async args => {
+              if (mode === 'application') throw new Error('S5 controlled rollback');
+              try {
+                return await transaction.serviceOffer.create({ ...args, data: { ...args.data, technicianId: randomUUID() } });
+              } catch (error) {
+                originalCode = error.code;
+                throw error;
+              }
+            } };
+            const value = Reflect.get(transaction, model, transaction);
+            return typeof value === 'function' ? value.bind(transaction) : value;
+          } });
+          return callback(wrapped);
+        }, options);
+        const value = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      } });
+      const instance = await startServer(isolated);
+      try {
+        const body = await read('/solicitudes', { method: 'POST', body: payload, instance }, 500);
+        assert.equal(body.type, '/problems/internal-error');
+        assert.match(body.traceId, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/);
+        assert.ok(createdId);
+        if (mode === 'foreign-key') assert.equal(originalCode, 'P2003');
+        assert.equal(await observer.serviceRequest.count({ where: { id: createdId } }), 0);
+        assert.equal(await observer.serviceOffer.count({ where: { requestId: createdId } }), 0);
+        assert.equal(await fingerprint(), before);
+      } finally { await closeServer(instance); }
+    }
+    for (const call of logger.mock.calls) {
+      const log = JSON.parse(call.arguments[0]);
+      assert.equal(log.route, '/api/solicitudes');
+      for (const value of [connectionString, payload.street, '+5491123456789', clients[0].id]) {
+        assert.ok(!call.arguments[0].includes(value));
+      }
+    }
+  });
+
+  await caseTest('dos POST concurrentes pueden crear dos ofertas pendientes para el mismo técnico', async () => {
+    const responses = await Promise.all([0, 1].map(() => send('/solicitudes', { method: 'POST', body: payload })));
+    assert.ok(responses.every(response => response.status === 201));
+    const bodies = await Promise.all(responses.map(response => response.json()));
+    assert.notEqual(bodies[0].id, bodies[1].id);
+    for (const body of bodies) {
+      assert.equal(await observer.serviceRequest.count({ where: { id: body.id, status: 'PENDING', technicianId: null } }), 1);
+      assert.equal(await observer.serviceOffer.count({ where: { requestId: body.id, technicianId: technicians[0].id, status: 'PENDING' } }), 1);
+    }
+  });
+
+  const waitForBlock = async pid => {
+    const deadline = Date.now() + 1500;
+    while (Date.now() < deadline) {
+      const [state] = await observer.$queryRaw`SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND ${pid}::int = ANY(pg_blocking_pids(pid))`;
+      if (state.waiting > 0) return;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.fail('No se observó el bloqueo esperado dentro del límite');
+  };
+  const blockedCreation = async mode => {
+    const before = await fingerprint();
+    const blocker = new Client({ connectionString, application_name: 'urbanfix_s5_blocker', statement_timeout: 3000 });
+    let inTransaction = false;
+    let pendingResponse;
+    let activeId;
+    await blocker.connect();
+    try {
+      await blocker.query('BEGIN');
+      inTransaction = true;
+      if (mode === 'client-suspension') {
+        await blocker.query('SELECT "id" FROM "User" WHERE "id" = $1 FOR UPDATE', [clients[0].id]);
+      } else {
+        await blocker.query('SELECT "id" FROM "Technician" WHERE "id" = $1 FOR UPDATE', [technicians[0].id]);
+      }
+      const { rows: [{ pid }] } = await blocker.query('SELECT pg_backend_pid() AS pid');
+      pendingResponse = send('/solicitudes', { method: 'POST', body: payload });
+      await waitForBlock(pid);
+
+      if (mode === 'emission') {
+        const probe = new Client({ connectionString, application_name: 'urbanfix_s5_probe', statement_timeout: 1000 });
+        await probe.connect();
+        try {
+          await probe.query('BEGIN');
+          await probe.query("SET LOCAL lock_timeout = '150ms'");
+          await assert.rejects(probe.query('UPDATE "User" SET "name" = "name" WHERE "id" = $1', [clients[0].id]),
+            error => error.code === '55P03');
+        } finally {
+          await probe.query('ROLLBACK');
+          await probe.end();
+        }
+      }
+
+      if (mode === 'active-work') {
+        activeId = randomUUID();
+        const createdAt = new Date();
+        await blocker.query('INSERT INTO "ServiceRequest" ("id", "clientId", "technicianId", "neighborhoodId", "category", ' +
+          '"street", "streetNumber", "description", "status", "createdAt", "updatedAt", "acceptedAt") ' +
+          'VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10,$10)',
+        [activeId, clients[0].id, technicians[0].id, neighborhoods[0].id, 'GAS', 'Trabajo controlado S5', 'S/N',
+          'Trabajo activo exclusivo de integración S5.', 'ACCEPTED', createdAt]);
+        await blocker.query('INSERT INTO "ServiceOffer" ("id", "requestId", "technicianId", "status", "createdAt", "expiresAt") ' +
+          'VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), activeId, technicians[0].id, 'ACCEPTED', createdAt,
+          new Date(createdAt.getTime() + 86400000)]);
+      }
+      if (mode === 'client-suspension') {
+        await blocker.query('UPDATE "User" SET "accountStatus" = $1 WHERE "id" = $2', ['SUSPENDED', clients[0].id]);
+      }
+      const releasedAt = Date.now();
+      await blocker.query('COMMIT');
+      inTransaction = false;
+      const response = await pendingResponse;
+      const body = await response.json();
+      if (mode === 'emission') {
+        assert.equal(response.status, 201);
+        assert.ok(Date.parse(body.offer.createdAt) >= releasedAt, 'La emisión debe calcularse después de esperar');
+        assert.equal(Date.parse(body.offer.expiresAt) - Date.parse(body.offer.createdAt), 86400000);
+      } else {
+        assert.equal(response.status, mode === 'active-work' ? 409 : 403);
+        assert.equal(body.type, mode === 'active-work' ? '/problems/technician-unavailable' : '/problems/account-suspended');
+      }
+    } finally {
+      if (inTransaction) await blocker.query('ROLLBACK');
+      await blocker.end();
+      if (pendingResponse) await pendingResponse.catch(() => {});
+      if (activeId) {
+        await writer.$transaction(async tx => {
+          await tx.serviceOffer.deleteMany({ where: { requestId: activeId } });
+          await tx.serviceRequest.deleteMany({ where: { id: activeId } });
+        });
+      }
+      if (mode === 'client-suspension') {
+        await writer.user.update({ where: { id: clients[0].id }, data: { accountStatus: 'ACTIVE' } });
+      }
+    }
+    if (mode !== 'emission') assert.equal(await fingerprint(), before, 'El POST rechazado no debe persistir registros');
+  };
+
+  await caseTest('bloqueos reales cuentas antes de técnico e instante de emisión después de la espera',
+    () => blockedCreation('emission'));
+  await caseTest('trabajo activo concurrente controlado obliga a revalidar disponibilidad',
+    () => blockedCreation('active-work'));
+  await caseTest('suspensión concurrente controlada obliga a revalidar la cuenta',
+    () => blockedCreation('client-suspension'));
+});
