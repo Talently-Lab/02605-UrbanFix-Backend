@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "UrbanFix Sprint 4",
+    "name": "UrbanFix Sprint 5",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Solo preproduction verificada. No ejecutada remotamente. Login, registro y PATCH escriben datos. Escrituras deshabilitadas por defecto. Login antes de Perfil; seleccionar requests y rol conscientemente, no ejecutar toda la coleccion como flujo de alta."
+    "description": "Solo preproduction verificada. No ejecutada remotamente. Login, registro y PATCH escriben datos. Escrituras deshabilitadas por defecto. Login antes de Perfil; seleccionar requests y rol conscientemente, no ejecutar toda la coleccion como flujo de alta. Sprint 5 verificado localmente; disponibilidad remota pendiente. Elegir cada petición conscientemente. Crear solicitudes exige allowWrites=true y allowRequestCreation=true; cada POST exitoso crea una solicitud nueva. Los casos de rol requieren configurar expectedRole y el token correspondiente."
   },
   "event": [
     {
@@ -15,7 +15,9 @@
           "const target = pm.environment.get('target');",
           "const url = pm.variables.replaceIn(pm.request.url.toString());",
           "if (!base || !/^https:\\/\\/[^/?#@\\\\\\s]+$/.test(base) || base !== approved || target !== 'preproduction' || !url.startsWith(base + '/')) pm.execution.skipRequest();",
-          "if (!['GET', 'HEAD', 'OPTIONS'].includes(pm.request.method) && pm.environment.get('allowWrites') !== 'true') pm.execution.skipRequest();"
+          "if (!['GET', 'HEAD', 'OPTIONS'].includes(pm.request.method) && pm.environment.get('allowWrites') !== 'true') pm.execution.skipRequest();",
+          "const requestPath = url.slice((base || '').length).split(/[?#]/)[0].toLowerCase().replace(/\\/+$/, '');",
+          "if (pm.request.method === 'POST' && requestPath === '/api/solicitudes' && pm.environment.get('allowRequestCreation') !== 'true') pm.execution.skipRequest();"
         ]
       }
     }
@@ -522,6 +524,722 @@
                   "pm.test('Sin campos sensibles', () => {",
                   "  const visit = value => { if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) { pm.expect(['passwordHash', 'password', 'licenseNumber']).not.to.include(key); visit(item); } };",
                   "  visit(pm.response.json());",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sprint 5 - Solicitudes y técnicos",
+      "item": [
+        {
+          "name": "Buscar técnicos elegibles",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/tecnicos?category={{category}}&neighborhoodId={{neighborhoodId}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (![\"CLIENT\"].includes(pm.environment.get('expectedRole'))) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('category')) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('neighborhoodId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 200 y búsqueda sin datos personales', () => {",
+                  "  ensure(pm.response.code === 200, 'Se esperaba HTTP 200');",
+                  "  const rows = pm.response.json(); ensure(Array.isArray(rows), 'Array requerido');",
+                  "  for (const row of rows) {",
+                  "    keys(row,['id','specialties','neighborhoods']); ensure(uuid(row.id), 'Technician.id inválido');",
+                  "    ensure(Array.isArray(row.specialties) && row.specialties.every(category => categories.includes(category)), 'Especialidades inválidas');",
+                  "    ensure(Array.isArray(row.neighborhoods), 'Barrios inválidos');",
+                  "    for (const neighborhood of row.neighborhoods) { keys(neighborhood,['id','name']); ensure(uuid(neighborhood.id) && typeof neighborhood.name === 'string', 'Barrio inválido'); }",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar técnicos para solicitud propia PENDING",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/tecnicos?category={{category}}&neighborhoodId={{neighborhoodId}}&requestId={{requestId}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (![\"CLIENT\"].includes(pm.environment.get('expectedRole'))) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('category')) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('neighborhoodId')) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('requestId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 200 y búsqueda sin datos personales', () => {",
+                  "  ensure(pm.response.code === 200, 'Se esperaba HTTP 200');",
+                  "  const rows = pm.response.json(); ensure(Array.isArray(rows), 'Array requerido');",
+                  "  for (const row of rows) {",
+                  "    keys(row,['id','specialties','neighborhoods']); ensure(uuid(row.id), 'Technician.id inválido');",
+                  "    ensure(Array.isArray(row.specialties) && row.specialties.every(category => categories.includes(category)), 'Especialidades inválidas');",
+                  "    ensure(Array.isArray(row.neighborhoods), 'Barrios inválidos');",
+                  "    for (const neighborhood of row.neighborhoods) { keys(neighborhood,['id','name']); ensure(uuid(neighborhood.id) && typeof neighborhood.name === 'string', 'Barrio inválido'); }",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear solicitud y oferta inicial",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/solicitudes",
+            "description": "Cada ejecución exitosa crea una solicitud nueva. Requiere allowWrites=true y allowRequestCreation=true; no ejecutar automáticamente como alta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"{{category}}\",\n  \"neighborhoodId\": \"{{neighborhoodId}}\",\n  \"technicianId\": \"{{technicianId}}\",\n  \"street\": \"Calle de ejemplo\",\n  \"streetNumber\": \"S/N\",\n  \"description\": \"Necesito revisar una instalación de gas.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (![\"CLIENT\"].includes(pm.environment.get('expectedRole'))) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('category')) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('neighborhoodId')) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('technicianId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "let creationValidated = false;",
+                  "let created;",
+                  "pm.test('HTTP 201, contrato, vigencia y Location antes de capturar requestId', () => {",
+                  "  ensure(pm.response.code === 201, 'Se esperaba HTTP 201');",
+                  "  created = pm.response.json(); keys(created,['id','status','createdAt','offer']);",
+                  "  ensure(uuid(created.id) && created.status === 'PENDING' && timestamp(created.createdAt), 'Solicitud inválida');",
+                  "  keys(created.offer,['id','technicianId','status','createdAt','expiresAt']);",
+                  "  ensure(uuid(created.offer.id) && uuid(created.offer.technicianId) && created.offer.status === 'PENDING', 'Oferta inválida');",
+                  "  ensure(created.offer.technicianId === pm.environment.get('technicianId'), 'Destinatario diferente');",
+                  "  ensure(timestamp(created.offer.createdAt) && timestamp(created.offer.expiresAt), 'Fechas inválidas');",
+                  "  ensure(created.offer.createdAt === created.createdAt && Date.parse(created.offer.expiresAt) - Date.parse(created.offer.createdAt) === 86400000, 'Vigencia inválida');",
+                  "  ensure(pm.response.headers.get('Location') === '/api/solicitudes/' + created.id, 'Location inválido');",
+                  "  creationValidated = true;",
+                  "});",
+                  "if (creationValidated) pm.environment.set('requestId', created.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Solicitudes propias",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/mias"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (![\"CLIENT\"].includes(pm.environment.get('expectedRole'))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 200 y solicitudes propias sin teléfono ni dirección', () => {",
+                  "  ensure(pm.response.code === 200, 'Se esperaba HTTP 200');",
+                  "  const rows=pm.response.json(); ensure(Array.isArray(rows), 'Array requerido');",
+                  "  rows.forEach(row=>general(row,false));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle autorizado",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}",
+            "description": "CLIENT: solicitud propia. TECHNICIAN: APPROVED y oferta vigente o asignación; configurar technicianId con su Technician.id para comprobar asignación."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (![\"CLIENT\",\"TECHNICIAN\"].includes(pm.environment.get('expectedRole'))) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('requestId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 200 y detalle con privacidad por rol y estado', () => {",
+                  "  ensure(pm.response.code === 200, 'Se esperaba HTTP 200');",
+                  "  const row=pm.response.json(); general(row,true);",
+                  "  const role=pm.environment.get('expectedRole'); ensure(['CLIENT','TECHNICIAN'].includes(role), 'Configurar expectedRole');",
+                  "  const has=key=>Object.prototype.hasOwnProperty.call(row,key);",
+                  "  if (role === 'CLIENT') {",
+                  "    ensure(!has('address') && !has('clientPhone'), 'Datos no contractuales para CLIENT');",
+                  "    const visible=row.status !== 'PENDING' && row.technicianId && row.acceptedAt;",
+                  "    if (!visible) ensure(!has('technicianPhone'), 'Teléfono técnico no autorizado');",
+                  "    if (has('technicianPhone')) ensure(visible && phone(row.technicianPhone), 'Teléfono técnico inválido');",
+                  "  } else {",
+                  "    ensure(!has('technicianPhone'), 'Teléfono técnico no contractual');",
+                  "    if (['ACCEPTED','IN_PROGRESS'].includes(row.status)) {",
+                  "      ensure(uuid(row.technicianId), 'Falta asignación');",
+                  "      if (pm.environment.get('technicianId')) ensure(row.technicianId === pm.environment.get('technicianId'), 'Configurar Technician.id del usuario autenticado');",
+                  "      ensure(has('address') && has('clientPhone') && phone(row.clientPhone), 'Faltan datos autorizados');",
+                  "      keys(row.address,['street','streetNumber','floor','apartment','directions']);",
+                  "      ensure(typeof row.address.street === 'string' && typeof row.address.streetNumber === 'string', 'Dirección inválida');",
+                  "      for (const field of ['floor','apartment','directions']) ensure(row.address[field] === null || typeof row.address[field] === 'string', 'Opcional inválido');",
+                  "    } else ensure(!has('address') && !has('clientPhone'), 'D-043: campos restringidos presentes');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Búsqueda sin sesión - 401",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/tecnicos?category={{category}}&neighborhoodId={{neighborhoodId}}",
+            "description": "No envía Bearer; no crea datos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 401 y RFC 9457 sin datos restringidos', () => {",
+                  "  ensure(pm.response.code === 401, 'HTTP inesperado');",
+                  "  const body=pm.response.json(); keys(body,['type','title','status','detail'],['errors','traceId']);",
+                  "  ensure(body.status === 401 && body.type === '/problems/authentication-required', 'Problema inesperado');",
+                  "  ensure(typeof body.title === 'string' && typeof body.detail === 'string', 'Problema inválido');",
+                  "  ensure((pm.response.headers.get('Content-Type') || '').startsWith('application/problem+json'), 'Content-Type inválido');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listado denegado a otro rol - 403",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/mias",
+            "description": "Usar una cuenta ACTIVE del rol configurado; no cambia usuarios ni permisos."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (![\"TECHNICIAN\",\"ADMIN\"].includes(pm.environment.get('expectedRole'))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 403 y RFC 9457 sin datos restringidos', () => {",
+                  "  ensure(pm.response.code === 403, 'HTTP inesperado');",
+                  "  const body=pm.response.json(); keys(body,['type','title','status','detail'],['errors','traceId']);",
+                  "  ensure(body.status === 403 && body.type === '/problems/forbidden', 'Problema inesperado');",
+                  "  ensure(typeof body.title === 'string' && typeof body.detail === 'string', 'Problema inválido');",
+                  "  ensure((pm.response.headers.get('Content-Type') || '').startsWith('application/problem+json'), 'Content-Type inválido');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle denegado a Admin - 403",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (![\"ADMIN\"].includes(pm.environment.get('expectedRole'))) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('requestId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 403 y RFC 9457 sin datos restringidos', () => {",
+                  "  ensure(pm.response.code === 403, 'HTTP inesperado');",
+                  "  const body=pm.response.json(); keys(body,['type','title','status','detail'],['errors','traceId']);",
+                  "  ensure(body.status === 403 && body.type === '/problems/forbidden', 'Problema inesperado');",
+                  "  ensure(typeof body.title === 'string' && typeof body.detail === 'string', 'Problema inválido');",
+                  "  ensure((pm.response.headers.get('Content-Type') || '').startsWith('application/problem+json'), 'Content-Type inválido');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle inexistente o fuera de visibilidad - 404",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{unavailableRequestId}}",
+            "description": "Configurar un UUID válido no visible. TECHNICIAN requiere aprobación."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (![\"CLIENT\",\"TECHNICIAN\"].includes(pm.environment.get('expectedRole'))) pm.execution.skipRequest();",
+                  "if (!pm.environment.get('unavailableRequestId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 404 y RFC 9457 sin datos restringidos', () => {",
+                  "  ensure(pm.response.code === 404, 'HTTP inesperado');",
+                  "  const body=pm.response.json(); keys(body,['type','title','status','detail'],['errors','traceId']);",
+                  "  ensure(body.status === 404 && body.type === '/problems/not-found', 'Problema inesperado');",
+                  "  ensure(typeof body.title === 'string' && typeof body.detail === 'string', 'Problema inválido');",
+                  "  ensure((pm.response.headers.get('Content-Type') || '').startsWith('application/problem+json'), 'Content-Type inválido');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle con UUID inválido - 400",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/not-a-uuid"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (![\"CLIENT\"].includes(pm.environment.get('expectedRole'))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ensure = (condition, message) => { if (!condition) throw new Error(message); };",
+                  "const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);",
+                  "const timestamp = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));",
+                  "const phone = value => typeof value === 'string' && /^\\+54(?:[0-9]{10}|9[0-9]{10})$/.test(value);",
+                  "const keys = (value, required, optional = []) => {",
+                  "  ensure(value && typeof value === 'object' && !Array.isArray(value), 'Objeto JSON requerido');",
+                  "  ensure(required.every(key => Object.prototype.hasOwnProperty.call(value, key)), 'Faltan campos contractuales');",
+                  "  ensure(Object.keys(value).every(key => required.includes(key) || optional.includes(key)), 'Campo no contractual o restringido');",
+                  "};",
+                  "const categories = ['ELECTRICITY','PLUMBING','GAS','LOCKSMITH','MASONRY'];",
+                  "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
+                  "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
+                  "const general = (row, detail) => {",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
+                  "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
+                  "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
+                  "  ensure(row.technicianId === null || uuid(row.technicianId), 'Identificador técnico inválido');",
+                  "  ensure(row.technicianName === null || typeof row.technicianName === 'string', 'Nombre técnico inválido');",
+                  "  ensure(timestamp(row.createdAt) && (row.acceptedAt === null || timestamp(row.acceptedAt)), 'Fecha inválida');",
+                  "  if (detail) for (const field of ['completedAt','cancelledAt']) ensure(row[field] === null || timestamp(row[field]), 'Fecha histórica inválida');",
+                  "  if (row.status === 'PENDING' || !row.technicianId || !row.acceptedAt) ensure(row.technicianName === null, 'Nombre no autorizado');",
+                  "};",
+                  "pm.test('HTTP 400 y RFC 9457 sin datos restringidos', () => {",
+                  "  ensure(pm.response.code === 400, 'HTTP inesperado');",
+                  "  const body=pm.response.json(); keys(body,['type','title','status','detail'],['errors','traceId']);",
+                  "  ensure(body.status === 400 && body.type === '/problems/validation-error', 'Problema inesperado');",
+                  "  ensure(typeof body.title === 'string' && typeof body.detail === 'string', 'Problema inválido');",
+                  "  ensure((pm.response.headers.get('Content-Type') || '').startsWith('application/problem+json'), 'Content-Type inválido');",
                   "});"
                 ]
               }

@@ -14,8 +14,9 @@ test('Swagger y OpenAPI públicos describen solo las operaciones implementadas s
   const spec = await response.json();
   assert.equal(spec.openapi, '3.0.3');
   assert.deepEqual(Object.entries(spec.paths).flatMap(([path, methods]) => Object.keys(methods).map(method => `${method} ${path}`)).sort(), [
-    'get /', 'get /api/barrios', 'get /api/especialidades', 'get /api/usuarios/me',
-    'patch /api/usuarios/me', 'post /api/auth/login', 'post /api/auth/register',
+    'get /', 'get /api/barrios', 'get /api/especialidades', 'get /api/solicitudes/mias',
+    'get /api/solicitudes/{id}', 'get /api/tecnicos', 'get /api/usuarios/me',
+    'patch /api/usuarios/me', 'post /api/auth/login', 'post /api/auth/register', 'post /api/solicitudes',
   ]);
   assert.deepEqual(spec.paths['/api/usuarios/me'].get.security, [{ bearerAuth: [] }]);
   assert.equal(spec.components.securitySchemes.bearerAuth.scheme, 'bearer');
@@ -30,6 +31,106 @@ test('Swagger y OpenAPI públicos describen solo las operaciones implementadas s
   const health = await fetch(base);
   assert.equal(health.status, 200);
   assert.deepEqual(await health.json(), { message: 'UrbanFix API funcionando' });
+});
+
+function schemaAccepts(schema, value, spec) {
+  if (schema.$ref) return schemaAccepts(spec.components.schemas[schema.$ref.split('/').at(-1)], value, spec);
+  if (schema.oneOf && schema.oneOf.filter(item => schemaAccepts(item, value, spec)).length !== 1) return false;
+  if (schema.anyOf && !schema.anyOf.some(item => schemaAccepts(item, value, spec))) return false;
+  if (schema.allOf && !schema.allOf.every(item => schemaAccepts(item, value, spec))) return false;
+  if (schema.enum && !schema.enum.includes(value)) return false;
+  if (value === null) return schema.nullable === true;
+  if (schema.type === 'object' || schema.properties) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    if ((schema.required ?? []).some(key => !Object.hasOwn(value, key))) return false;
+    if (schema.additionalProperties === false && Object.keys(value).some(key => !Object.hasOwn(schema.properties, key))) return false;
+    if (Object.entries(schema.properties ?? {}).some(([key, item]) => Object.hasOwn(value, key) && !schemaAccepts(item, value[key], spec))) return false;
+  }
+  if (schema.type === 'array') return Array.isArray(value) && value.every(item => schemaAccepts(schema.items, item, spec));
+  if (schema.type === 'string') {
+    if (typeof value !== 'string') return false;
+    if (schema.minLength !== undefined && value.length < schema.minLength) return false;
+    if (schema.maxLength !== undefined && value.length > schema.maxLength) return false;
+    if (schema.pattern && !new RegExp(schema.pattern).test(value)) return false;
+    if (schema.format === 'uuid' && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)) return false;
+    if (schema.format === 'date-time' && !Number.isFinite(Date.parse(value))) return false;
+  }
+  return true;
+}
+
+test('OpenAPI Sprint 5 documenta parámetros, permisos, Location y errores implementados', () => {
+  const spec = require('../docs/openapi.json');
+  for (const [path, method, statuses] of [
+    ['/api/tecnicos', 'get', [200, 400, 401, 403, 404, 409, 500]],
+    ['/api/solicitudes', 'post', [201, 400, 401, 403, 404, 409, 413, 415, 500]],
+    ['/api/solicitudes/mias', 'get', [200, 401, 403, 500]],
+    ['/api/solicitudes/{id}', 'get', [200, 400, 401, 403, 404, 500]],
+  ]) {
+    const operation = spec.paths[path]?.[method];
+    assert.ok(operation, `${method} ${path}`);
+    assert.deepEqual(operation.security, [{ bearerAuth: [] }]);
+    assert.deepEqual(Object.keys(operation.responses).map(Number), statuses);
+    assert.ok(operation.description.includes('CLIENT'));
+  }
+  const search = spec.paths['/api/tecnicos'].get;
+  assert.deepEqual(search.parameters.map(({ name, required, in: location }) => [name, required, location]),
+    [['category', true, 'query'], ['neighborhoodId', true, 'query'], ['requestId', false, 'query']]);
+  const detail = spec.paths['/api/solicitudes/{id}'].get;
+  assert.deepEqual(detail.parameters.map(({ name, required, in: location }) => [name, required, location]), [['id', true, 'path']]);
+  assert.match(detail.description, /ADMIN/);
+  assert.match(detail.description, /expiresAt/);
+  const creation = spec.paths['/api/solicitudes'].post;
+  assert.equal(creation.requestBody.required, true);
+  assert.equal(creation.responses['201'].headers.Location.schema.type, 'string');
+  assert.equal(spec.paths['/api/solicitudes'].get, undefined);
+  assert.equal(spec.paths['/api/solicitudes/mias'].get.parameters, undefined);
+  assert.match(spec.info.description, /Sprint 5/);
+  assert.match(spec.info.description, /remot/i);
+});
+
+test('schemas Sprint 5 reflejan validaciones, nullable y omisión de datos restringidos', () => {
+  const spec = require('../docs/openapi.json');
+  const { schemas } = spec.components;
+  const accepts = (name, value) => schemaAccepts(schemas[name], value, spec);
+  const id = '00000000-0000-4000-8000-000000000001';
+  const time = '2026-11-29T12:00:00.000Z';
+  const creation = { category: 'GAS', neighborhoodId: id, technicianId: id, street: 'Ejemplo', streetNumber: 'S/N', description: 'a'.repeat(20) };
+  assert.equal(accepts('ServiceRequestCreation', creation), true);
+  for (const length of [19, 501]) assert.equal(accepts('ServiceRequestCreation', { ...creation, description: 'a'.repeat(length) }), false);
+  assert.equal(accepts('ServiceRequestCreation', { ...creation, description: 'a'.repeat(500) }), true);
+  for (const field of ['category', 'neighborhoodId', 'technicianId', 'street', 'streetNumber', 'description']) {
+    const missing = { ...creation }; delete missing[field];
+    assert.equal(accepts('ServiceRequestCreation', missing), false);
+  }
+  for (const field of ['floor', 'apartment', 'directions']) {
+    for (const value of [null, '', '  ']) assert.equal(accepts('ServiceRequestCreation', { ...creation, [field]: value }), false);
+  }
+  assert.equal(accepts('ServiceRequestCreation', { ...creation, clientId: id }), false);
+  assert.equal(schemas.ServiceRequestCreation.properties.preferredTime.default, 'ANY');
+  const technician = { id, specialties: ['GAS'], neighborhoods: [{ id, name: 'Caballito' }] };
+  assert.equal(accepts('EligibleTechnician', technician), true);
+  for (const field of ['name', 'phone', 'email', 'licenseNumber']) assert.equal(accepts('EligibleTechnician', { ...technician, [field]: 'private' }), false);
+  const general = { id, category: 'GAS', description: creation.description, neighborhoodId: id, neighborhoodName: 'Caballito',
+    preferredTime: 'ANY', status: 'PENDING', technicianId: null, technicianName: null, createdAt: time, acceptedAt: null,
+    completedAt: null, cancelledAt: null };
+  assert.equal(accepts('ServiceRequestDetail', general), true);
+  const contact = { ...general, status: 'ACCEPTED', technicianId: id, technicianName: 'Ejemplo', acceptedAt: time, technicianPhone: '+5491164004700' };
+  assert.equal(accepts('ServiceRequestDetail', contact), true);
+  assert.equal(accepts('ServiceRequestDetail', { ...general, technicianPhone: contact.technicianPhone }), false);
+  const active = { ...contact, address: { street: 'Ejemplo', streetNumber: 'S/N', floor: null, apartment: null, directions: null }, clientPhone: '+5491164004700' };
+  delete active.technicianPhone;
+  assert.equal(accepts('ServiceRequestDetail', active), true);
+  assert.equal(accepts('ServiceRequestDetail', { ...active, technicianPhone: contact.technicianPhone }), false);
+  for (const status of ['COMPLETED', 'CANCELLED']) {
+    assert.equal(accepts('ServiceRequestDetail', { ...active, status }), false);
+    const closed = { ...active, status }; delete closed.address; delete closed.clientPhone;
+    assert.equal(accepts('ServiceRequestDetail', closed), true);
+    assert.equal(accepts('ServiceRequestDetail', { ...contact, status }), true);
+  }
+  const list = { ...general }; delete list.completedAt; delete list.cancelledAt;
+  assert.equal(accepts('ClientServiceRequest', list), true);
+  assert.equal(accepts('ClientServiceRequest', { ...list, technicianPhone: contact.technicianPhone }), false);
+  assert.equal(accepts('ServiceRequestDetail', { ...general, technicianName: 'Antes de aceptar' }), false);
 });
 
 test('OpenAPI resuelve referencias y conserva schemas, permisos y errores del contrato vigente', () => {
