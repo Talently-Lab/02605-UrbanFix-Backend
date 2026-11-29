@@ -2,6 +2,13 @@ function searchError(status, type, message, errors) {
   return Object.assign(new Error(message), { status, type: `/problems/${type}`, ...(errors && { errors }) });
 }
 
+function technicianProfileEligibilityWhere({ category, neighborhoodId }) {
+  return {
+    approvalStatus: 'APPROVED', user: { is: { role: 'TECHNICIAN', accountStatus: 'ACTIVE' } },
+    specialties: { some: { category } }, neighborhoods: { some: { neighborhoodId } },
+  };
+}
+
 async function searchEligibleTechnicians(filters, clientId, { prisma, now = new Date(), databaseDiagnostics }) {
   async function query(model, operation, args) {
     try {
@@ -39,8 +46,7 @@ async function searchEligibleTechnicians(filters, clientId, { prisma, now = new 
 
   const technicians = await query('technician', 'findMany', {
     where: {
-      approvalStatus: 'APPROVED', user: { is: { role: 'TECHNICIAN', accountStatus: 'ACTIVE' } },
-      specialties: { some: { category } }, neighborhoods: { some: { neighborhoodId } },
+      ...technicianProfileEligibilityWhere({ category, neighborhoodId }),
       serviceRequests: { none: { status: { in: ['ACCEPTED', 'IN_PROGRESS'] } } },
       ...(requestId !== undefined && {
         offers: {
@@ -66,4 +72,4 @@ async function searchEligibleTechnicians(filters, clientId, { prisma, now = new 
   }));
 }
 
-module.exports = { searchEligibleTechnicians };
+module.exports = { searchEligibleTechnicians, technicianProfileEligibilityWhere };

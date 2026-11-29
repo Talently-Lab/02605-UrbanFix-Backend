@@ -1,0 +1,83 @@
+const { validateRequestCreation } = require('../validators/solicitudes.validator');
+const { technicianProfileEligibilityWhere } = require('./tecnicos.service');
+
+function requestError(status, type, message) {
+  return Object.assign(new Error(message), { status, type: `/problems/${type}` });
+}
+
+async function databaseOperation(databaseDiagnostics, modelName, operation, action) {
+  try {
+    return await action();
+  } catch (error) {
+    databaseDiagnostics?.set(error, { modelName, operation });
+    throw error;
+  }
+}
+
+async function lockRequestParticipants(tx, clientId, technicianId, databaseDiagnostics) {
+  const technician = await databaseOperation(databaseDiagnostics, 'Technician', 'findUnique', () =>
+    tx.technician.findUnique({ where: { id: technicianId }, select: { id: true, userId: true } }));
+  if (!technician) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
+
+  const accounts = await databaseOperation(databaseDiagnostics, 'User', '$queryRaw', () => tx.$queryRaw`
+    SELECT "id", "role", "accountStatus" FROM "User"
+    WHERE "id" IN (${clientId}::uuid, ${technician.userId}::uuid)
+    ORDER BY "id" FOR SHARE
+  `);
+  const client = accounts.find(account => account.id === clientId);
+  if (!client) throw requestError(401, 'invalid-token', 'La sesión no es válida. Iniciá sesión nuevamente.');
+  if (client.accountStatus !== 'ACTIVE') {
+    throw requestError(403, 'account-suspended', 'Tu cuenta está suspendida. Contactá al equipo de UrbanFix.');
+  }
+  if (client.role !== 'CLIENT') throw requestError(403, 'forbidden', 'Tu rol no tiene permiso para realizar esta acción.');
+
+  const locked = await databaseOperation(databaseDiagnostics, 'Technician', '$queryRaw', () => tx.$queryRaw`
+    SELECT "id" FROM "Technician" WHERE "id" = ${technicianId}::uuid FOR UPDATE
+  `);
+  if (locked.length === 0) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
+}
+
+async function createServiceRequest(input, clientId, { prisma, now = () => new Date(), databaseDiagnostics }) {
+  const { technicianId, ...data } = validateRequestCreation(input);
+  return prisma.$transaction(async tx => {
+    await lockRequestParticipants(tx, clientId, technicianId, databaseDiagnostics);
+    const neighborhood = await databaseOperation(databaseDiagnostics, 'Neighborhood', 'findUnique', () =>
+      tx.neighborhood.findUnique({ where: { id: data.neighborhoodId }, select: { id: true } }));
+    if (!neighborhood) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
+
+    const technician = await databaseOperation(databaseDiagnostics, 'Technician', 'findFirst', () =>
+      tx.technician.findFirst({
+        where: { id: technicianId, ...technicianProfileEligibilityWhere(data) },
+        select: {
+          id: true,
+          serviceRequests: { where: { status: { in: ['ACCEPTED', 'IN_PROGRESS'] } }, select: { id: true }, take: 1 },
+        },
+      }));
+    if (!technician) {
+      throw requestError(409, 'technician-not-eligible', 'El técnico seleccionado ya no cumple los requisitos para recibir esta solicitud.');
+    }
+    if (technician.serviceRequests.length > 0) {
+      throw requestError(409, 'technician-unavailable', 'El técnico ya tiene un trabajo activo.');
+    }
+
+    const createdAt = new Date(now());
+    const expiresAt = new Date(createdAt.getTime() + 86400000);
+    const request = await databaseOperation(databaseDiagnostics, 'ServiceRequest', 'create', () =>
+      tx.serviceRequest.create({
+        data: { ...data, clientId, status: 'PENDING', technicianId: null, createdAt },
+        select: { id: true, status: true, createdAt: true },
+      }));
+    const offer = await databaseOperation(databaseDiagnostics, 'ServiceOffer', 'create', () =>
+      tx.serviceOffer.create({
+        data: { requestId: request.id, technicianId, status: 'PENDING', createdAt, expiresAt },
+        select: { id: true, technicianId: true, status: true, createdAt: true, expiresAt: true },
+      }));
+    return {
+      id: request.id, status: request.status, createdAt: request.createdAt,
+      offer: { id: offer.id, technicianId: offer.technicianId, status: offer.status,
+        createdAt: offer.createdAt, expiresAt: offer.expiresAt },
+    };
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+module.exports = { createServiceRequest, lockRequestParticipants };
