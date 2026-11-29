@@ -28,7 +28,7 @@
 
 **TechnicianSpecialty:** especialidad y matrícula cuando corresponda.
 
-**Neighborhood:** catálogo de barrios de CABA.
+**Neighborhood:** catálogo oficial de los 48 barrios de CABA y su correspondencia con las 15 comunas.
 
 **TechnicianNeighborhood:** cobertura declarada por el Técnico.
 
@@ -38,9 +38,15 @@
 
 ## Campos
 
-phone pertenece a la cuenta CLIENT y la solicitud lo obtiene mediante su relación con User.
+phone pertenece a User y es obligatorio en el registro de CLIENT y TECHNICIAN; permanece nulo para ADMIN. La solicitud obtiene el teléfono del cliente mediante su relación con User y el del técnico mediante Technician.user.
+
+D-040. Todos los roles pueden editar su propio nombre mediante PATCH /api/usuarios/me. Solo CLIENT puede editar su teléfono. El teléfono del técnico no es editable en el MVP.
 
 preferredTime es informativo y utiliza ANY por defecto.
+
+`Neighborhood.comuna` es un atributo entero obligatorio (`Int`), con valores entre 1 y 15. Representa la comuna oficial a la que pertenece cada barrio.
+
+La comuna se utiliza para la agrupación geográfica de métricas y reportes (D-038). El usuario selecciona el barrio, no la comuna. Su incorporación no modifica el contrato de API.
 
 Esquema de Prisma: [Esquema de Prisma](../prisma/schema.prisma).
 
@@ -96,7 +102,11 @@ PENDING conserva technicianId nulo.
 
 ServiceOffer.technicianId identifica al destinatario.
 
-Backend asigna ServiceRequest.technicianId al aceptar y lo conserva tras finalizar o cancelar una solicitud ya aceptada.
+Como regla general, Backend asigna ServiceRequest.technicianId al aceptar una oferta y lo conserva tras finalizar o cancelar una solicitud ya aceptada. La excepción es D-041: al suspender al técnico con una solicitud ACCEPTED, esta vuelve a PENDING y technicianId queda en null.
+
+D-041. Al suspender al técnico de una solicitud ACCEPTED, la solicitud vuelve a PENDING y technicianId queda nulo. Si está IN_PROGRESS, Admin debe confirmar la cancelación. Esta regla corresponde a la suspensión y es independiente de la liberación de otras ofertas por aceptación de D-029.
+
+Queda pendiente definir el tratamiento de la oferta aceptada y de acceptedAt cuando D-041 devuelve la solicitud a PENDING, preservando el historial y los índices de unicidad existentes.
 
 Se almacenan instantes con timestamptz(3). El 3 indica tres decimales de segundo, la misma precisión que usa Date en JavaScript. PostgreSQL conserva el instante y la zona original queda fuera del dato almacenado.
 
@@ -112,7 +122,7 @@ La comparación de emails y la unicidad son insensibles a mayúsculas; un duplic
 
 Para Gas y Electricidad exige matrícula por especialidad desde el registro y la verifica antes de aprobar.
 
-Los barrios pertenecen al catálogo de CABA.
+Los barrios pertenecen al catálogo oficial de CABA. Cada barrio tiene un nombre único y una comuna obligatoria entre 1 y 15. El seed valida que cada correspondencia barrio-comuna coincida con el catálogo aprobado.
 
 El registro de un técnico crea la cuenta, el perfil, las especialidades y las relaciones con los barrios en una única transacción. Backend verifica que todos los `neighborhoodIds` existan en el catálogo de CABA. Si un UUID válido no corresponde a un barrio existente, devuelve HTTP 404 y revierte la operación completa.
 
@@ -138,13 +148,19 @@ El Cliente puede tener varias solicitudes activas sin un límite definido para e
 
 Guardar únicamente el hash de la contraseña en passwordHash. El valor no sale en respuestas.
 
-Guardar street, streetNumber, floor, apartment y directions por separado del barrio. Compartirlos únicamente con el técnico que aceptó. Guardar phone en User, obligatorio para CLIENT y nulo para TECHNICIAN y ADMIN.
+Guardar street, streetNumber, floor, apartment y directions por separado del barrio. D-043. El técnico asignado accede a la dirección exacta y al teléfono del cliente solo durante ACCEPTED e IN_PROGRESS; quedan excluidos en COMPLETED y CANCELLED. Guardar phone en User, obligatorio en el registro de CLIENT y TECHNICIAN y nulo para ADMIN.
+
+El teléfono técnico es visible para el CLIENT titular después de aceptar la solicitud. Esta visibilidad no modifica D-043, que regula el acceso del técnico a los datos del cliente.
 
 La dirección utiliza el formato estructurado del contrato. La API controla los campos que recibe cada rol.
 
 La matrícula se guarda por especialidad.
 
 Admin revisa perfiles manualmente y consulta todas las solicitudes; recibe el barrio y el email de moderación, excluyendo dirección exacta y teléfono (D-032 y D-033).
+
+El acceso de Admin a description y el tratamiento de su texto libre siguen pendientes de definición del PM; no se habilitan en este checkpoint.
+
+D-042. La reevaluación de perfiles técnicos y el cambio de una decisión de aprobación o rechazo ya emitida quedan fuera del MVP. Se conserva la evaluación inicial de perfiles PENDING.
 
 Aplicar permisos mínimos de base de datos y separar la cuenta de la aplicación de la cuenta de migraciones.
 
@@ -158,7 +174,7 @@ El diagnóstico interno solo conserva datos sanitizados.
 
 Descripción obligatoria de 20 a 500 caracteres. Calle y número obligatorios; el número admite S/N. Piso, departamento e indicaciones son opcionales. Las entradas opcionales omitidas se guardan como null; enviar null, texto vacío o espacios produce HTTP 400.
 
-El teléfono utiliza formato internacional con + y entre 2 y 15 dígitos, sin separadores y con el primer dígito distinto de cero. Solo CLIENT puede informar phone.
+El teléfono utiliza el número argentino internacional completo, sin separadores ni normalización: fijo `+54` más 10 dígitos nacionales o móvil `+549` más 10 dígitos nacionales. Se comprueba el indicativo oficial ENACOM de 2 a 4 dígitos y el abonado de 6 a 8 dígitos con inicio entre 2 y 9. No se admiten prefijos nacionales `0`/`15`. CLIENT y TECHNICIAN deben informar phone al registrarse; solo CLIENT puede editarlo posteriormente (D-040); ADMIN permanece en null. El formato se valida en Backend mediante el mismo validador que utilizan Golden y Volume. No se comprueba existencia de línea, unicidad ni titularidad. La columna String? y la restricción por rol se conservan: este ajuste no requiere cambios del schema ni migraciones. Ver [contrato API](api-contract.md) y [catálogo ENACOM](https://www.enacom.gob.ar/indicativos-interurbanos_p143).
 
 El JWT dura 1 hora desde el login y devuelve expiresIn 3600.
 
@@ -184,11 +200,13 @@ Un perfil técnico ACTIVE puede iniciar sesión y consultar su identidad y aprob
 
 Versionar en Git los cambios de estructura y revisar el SQL, las claves, los índices y el impacto sobre datos existentes.
 
-Con Prisma ORM 7, usar prisma migrate dev para generar y comprobar en desarrollo, y prisma migrate deploy para aplicar migraciones aprobadas en preproducción y producción.
+Con Prisma ORM 7, las migraciones pueden generarse mediante `prisma migrate dev` en desarrollo o prepararse manualmente mediante SQL cuando se requieren restricciones específicas o transformaciones de datos existentes.
 
-prisma.config.ts configura la conexión. La carga inicial de catálogos se ejecuta con prisma db seed y con el entorno confirmado.
+Utilizar `prisma migrate deploy` para aplicar migraciones previamente revisadas y aprobadas en el entorno autorizado.
 
-Índices parciales previstos. Incluir estos índices parciales en una migración SQL protege las reglas cuando hay operaciones simultáneas. Solo puede haber una oferta PENDING y una ACCEPTED por solicitud, y un solo trabajo activo por técnico.
+`prisma7.config.ts` configura Prisma. La carga inicial del catálogo se ejecuta mediante `npm run seed -- --mode=catalog`, siguiendo las protecciones y condiciones documentadas en [Seed](./seed.md).
+
+Los índices únicos parciales incorporados en las migraciones SQL protegen las reglas cuando hay operaciones simultáneas. Solo puede haber una oferta PENDING y una ACCEPTED por solicitud, y un solo trabajo activo por técnico.
 
 Registrar primero como EXPIRED una oferta vencida permite crear otra sin usar la hora actual como condición del índice.
 
@@ -210,12 +228,29 @@ CREATE UNIQUE INDEX "User_email_case_insensitive"
   ON "User" (lower("email"));
 
 ALTER TABLE "User" ADD CONSTRAINT "User_phone_by_role"
-  CHECK (("role" = 'CLIENT' AND "phone" IS NOT NULL
+  CHECK (("role" IN ('CLIENT', 'TECHNICIAN') AND "phone" IS NOT NULL
   AND length(trim("phone")) > 0)
-  OR ("role" IN ('TECHNICIAN', 'ADMIN') AND "phone" IS NULL));
+  OR ("role" = 'ADMIN' AND "phone" IS NULL));
 ```
 
-El índice de email garantiza unicidad sin distinguir mayúsculas, incluso ante registros simultáneos. Antes de implementar las restricciones se revisan posibles duplicados y registros anteriores. Este documento describe el SQL previsto; su aplicación requiere una migración autorizada.
+El índice de email garantiza unicidad sin distinguir mayúsculas, incluso ante registros simultáneos. Antes de aplicar las migraciones se revisan posibles duplicados, registros incompatibles y el impacto sobre los datos existentes. Su aplicación en cada entorno requiere autorización.
+
+La migración `20261125_require_technician_phone` incorpora la decisión aprobada para TECHNICIAN. La restricción `User_phone_by_role` exige un teléfono no nulo ni vacío para CLIENT y TECHNICIAN, y nulo para ADMIN. La validación del formato del teléfono corresponde a Backend.
+
+### Integridad de las comunas
+
+La migración `20261126_add_neighborhood_commune` incorpora el atributo `comuna`, completa los registros existentes según el catálogo oficial y conserva sus UUID y relaciones.
+
+La columna es obligatoria (`NOT NULL`) y PostgreSQL garantiza el rango permitido mediante:
+
+```sql
+CONSTRAINT "Neighborhood_comuna_range"
+CHECK ("comuna" BETWEEN 1 AND 15)
+```
+
+Si existe un barrio que no pertenece al catálogo oficial, la migración aborta y revierte la transacción completa.
+
+La correspondencia exacta entre barrio y comuna se verifica adicionalmente durante la ejecución del seed.
 
 ## Correspondencia con el embudo de adquisición
 

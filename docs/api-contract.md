@@ -4,6 +4,8 @@ Este contrato utiliza la estructura de operaciones, parámetros, cuerpos y respu
 
 ## 1. Inventario de endpoints
 
+**Disponibilidad en Sprint 4:** están implementados POST `/api/auth/register`, POST `/api/auth/login`, GET/PATCH `/api/usuarios/me`, GET `/api/especialidades` y GET `/api/barrios`, además del Health Check HTTP GET `/`. Las demás operaciones de este contrato son planificadas para sprints posteriores; los routers protegidos vacíos no representan endpoints funcionales. La especificación ejecutable de las operaciones disponibles está en [OpenAPI](openapi.json), accesible en `/openapi.json` y Swagger `/docs/`. Ver [deployment y entrega](deployment.md) para los destinos y comprobaciones pendientes.
+
 Auth indica quién puede acceder. «No» significa acceso público. Las condiciones específicas de cada rol se detallan en los contratos individuales.
 
 | Método | Ruta                               | Descripción                                                                    | Auth               |
@@ -11,6 +13,7 @@ Auth indica quién puede acceder. «No» significa acceso público. Las condicio
 | POST   | /api/auth/register                 | Registrar una cuenta Cliente o Técnico.                                        | No                 |
 | POST   | /api/auth/login                    | Autenticar una cuenta y obtener un JWT.                                        | No                 |
 | GET    | /api/usuarios/me                   | Consultar la identidad y el estado de la cuenta propia.                        | Cuenta autenticada |
+| PATCH  | /api/usuarios/me                   | Editar el nombre propio y, solo para CLIENT, el teléfono propio.               | Cuenta autenticada |
 | GET    | /api/especialidades                | Consultar especialidades y requisitos de matrícula.                            | No                 |
 | GET    | /api/barrios                       | Consultar el catálogo de barrios de CABA.                                      | No                 |
 | GET    | /api/tecnicos                      | Buscar técnicos aprobados y disponibles para el servicio y barrio.             | Cliente            |
@@ -134,9 +137,9 @@ ADMIN consulta todas las solicitudes. Puede cancelarlas en PENDING o ACCEPTED po
 
 ADMIN puede suspender y reactivar cuentas CLIENT y TECHNICIAN.
 
-La dirección exacta comprende calle, número, piso, departamento e indicaciones. Se comparte únicamente con el técnico que aceptó la solicitud.
+La dirección exacta comprende calle, número, piso, departamento e indicaciones. D-043. Se comparte con el técnico asignado únicamente durante ACCEPTED e IN_PROGRESS, junto con el teléfono del cliente. Ambos datos quedan excluidos de sus respuestas en COMPLETED y CANCELLED.
 
-El teléfono se almacena en User.phone. Es obligatorio para CLIENT y queda en null para TECHNICIAN y ADMIN. La solicitud accede a él mediante su relación con la cuenta del cliente.
+El teléfono se almacena en User.phone. Es obligatorio en el registro de CLIENT y TECHNICIAN y queda en null para ADMIN. Solo CLIENT puede editarlo; el teléfono técnico no es editable en el MVP. La solicitud accede al teléfono del cliente mediante su relación con User y al del técnico mediante Technician.user. El teléfono técnico es visible para el cliente titular después de aceptar la solicitud.
 
 ADMIN nunca recibe la dirección exacta ni el teléfono del cliente. El barrio es su único dato de ubicación. Para moderar utiliza el email de la cuenta.
 
@@ -168,7 +171,7 @@ Público. Registra una cuenta CLIENT y devuelve HTTP 201.
   "name": "Ana Pérez",
   "email": "ana@example.com",
   "password": "EjemploSeguro123!",
-  "phone": "+5491100000000",
+  "phone": "+5491164004700",
   "role": "CLIENT"
 }
 ```
@@ -181,7 +184,7 @@ email es un string con formato email, debe enviarse íntegramente en minúsculas
 
 password es un string de al menos 8 caracteres.
 
-phone es un string obligatorio que contiene el teléfono del cliente en formato internacional, con el signo + seguido del prefijo de país y el número. Admite entre 2 y 15 dígitos en total, con el primer dígito distinto de cero. Se envía sin espacios, guiones ni paréntesis. Backend valida el formato antes de guardarlo.
+phone es un string obligatorio con el número argentino internacional completo: fijo `+54` seguido de 10 dígitos nacionales (12 dígitos en total) o móvil `+549` seguido de 10 dígitos nacionales (13 en total), sin contar el signo `+`. El número nacional se divide en un indicativo oficial ENACOM de 2 a 4 dígitos y un abonado de 6 a 8 dígitos que comienza de 2 a 9. Ejemplos: `+541143216543` y `+5491164004700`. Se rechazan otros países, códigos de área desconocidos, espacios, guiones, paréntesis y prefijos nacionales `0`/`15`. No hay normalización implícita: Backend guarda y responde el string completo recibido. Frontend es responsable de presentar e incorporar el prefijo correspondiente. La validación compartida comprueba estructura, no existencia ni titularidad de la línea. Fuente del catálogo: [ENACOM](https://www.enacom.gob.ar/indicativos-interurbanos_p143).
 
 role debe contener CLIENT para esta variante de registro.
 
@@ -230,6 +233,7 @@ Público. Registra una cuenta TECHNICIAN y su perfil. Devuelve HTTP 201.
   "email": "luis@example.com",
   "password": "EjemploSeguro123!",
   "role": "TECHNICIAN",
+  "phone": "+5491122222222",
   "specialties": [
     {
       "category": "ELECTRICITY",
@@ -240,7 +244,7 @@ Público. Registra una cuenta TECHNICIAN y su perfil. Devuelve HTTP 201.
 }
 ```
 
-name, email, password y role siguen los tipos del registro de Cliente. La política de email en minúsculas y unicidad se aplica también a TECHNICIAN. role debe ser TECHNICIAN. Esta variante no admite phone.
+name, email, password y role siguen los tipos del registro de Cliente. La política de email en minúsculas y unicidad se aplica también a TECHNICIAN. role debe ser TECHNICIAN. phone es obligatorio y utiliza el mismo formato internacional validado para CLIENT. El teléfono técnico no es editable en el MVP y se comparte con el cliente titular después de aceptar la solicitud.
 
 specialties es un array obligatorio con al menos una especialidad. category es ServiceCategory. Las categorías no pueden repetirse.
 
@@ -354,6 +358,7 @@ No recibe body ni parámetros de query.
   "id": "00000000-0000-4000-8000-000000000002",
   "name": "Luis Gómez",
   "email": "luis@example.com",
+  "phone": "+5491122222222",
   "role": "TECHNICIAN",
   "accountStatus": "ACTIVE",
   "technician": {
@@ -371,11 +376,81 @@ technician contiene id, de tipo UUID, y approvalStatus, de tipo TechnicianApprov
 
 Para CLIENT y ADMIN, technician es null.
 
+phone es un string o null y corresponde exclusivamente al usuario autenticado. CLIENT y TECHNICIAN consultan su propio teléfono; para ADMIN es null. Solo CLIENT puede editarlo.
+
 lastLoginAt es una Fecha o null. Representa la fecha y hora del último login exitoso registrado en la base de datos. Si la cuenta nunca inició sesión, devuelve null.
 
 isTestUser es un booleano que identifica si la cuenta corresponde a una cuenta de prueba.
 
 Backend obtiene la identidad del JWT y consulta el estado actual de la cuenta. La respuesta excluye passwordHash.
+
+### BLOQUE 5B — EDICIÓN DEL PERFIL PROPIO
+
+#### `PATCH /api/usuarios/me`
+
+**Actor y alcance**
+
+D-040. CLIENT, TECHNICIAN o ADMIN con sesión y cuenta activa pueden editar su propio name. Únicamente CLIENT puede editar su propio phone. La cuenta se identifica desde la sesión.
+
+**Body JSON**
+
+Ejemplo para CLIENT:
+
+```json
+{
+  "name": "Ana Pérez",
+  "phone": "+5491164004700"
+}
+```
+
+Para TECHNICIAN y ADMIN, el único campo editable es name. El teléfono del técnico se informa obligatoriamente al registrarse y no puede modificarse en el MVP.
+
+name es un string no vacío, como en el registro. phone conserva el formato internacional del registro de CLIENT. La edición es parcial: los campos omitidos conservan su valor. No se admiten cambios de email, password, role, accountStatus, aprobación, especialidades, barrios ni otros campos mediante esta operación.
+
+**Respuesta exitosa: HTTP 200 OK**
+
+Devuelve los datos públicos actualizados del usuario, con la misma estructura y tipos de GET /api/usuarios/me, incluido phone como string o null. La respuesta excluye passwordHash.
+
+Ejemplo para CLIENT después de actualizar el nombre y el teléfono:
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Ana Pérez",
+  "email": "ana@example.com",
+  "phone": "+5491164004700",
+  "role": "CLIENT",
+  "accountStatus": "ACTIVE",
+  "technician": null,
+  "lastLoginAt": null,
+  "isTestUser": false
+}
+```
+
+Para TECHNICIAN, la respuesta conserva el teléfono propio sin modificarlo. Para ADMIN, phone permanece null.
+
+**Errores de validación**
+
+Un body vacío, incluido un objeto {}, o sin campos editables para el rol autenticado devuelve HTTP 400 Bad Request. También se rechaza cualquier campo no autorizado, aunque se envíe junto con campos válidos; no se aplica ninguna actualización parcial de esa petición.
+
+Los errores utilizan Content-Type application/problem+json, RFC 9457 y las convenciones comunes de autenticación y validación. Ejemplo para un body vacío:
+
+```json
+{
+  "type": "/problems/validation-error",
+  "title": "Datos inválidos",
+  "status": 400,
+  "detail": "Revisá los campos indicados.",
+  "errors": [
+    {
+      "field": "body",
+      "detail": "Informá al menos un campo editable para tu rol."
+    }
+  ]
+}
+```
+
+Cuando se envían campos no autorizados, errors identifica cada campo rechazado. Por ejemplo, phone no está autorizado para TECHNICIAN ni ADMIN, incluso si la petición también incluye name.
 
 ### BLOQUE 6 — CATÁLOGO DE ESPECIALIDADES
 
@@ -710,6 +785,8 @@ createdAt siempre es Fecha. acceptedAt, completedAt y cancelledAt son Fecha o nu
 
 La respuesta del técnico con oferta vigente queda limitada a la solicitud dirigida a él.
 
+Para el CLIENT titular, el detalle incorpora technicianPhone, un string obtenido de Technician.user.phone, después de aceptar la solicitud. No se entrega antes de la aceptación. D-043 regula por separado el acceso del técnico a los datos del cliente.
+
 ### BLOQUE 12B — DETALLE PARA EL TÉCNICO QUE ACEPTÓ
 
 #### `GET /api/solicitudes/:id`
@@ -738,7 +815,7 @@ La respuesta del técnico con oferta vigente queda limitada a la solicitud dirig
     "apartment": "B",
     "directions": "Tocar el timbre del departamento."
   },
-  "clientPhone": "+5491100000000"
+  "clientPhone": "+5491164004700"
 }
 ```
 
@@ -748,11 +825,11 @@ address es un objeto. street y streetNumber son strings. floor, apartment y dire
 
 clientPhone es un string obtenido de la cuenta del cliente.
 
-La dirección exacta y el teléfono solo se entregan después de comprobar que el técnico autenticado es quien aceptó.
+La dirección exacta y el teléfono solo se entregan después de comprobar que el técnico autenticado es el asignado y que la solicitud está ACCEPTED o IN_PROGRESS (D-043).
 
 Este ejemplo documenta la entrega de address y clientPhone durante ACCEPTED e IN_PROGRESS.
 
-Regla funcional pendiente: definir hasta cuándo el técnico que aceptó conserva acceso a dirección y teléfono después de COMPLETED o CANCELLED. La restricción temporal posterior al cierre requiere esa definición.
+D-043. En COMPLETED y CANCELLED se excluyen address y clientPhone de las respuestas al técnico, incluido el detalle y el historial.
 
 ### BLOQUE 13 — ENVÍO DE OTRA OFERTA
 
@@ -1097,7 +1174,7 @@ technicianId y technicianName admiten null. createdAt es Fecha. Las demás fecha
 
 D-032 y D-033. La respuesta excluye dirección exacta y teléfono. El barrio es el único dato de ubicación.
 
-Regla funcional pendiente: confirmar si Admin recibe description y cómo se garantiza que el texto libre respete D-032 y D-033. El ejemplo omite ese campo como una variante pendiente de confirmación. Admin conserva el barrio como único dato de ubicación y nunca recibe la dirección exacta ni el teléfono del cliente.
+Regla funcional pendiente del PM: confirmar si Admin recibe description y cómo se garantiza que el texto libre respete D-032 y D-033. El ejemplo omite ese campo; este contrato no define ni habilita su acceso hasta contar con esa decisión. Admin conserva el barrio como único dato de ubicación y nunca recibe la dirección exacta ni el teléfono del cliente.
 
 ### BLOQUE 22 — LISTADO DE PERFILES TÉCNICOS
 
@@ -1234,7 +1311,7 @@ La aprobación requiere los datos y las matrículas exigidas para las especialid
 
 Repetir el mismo valor devuelve HTTP 200 sin repetir efectos. La evaluación inicial de un perfil PENDING permite registrar APPROVED o REJECTED.
 
-Regla funcional pendiente: definir si se permite cambiar una aprobación ya emitida o reevaluar un perfil REJECTED, y cuáles son las transiciones y condiciones correspondientes. Esta autorización no se deriva de la regla técnica de reintentos.
+D-042. La reevaluación de perfiles técnicos y el cambio de una decisión de aprobación o rechazo ya emitida quedan fuera del MVP. Solo se permite la evaluación inicial desde PENDING y el reintento del mismo resultado ya registrado. Una decisión diferente sobre un perfil ya evaluado constituye un conflicto de estado; la regla de reintentos no autoriza reevaluarlo.
 
 ### BLOQUE 25 — SUSPENSIÓN DE CUENTA
 
@@ -1246,7 +1323,7 @@ ADMIN con cuenta activa. Puede suspender cuentas CLIENT y TECHNICIAN, según D-0
 
 **Body JSON**
 
-No recibe body. :id es el UUID de User.
+:id es el UUID de User. D-041 requiere confirmación de Admin para cancelar una solicitud IN_PROGRESS del técnico que se suspende. El mecanismo de confirmación y su representación en la petición quedan pendientes de definición; no se fija un body para ese caso. En los demás casos se conserva la operación sin body.
 
 **Respuesta JSON**
 
@@ -1266,7 +1343,9 @@ La suspensión bloquea el acceso a las rutas protegidas mediante la comprobació
 
 Si la cuenta ya está SUSPENDED, devuelve HTTP 200 sin repetir efectos.
 
-Regla funcional pendiente: definir cómo se resuelven los trabajos activos de una cuenta suspendida. Esta operación actualiza accountStatus y aplica el bloqueo de acceso. Cualquier cancelación debe cumplir D-025 y D-026.
+D-041. Si el técnico tiene una solicitud ACCEPTED, esta vuelve a PENDING y queda sin técnico asignado. Si está IN_PROGRESS, Admin debe confirmar la cancelación, respetando D-026 y RN-027. Esta regla corresponde a la suspensión; no es la liberación de otras ofertas por aceptación de D-029.
+
+Quedan pendientes el tratamiento de la oferta aceptada y de acceptedAt al volver a PENDING, y el mecanismo de confirmación de cancelación para IN_PROGRESS. No se define el resultado de una confirmación ausente o rechazada. Los efectos sobre solicitudes activas de cuentas CLIENT suspendidas siguen pendientes de definición funcional.
 
 ### BLOQUE 26 — REACTIVACIÓN DE CUENTA
 
@@ -1381,6 +1460,32 @@ Si el body contiene JSON mal formado, devuelve HTTP 400 con type /problems/inval
 ```
 
 Frontend muestra errors en el campo correspondiente. Puede convertir el email a minúsculas antes de enviarlo. Un registro con un email existente conserva HTTP 409 y /problems/email-already-registered.
+
+##### HTTP 413
+
+Cuando el parser rechaza un body por superar el tamaño máximo permitido, devuelve Content-Type application/problem+json:
+
+```json
+{
+  "type": "/problems/payload-too-large",
+  "title": "Solicitud demasiado grande",
+  "status": 413,
+  "detail": "El cuerpo de la solicitud supera el tamaño máximo permitido."
+}
+```
+
+##### HTTP 415
+
+Cuando el parser rechaza un formato, charset o codificación no soportados, devuelve Content-Type application/problem+json:
+
+```json
+{
+  "type": "/problems/unsupported-media-type",
+  "title": "Formato no soportado",
+  "status": 415,
+  "detail": "El formato o la codificación de la solicitud no están soportados."
+}
+```
 
 #### BLOQUE 3 — AUTENTICACIÓN
 
@@ -1713,12 +1818,10 @@ Todas las operaciones pueden devolver HTTP 500 ante una falla inesperada.
 
 ## Puntos pendientes para cerrar el contrato
 
-Las decisiones técnicas de Backend están incorporadas en los contratos y en el manejo de errores. Los siguientes comportamientos requieren una definición funcional y están señalados también en la operación correspondiente.
+Las decisiones aprobadas están incorporadas en los contratos y en el manejo de errores. Los siguientes puntos funcionales o de contrato requieren definición y están señalados también en la operación correspondiente.
 
-1. Regla funcional pendiente: definir hasta cuándo el técnico que aceptó conserva acceso a la dirección exacta y al teléfono del cliente cuando la solicitud pasa a COMPLETED o CANCELLED.
+1. El PM debe confirmar si Admin recibe description y qué tratamiento permite mostrarlo respetando D-032 y D-033, dado que el texto libre puede contener datos restringidos. Este checkpoint no define ni habilita ese acceso.
 
-2. Regla funcional pendiente: confirmar si Admin recibe description y qué tratamiento permite mostrarlo respetando D-032 y D-033, dado que el texto libre puede contener datos restringidos.
+2. D-041: precisar el mecanismo de confirmación de cancelación para IN_PROGRESS, el resultado cuando Admin no confirma y el tratamiento de la oferta aceptada y de acceptedAt al devolver una solicitud ACCEPTED a PENDING.
 
-3. Regla funcional pendiente: definir cómo se resuelven las solicitudes y trabajos activos de cuentas CLIENT o TECHNICIAN suspendidas, respetando las condiciones de cancelación de D-025 y D-026.
-
-4. Regla funcional pendiente: definir si Admin puede cambiar una aprobación ya emitida o reevaluar un perfil REJECTED, incluyendo las transiciones y condiciones permitidas.
+3. Definir los efectos sobre solicitudes activas de cuentas CLIENT suspendidas. D-041 establece los casos ACCEPTED e IN_PROGRESS del técnico suspendido.
