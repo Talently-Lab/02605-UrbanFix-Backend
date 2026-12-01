@@ -3,7 +3,7 @@
   "info": {
     "title": "UrbanFix Backend API",
     "version": "1.0.0",
-    "description": "Operaciones implementadas en Sprint 4. Solicitudes, ofertas, moderacion y metricas no estan disponibles todavia. Numeros y ejemplos son ficticios."
+    "description": "Operaciones implementadas y verificadas localmente hasta Sprint 5. La disponibilidad remota de las nuevas operaciones está pendiente de confirmación. Aceptación, rechazo, reoferta, moderación y métricas planificadas no se incorporan a esta especificación. Números y ejemplos son ficticios."
   },
   "servers": [
     {
@@ -22,6 +22,12 @@
     },
     {
       "name": "Catalogs"
+    },
+    {
+      "name": "Technicians"
+    },
+    {
+      "name": "Requests"
     }
   ],
   "paths": {
@@ -491,6 +497,496 @@
           },
           "500": {
             "description": "Error interno sanitizado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tecnicos": {
+      "get": {
+        "tags": [
+          "Technicians"
+        ],
+        "operationId": "searchEligibleTechnicians",
+        "summary": "Buscar técnicos elegibles",
+        "description": "Solo CLIENT ACTIVE. Técnicos APPROVED y ACTIVE, con categoría y barrio coincidentes, sin trabajos ACCEPTED o IN_PROGRESS. requestId exige solicitud propia PENDING y filtros coincidentes; excluye REJECTED, EXPIRED y PENDING con expiresAt alcanzado de esa solicitud. RELEASED por sí solo no excluye. preferredTime no interviene. Sin paginación ni orden definidos. Devuelve [] si no hay coincidencias; nunca nombre ni teléfono.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ServiceCategory"
+            }
+          },
+          {
+            "name": "neighborhoodId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Técnicos elegibles; puede ser un array vacío.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EligibleTechnician"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos: enum, UUID, campos obligatorios, opcionales o adicionales. Incluye errors por campo cuando corresponde; JSON inválido usa /problems/invalid-json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Desafio Bearer."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera de visibilidad. Misma respuesta /problems/not-found para impedir revelar recursos ajenos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto: /problems/invalid-state en búsqueda con solicitud no PENDING; /problems/technician-not-eligible o /problems/technician-unavailable al crear.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/solicitudes": {
+      "post": {
+        "tags": [
+          "Requests"
+        ],
+        "operationId": "createServiceRequest",
+        "summary": "Crear solicitud y oferta inicial",
+        "description": "Solo CLIENT ACTIVE. clientId procede de la identidad autenticada. Revalida elegibilidad y disponibilidad del técnico. Transacción atómica: solicitud PENDING sin asignación y oferta PENDING dirigida al técnico, con 24 horas corridas. Cada POST exitoso crea una nueva solicitud; sin idempotencia. preferredTime es informativo.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceRequestCreation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Solicitud y oferta creadas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestCreated"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "Ruta relativa de la solicitud creada: /api/solicitudes/{id}.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/solicitudes/00000000-0000-4000-8000-000000000005"
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos: enum, UUID, campos obligatorios, opcionales o adicionales. Incluye errors por campo cuando corresponde; JSON inválido usa /problems/invalid-json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Desafio Bearer."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera de visibilidad. Misma respuesta /problems/not-found para impedir revelar recursos ajenos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto: /problems/invalid-state en búsqueda con solicitud no PENDING; /problems/technician-not-eligible o /problems/technician-unavailable al crear.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body excede el límite del parser; /problems/payload-too-large.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación o charset no soportado; /problems/unsupported-media-type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "operationId": "listReceivedServiceOffers",
+        "summary": "Consultar ofertas recibidas vigentes",
+        "description": "Solo TECHNICIAN ACTIVE APPROVED. Technician.id se obtiene de la identidad autenticada. Solo ofertas PENDING dirigidas al técnico, con solicitud PENDING y ahora < expiresAt, usando un único instante de consulta. Al alcanzar expiresAt quedan excluidas aunque todavía figuren PENDING. No exige disponibilidad sin trabajos activos ni vuelve a filtrar especialidad, cobertura o preferredTime para esta lectura. No recibe body ni query; sin paginación ni orden definidos. Devuelve [] sin coincidencias. No incluye dirección exacta, teléfonos, nombres ni datos del cliente. No modifica ofertas, estados ni fechas.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array de ofertas vigentes dirigidas al técnico; vacío cuando no existen coincidencias.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReceivedServiceOffer"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Desafio Bearer."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol distinto de TECHNICIAN o perfil técnico ausente/no APPROVED (/problems/technician-not-approved).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/solicitudes/mias": {
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "operationId": "listOwnServiceRequests",
+        "summary": "Listar solicitudes propias",
+        "description": "Solo CLIENT ACTIVE. Todas las solicitudes del cliente autenticado, incluidos estados completados y cancelados. Sin body, query, paginación ni orden definidos. Devuelve [] cuando no hay solicitudes. technicianName es null sin asignación, sin aceptación acreditada o en PENDING. No devuelve teléfono ni dirección. No cambia fechas ni estados.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Solicitudes propias; puede ser un array vacío.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClientServiceRequest"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Desafio Bearer."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/solicitudes/{id}": {
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "operationId": "getServiceRequestDetail",
+        "summary": "Consultar detalle con privacidad por rol",
+        "description": "CLIENT ACTIVE titular o TECHNICIAN ACTIVE APPROVED asignado a un trabajo ACCEPTED, IN_PROGRESS, COMPLETED o CANCELLED, o destinatario de oferta PENDING vigente sobre solicitud PENDING. Vigencia: ahora < expiresAt; al alcanzar expiresAt no habilita acceso, aunque no se haya persistido EXPIRED. REJECTED, EXPIRED o RELEASED por sí solos no habilitan. ADMIN recibe 403. CLIENT obtiene nombre y technicianPhone solo con asignación y aceptación acreditadas, fuera de PENDING; omite address y clientPhone. TECHNICIAN recibe address y clientPhone solo con asignación propia ACCEPTED/IN_PROGRESS; D-043 los excluye tras cierre. Sin aceptación, technicianName es null. 404 idéntico para inexistente y ajena. Las fechas se conservan y /mias mantiene prioridad sobre /{id}.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detalle con proyección correspondiente al rol y estado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceRequestDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos: enum, UUID, campos obligatorios, opcionales o adicionales. Incluye errors por campo cuando corresponde; JSON inválido usa /problems/invalid-json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Desafio Bearer."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera de visibilidad. Misma respuesta /problems/not-found para impedir revelar recursos ajenos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -974,6 +1470,764 @@
             }
           }
         }
+      },
+      "ServiceCategory": {
+        "type": "string",
+        "enum": [
+          "ELECTRICITY",
+          "PLUMBING",
+          "GAS",
+          "LOCKSMITH",
+          "MASONRY"
+        ]
+      },
+      "PreferredTime": {
+        "type": "string",
+        "enum": [
+          "MORNING",
+          "AFTERNOON",
+          "ANY"
+        ]
+      },
+      "ServiceRequestStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "ACCEPTED",
+          "IN_PROGRESS",
+          "COMPLETED",
+          "CANCELLED"
+        ]
+      },
+      "EligibleTechnician": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "specialties",
+          "neighborhoods"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "specialties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceCategory"
+            }
+          },
+          "neighborhoods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Neighborhood"
+            }
+          }
+        },
+        "description": "Technician.id; no devuelve nombre, teléfono, email ni matrícula (RN-015 y RN-032)."
+      },
+      "ServiceRequestCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "neighborhoodId",
+          "technicianId",
+          "street",
+          "streetNumber",
+          "description"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/ServiceCategory"
+          },
+          "neighborhoodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "technicianId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "street": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "streetNumber": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "example": "S/N"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 20,
+            "pattern": "\\S",
+            "maxLength": 500
+          },
+          "floor": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "apartment": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "directions": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "preferredTime": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "ANY"
+            ],
+            "default": "ANY"
+          }
+        },
+        "description": "CLIENT titular desde la identidad autenticada. Opcionales de texto omitidos se guardan null; null, vacío y espacios enviados son inválidos. No se admite clientId, phone, estados ni fechas en el body."
+      },
+      "InitialServiceOffer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "technicianId",
+          "status",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "technicianId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "createdAt más 24 horas corridas exactas; emisión posterior a las esperas de bloqueo."
+          }
+        }
+      },
+      "ServiceRequestCreated": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "offer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "offer": {
+            "$ref": "#/components/schemas/InitialServiceOffer"
+          }
+        },
+        "description": "Solicitud y oferta creadas atómicamente. La solicitud no tiene técnico asignado hasta la aceptación. Cada POST exitoso crea una solicitud nueva; no hay idempotencia."
+      },
+      "ClientServiceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "description",
+          "neighborhoodId",
+          "neighborhoodName",
+          "preferredTime",
+          "status",
+          "technicianId",
+          "technicianName",
+          "createdAt",
+          "acceptedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ServiceCategory"
+          },
+          "description": {
+            "type": "string"
+          },
+          "neighborhoodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "neighborhoodName": {
+            "type": "string"
+          },
+          "preferredTime": {
+            "$ref": "#/components/schemas/PreferredTime"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ServiceRequestStatus"
+          },
+          "technicianId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "technicianName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "technicianName": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      null
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACCEPTED",
+                      "IN_PROGRESS",
+                      "COMPLETED",
+                      "CANCELLED"
+                    ]
+                  },
+                  "technicianId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "acceptedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "Listado del CLIENT titular. technicianName es null en PENDING, sin asignación o sin aceptación acreditada. acceptedAt se conserva; no se devuelve teléfono ni dirección."
+      },
+      "ServiceRequestDetailGeneral": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "description",
+          "neighborhoodId",
+          "neighborhoodName",
+          "preferredTime",
+          "status",
+          "technicianId",
+          "technicianName",
+          "createdAt",
+          "acceptedAt",
+          "completedAt",
+          "cancelledAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ServiceCategory"
+          },
+          "description": {
+            "type": "string"
+          },
+          "neighborhoodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "neighborhoodName": {
+            "type": "string"
+          },
+          "preferredTime": {
+            "$ref": "#/components/schemas/PreferredTime"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ServiceRequestStatus"
+          },
+          "technicianId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "technicianName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "technicianName": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      null
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACCEPTED",
+                      "IN_PROGRESS",
+                      "COMPLETED",
+                      "CANCELLED"
+                    ]
+                  },
+                  "technicianId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "acceptedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "Campos generales: CLIENT sin contacto técnico disponible; TECHNICIAN con oferta vigente antes de aceptar o asignado después del cierre. Sin address, clientPhone ni technicianPhone. La autorización depende del rol autenticado y de la relación con la solicitud."
+      },
+      "ServiceRequestDetailClient": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "description",
+          "neighborhoodId",
+          "neighborhoodName",
+          "preferredTime",
+          "status",
+          "technicianId",
+          "technicianName",
+          "createdAt",
+          "acceptedAt",
+          "completedAt",
+          "cancelledAt",
+          "technicianPhone"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ServiceCategory"
+          },
+          "description": {
+            "type": "string"
+          },
+          "neighborhoodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "neighborhoodName": {
+            "type": "string"
+          },
+          "preferredTime": {
+            "$ref": "#/components/schemas/PreferredTime"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "technicianId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "technicianName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "technicianPhone": {
+            "$ref": "#/components/schemas/Phone"
+          }
+        },
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "technicianName": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      null
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACCEPTED",
+                      "IN_PROGRESS",
+                      "COMPLETED",
+                      "CANCELLED"
+                    ]
+                  },
+                  "technicianId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "acceptedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "Solo CLIENT titular con asignación y aceptación acreditadas, incluido cierre con asignación conservada. Agrega technicianPhone. Nunca agrega address ni clientPhone."
+      },
+      "ServiceRequestAddress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "street",
+          "streetNumber",
+          "floor",
+          "apartment",
+          "directions"
+        ],
+        "properties": {
+          "street": {
+            "type": "string"
+          },
+          "streetNumber": {
+            "type": "string"
+          },
+          "floor": {
+            "type": "string",
+            "nullable": true
+          },
+          "apartment": {
+            "type": "string",
+            "nullable": true
+          },
+          "directions": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "ServiceRequestDetailTechnician": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "description",
+          "neighborhoodId",
+          "neighborhoodName",
+          "preferredTime",
+          "status",
+          "technicianId",
+          "technicianName",
+          "createdAt",
+          "acceptedAt",
+          "completedAt",
+          "cancelledAt",
+          "address",
+          "clientPhone"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ServiceCategory"
+          },
+          "description": {
+            "type": "string"
+          },
+          "neighborhoodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "neighborhoodName": {
+            "type": "string"
+          },
+          "preferredTime": {
+            "$ref": "#/components/schemas/PreferredTime"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "IN_PROGRESS"
+            ]
+          },
+          "technicianId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "technicianName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "address": {
+            "$ref": "#/components/schemas/ServiceRequestAddress"
+          },
+          "clientPhone": {
+            "$ref": "#/components/schemas/Phone"
+          }
+        },
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "technicianName": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      null
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACCEPTED",
+                      "IN_PROGRESS",
+                      "COMPLETED",
+                      "CANCELLED"
+                    ]
+                  },
+                  "technicianId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "acceptedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "description": "Solo TECHNICIAN APPROVED asignado a esta solicitud durante ACCEPTED o IN_PROGRESS. D-043: address y clientPhone se omiten completamente en los demás estados. Nunca incluye technicianPhone."
+      },
+      "ServiceRequestDetail": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ServiceRequestDetailGeneral"
+          },
+          {
+            "$ref": "#/components/schemas/ServiceRequestDetailClient"
+          },
+          {
+            "$ref": "#/components/schemas/ServiceRequestDetailTechnician"
+          }
+        ],
+        "description": "Proyecciones excluyentes por campos presentes. El rol de la sesión determina cuál corresponde. Los campos restringidos se omiten, no se sustituyen por null."
+      },
+      "ReceivedServiceOffer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "description",
+          "neighborhoodId",
+          "neighborhoodName",
+          "preferredTime",
+          "status",
+          "offer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ServiceCategory"
+          },
+          "description": {
+            "type": "string"
+          },
+          "neighborhoodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "neighborhoodName": {
+            "type": "string"
+          },
+          "preferredTime": {
+            "$ref": "#/components/schemas/PreferredTime"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING"
+            ]
+          },
+          "offer": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "status",
+              "createdAt",
+              "expiresAt"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "PENDING"
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "description": "Oferta vigente dirigida al técnico autenticado. Excluye dirección exacta, teléfonos, nombres e identidades del cliente y del técnico. Las fechas pertenecen a la oferta."
       }
     }
   }

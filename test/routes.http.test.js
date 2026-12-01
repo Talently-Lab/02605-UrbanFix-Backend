@@ -42,40 +42,50 @@ test('routers protegidos montados responden 401 con contrato de autenticación',
   assert.equal(fixture.queries(), 0);
 });
 
-test('admin deniega CLIENT y TECHNICIAN, solicitudes admite cuentas activas', async t => {
+test('admin deniega CLIENT y TECHNICIAN, ofertas exige rol técnico y aprobación', async t => {
   for (const role of ['CLIENT', 'TECHNICIAN']) {
     const fixture = await setup(t, role);
     const denied = await fixture.get('/api/admin/usuarios', `Bearer ${sign()}`);
     assert.equal(denied.status, 403);
     assert.equal((await denied.json()).type, '/problems/forbidden');
-    const allowed = await fixture.get('/api/solicitudes', `Bearer ${sign()}`);
-    assert.equal(allowed.status, 404);
-    assert.equal((await allowed.json()).type, '/problems/not-found');
+    const offersDenied = await fixture.get('/api/solicitudes', `Bearer ${sign()}`);
+    assert.equal(offersDenied.status, 403);
+    assert.equal((await offersDenied.json()).type, role === 'CLIENT'
+      ? '/problems/forbidden' : '/problems/technician-not-approved');
     assert.equal(fixture.queries(), 2);
   }
 });
 
-test('ADMIN llega al montaje de ambos dominios usando el rol persistido', async t => {
+test('ADMIN conserva acceso al montaje administrativo y no puede consultar ofertas', async t => {
   const fixture = await setup(t, 'ADMIN');
-  for (const path of ['/api/admin/usuarios', '/api/solicitudes']) {
+  for (const [path, status, type] of [
+    ['/api/admin/usuarios', 404, '/problems/not-found'],
+    ['/api/solicitudes', 403, '/problems/forbidden'],
+  ]) {
     const response = await fixture.get(path, `Bearer ${sign()}`);
-    assert.equal(response.status, 404);
-    assert.equal((await response.json()).type, '/problems/not-found');
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).type, type);
   }
   assert.equal(fixture.queries(), 2);
 });
 
-test('routers de producción no implementan endpoints de negocio', async t => {
+test('ruta administrativa reservada conserva 404 y ambos listados deniegan ADMIN', async t => {
   const fixture = await setup(t, 'ADMIN');
-  for (const path of ['/api/admin/usuarios', '/api/solicitudes', '/api/solicitudes/mias']) {
+  for (const path of ['/api/admin/usuarios', '/api/solicitudes']) {
     const response = await fixture.get(path, `Bearer ${sign()}`);
-    assert.equal(response.status, 404);
+    assert.equal(response.status, path === '/api/admin/usuarios' ? 404 : 403);
     assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
-    assert.deepEqual(await response.json(), {
+    assert.deepEqual(await response.json(), path === '/api/admin/usuarios' ? {
       type: '/problems/not-found', title: 'Recurso no encontrado', status: 404,
       detail: 'El recurso solicitado no está disponible.',
+    } : {
+      type: '/problems/forbidden', title: 'Acceso prohibido', status: 403,
+      detail: 'Tu rol no tiene permiso para realizar esta acción.',
     });
   }
+  const ownRequests = await fixture.get('/api/solicitudes/mias', `Bearer ${sign()}`);
+  assert.equal(ownRequests.status, 403);
+  assert.equal((await ownRequests.json()).type, '/problems/forbidden');
   assert.equal(fixture.queries(), 3);
   const root = await fixture.get('/');
   assert.equal(root.status, 200);

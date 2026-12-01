@@ -4,7 +4,7 @@ Este contrato utiliza la estructura de operaciones, parámetros, cuerpos y respu
 
 ## 1. Inventario de endpoints
 
-**Disponibilidad en Sprint 4:** están implementados POST `/api/auth/register`, POST `/api/auth/login`, GET/PATCH `/api/usuarios/me`, GET `/api/especialidades` y GET `/api/barrios`, además del Health Check HTTP GET `/`. Las demás operaciones de este contrato son planificadas para sprints posteriores; los routers protegidos vacíos no representan endpoints funcionales. La especificación ejecutable de las operaciones disponibles está en [OpenAPI](openapi.json), accesible en `/openapi.json` y Swagger `/docs/`. Ver [deployment y entrega](deployment.md) para los destinos y comprobaciones pendientes.
+**Disponibilidad en Sprint 5:** están implementados y verificados localmente POST `/api/auth/register`, POST `/api/auth/login`, GET/PATCH `/api/usuarios/me`, GET `/api/especialidades`, GET `/api/barrios`, GET `/api/tecnicos`, POST `/api/solicitudes`, GET `/api/solicitudes`, GET `/api/solicitudes/mias` y GET `/api/solicitudes/:id`, además del Health Check HTTP GET `/`. La disponibilidad remota de las operaciones de Sprint 5 todavía está pendiente de confirmación. Las demás operaciones del inventario permanecen planificadas. La especificación ejecutable de las operaciones disponibles está en [OpenAPI](openapi.json), accesible en `/openapi.json` y Swagger `/docs/`. Ver [deployment y entrega](deployment.md) para los destinos y comprobaciones pendientes.
 
 Auth indica quién puede acceder. «No» significa acceso público. Las condiciones específicas de cada rol se detallan en los contratos individuales.
 
@@ -559,7 +559,6 @@ requestId es un UUID opcional. Se envía cuando la búsqueda corresponde a una s
 [
   {
     "id": "00000000-0000-4000-8000-000000000003",
-    "name": "Luis Gómez",
     "specialties": ["ELECTRICITY"],
     "neighborhoods": [
       {
@@ -571,7 +570,9 @@ requestId es un UUID opcional. Se envía cuando la búsqueda corresponde a una s
 ]
 ```
 
-id identifica Technician. name es string. specialties es un array de ServiceCategory. neighborhoods es un array de objetos con id UUID y name string.
+id identifica Technician. specialties es un array de ServiceCategory. neighborhoods es un array de objetos con id UUID y name string.
+
+La búsqueda no devuelve el nombre ni el teléfono del técnico. Conforme a RN-015 y RN-032, el cliente solo puede acceder a estos datos después de que el técnico acepte la solicitud.
 
 Solo aparecen técnicos aprobados, con cuenta activa, que coinciden con el servicio y el barrio y no tienen trabajos ACCEPTED o IN_PROGRESS.
 
