@@ -2,9 +2,11 @@
 
 Este contrato utiliza la estructura de operaciones, parámetros, cuerpos y respuestas de OpenAPI, la semántica HTTP de RFC 9110 y el formato de errores de RFC 9457. [OpenAPI](https://spec.openapis.org/oas/latest.html), [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html), [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html).
 
-## 1. Inventario de endpoints
+## 1. Inventario de Endpoints
 
-**Disponibilidad en Sprint 5:** están implementados y verificados localmente POST `/api/auth/register`, POST `/api/auth/login`, GET/PATCH `/api/usuarios/me`, GET `/api/especialidades`, GET `/api/barrios`, GET `/api/tecnicos`, POST `/api/solicitudes`, GET `/api/solicitudes`, GET `/api/solicitudes/mias` y GET `/api/solicitudes/:id`, además del Health Check HTTP GET `/`. La disponibilidad remota de las operaciones de Sprint 5 todavía está pendiente de confirmación. Las demás operaciones del inventario permanecen planificadas. La especificación ejecutable de las operaciones disponibles está en [OpenAPI](openapi.json), accesible en `/openapi.json` y Swagger `/docs/`. Ver [deployment y entrega](deployment.md) para los destinos y comprobaciones pendientes.
+El inventario contempla las operaciones definidas para el MVP, tanto implementadas como planificadas.
+
+La especificación OpenAPI de las operaciones implementadas se encuentra en [OpenAPI](openapi.json), accesible mediante `/openapi.json` y Swagger en `/docs/`.
 
 Auth indica quién puede acceder. «No» significa acceso público. Las condiciones específicas de cada rol se detallan en los contratos individuales.
 
@@ -121,7 +123,7 @@ ServiceOfferStatus
 
 PENDING, ACCEPTED, REJECTED, EXPIRED, RELEASED y CANCELLED.
 
-RELEASED identifica las ofertas liberadas por D-029. CANCELLED identifica las ofertas pendientes y vigentes que se cierran al cancelar su solicitud. REJECTED conserva un rechazo y EXPIRED conserva el vencimiento sin respuesta.
+RELEASED identifica las ofertas liberadas por D-029 o D-049. CANCELLED identifica las ofertas pendientes y vigentes que se cierran al cancelar su solicitud. REJECTED conserva un rechazo y EXPIRED conserva el vencimiento sin respuesta.
 
 ### BLOQUE 1C — REGLAS COMUNES DE ACCESO
 
@@ -135,7 +137,7 @@ TECHNICIAN debe tener una cuenta activa y un perfil APPROVED para operar con ofe
 
 ADMIN consulta todas las solicitudes. Puede cancelarlas en PENDING o ACCEPTED por moderación, y en IN_PROGRESS únicamente en casos excepcionales.
 
-ADMIN puede suspender y reactivar cuentas CLIENT y TECHNICIAN.
+ADMIN puede suspender y reactivar cuentas CLIENT y TECHNICIAN (D-027). D-051. Una cuenta suspendida no puede iniciar sesión ni acceder a rutas protegidas, incluso con un JWT vigente. Los efectos sobre solicitudes y ofertas se detallan en los bloques 25 y 26.
 
 La dirección exacta comprende calle, número, piso, departamento e indicaciones. D-043. Se comparte con el técnico asignado únicamente durante ACCEPTED e IN_PROGRESS, junto con el teléfono del cliente. Ambos datos quedan excluidos de sus respuestas en COMPLETED y CANCELLED.
 
@@ -576,7 +578,7 @@ La búsqueda no devuelve el nombre ni el teléfono del técnico. Conforme a RN-0
 
 Solo aparecen técnicos aprobados, con cuenta activa, que coinciden con el servicio y el barrio y no tienen trabajos ACCEPTED o IN_PROGRESS.
 
-Con requestId, también se excluyen quienes rechazaron esa solicitud o dejaron vencer su oferta. El horario preferido no interviene en la búsqueda.
+Con requestId, también se excluyen quienes rechazaron esa solicitud o dejaron vencer su oferta (RN-008). D-050. Una oferta RELEASED no impide volver a seleccionar al técnico si cumple los requisitos de elegibilidad y disponibilidad; se mantiene la exclusión por rechazo o vencimiento previo. El horario preferido no interviene en la búsqueda.
 
 ### BLOQUE 9A — CREACIÓN DE SOLICITUD
 
@@ -698,7 +700,7 @@ id y neighborhoodId son UUID. category es ServiceCategory, preferredTime es Pref
 
 description, neighborhoodName y technicianName son strings.
 
-technicianId, technicianName y acceptedAt admiten null mientras no haya una aceptación.
+technicianId y technicianName admiten null cuando no hay asignación. acceptedAt admite null mientras no haya una aceptación registrada; se conserva el historial de aceptación si D-041 devuelve la solicitud a PENDING.
 
 createdAt es Fecha y acceptedAt es Fecha o null.
 
@@ -867,7 +869,7 @@ El técnico debe estar aprobado, tener cuenta activa, estar disponible y coincid
 
 id, requestId y technicianId son UUID. status es ServiceOfferStatus. createdAt y expiresAt son Fecha.
 
-REJECTED y EXPIRED excluyen al técnico de esa solicitud según RN-008. RELEASED no representa un rechazo ni un vencimiento.
+REJECTED y EXPIRED excluyen al técnico de esa solicitud según RN-008. RELEASED no representa un rechazo ni un vencimiento. D-050. El cliente puede volver a seleccionar al técnico cuya oferta fue liberada si cumple los requisitos de elegibilidad y disponibilidad y no está excluido por rechazo o vencimiento previo.
 
 La creación se realiza bajo control de concurrencia. Dos envíos simultáneos no pueden generar dos ofertas pendientes para la misma solicitud.
 
@@ -1324,7 +1326,7 @@ ADMIN con cuenta activa. Puede suspender cuentas CLIENT y TECHNICIAN, según D-0
 
 **Body JSON**
 
-:id es el UUID de User. D-041 requiere confirmación de Admin para cancelar una solicitud IN_PROGRESS del técnico que se suspende. El mecanismo de confirmación y su representación en la petición quedan pendientes de definición; no se fija un body para ese caso. En los demás casos se conserva la operación sin body.
+:id es el UUID de User. D-041 y D-052 requieren confirmación de Admin para cancelar solicitudes IN_PROGRESS de la cuenta que se suspende. El mecanismo de confirmación y su representación en la petición quedan pendientes de definición; no se fija un body para ese caso. En los demás casos se conserva la operación sin body.
 
 **Respuesta JSON**
 
@@ -1338,7 +1340,7 @@ ADMIN con cuenta activa. Puede suspender cuentas CLIENT y TECHNICIAN, según D-0
 
 id es UUID. role es UserRole. accountStatus es AccountStatus.
 
-La suspensión bloquea el acceso a las rutas protegidas mediante la comprobación del estado actual de la cuenta. La aprobación del perfil técnico se conserva por separado.
+D-051. La suspensión bloquea el login y el acceso a las rutas protegidas, incluso con un JWT vigente, mediante la comprobación del estado actual de la cuenta. La aprobación del perfil técnico se conserva por separado.
 
 **Reintentos**
 
@@ -1346,7 +1348,11 @@ Si la cuenta ya está SUSPENDED, devuelve HTTP 200 sin repetir efectos.
 
 D-041. Si el técnico tiene una solicitud ACCEPTED, esta vuelve a PENDING y queda sin técnico asignado. Si está IN_PROGRESS, Admin debe confirmar la cancelación, respetando D-026 y RN-027. Esta regla corresponde a la suspensión; no es la liberación de otras ofertas por aceptación de D-029.
 
-Quedan pendientes el tratamiento de la oferta aceptada y de acceptedAt al volver a PENDING, y el mecanismo de confirmación de cancelación para IN_PROGRESS. No se define el resultado de una confirmación ausente o rechazada. Los efectos sobre solicitudes activas de cuentas CLIENT suspendidas siguen pendientes de definición funcional.
+D-049. Al suspender al técnico, las ofertas pendientes y vigentes dirigidas a él pasan a RELEASED; las ya vencidas se registran como EXPIRED. Las solicitudes correspondientes quedan PENDING y sin técnico asignado.
+
+D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las solicitudes IN_PROGRESS, Admin debe confirmar la cancelación. Se aplican las reglas de cierre de ofertas del bloque 19 y se conserva el historial.
+
+Quedan pendientes el mecanismo de confirmación de cancelación para IN_PROGRESS y el resultado de una confirmación ausente o rechazada. Al volver una solicitud a PENDING por D-041, debe preservarse el historial de aceptación, incluidos acceptedAt y las ofertas respondidas. Queda pendiente definir la representación de la aceptación anterior y de una nueva aceptación, de forma compatible con los índices de unicidad existentes.
 
 ### BLOQUE 26 — REACTIVACIÓN DE CUENTA
 
@@ -1380,7 +1386,7 @@ Un técnico también necesita approvalStatus APPROVED y cumplir las condiciones 
 
 Si la cuenta ya está ACTIVE, devuelve HTTP 200 sin repetir efectos.
 
-La reactivación no modifica automáticamente el estado de solicitudes u ofertas anteriores.
+D-053. La reactivación restablece el acceso según el rol y las condiciones vigentes, pero no restaura solicitudes ni ofertas anteriores.
 
 ### Manejo de errores
 
@@ -1823,6 +1829,6 @@ Las decisiones aprobadas están incorporadas en los contratos y en el manejo de 
 
 1. El PM debe confirmar si Admin recibe description y qué tratamiento permite mostrarlo respetando D-032 y D-033, dado que el texto libre puede contener datos restringidos. Este checkpoint no define ni habilita ese acceso.
 
-2. D-041: precisar el mecanismo de confirmación de cancelación para IN_PROGRESS, el resultado cuando Admin no confirma y el tratamiento de la oferta aceptada y de acceptedAt al devolver una solicitud ACCEPTED a PENDING.
+2. D-041 y D-052: precisar el mecanismo de confirmación de cancelación para IN_PROGRESS y el resultado cuando Admin no confirma.
 
-3. Definir los efectos sobre solicitudes activas de cuentas CLIENT suspendidas. D-041 establece los casos ACCEPTED e IN_PROGRESS del técnico suspendido.
+3. D-041: definir la representación de la aceptación anterior y de una nueva aceptación al devolver una solicitud ACCEPTED a PENDING, preservando acceptedAt y el historial de ofertas respondidas y manteniendo la integridad de los índices de unicidad.

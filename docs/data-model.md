@@ -84,7 +84,7 @@ Solicitud: PENDING → ACCEPTED → IN_PROGRESS → COMPLETED. CANCELLED se alca
 
 Oferta: PENDING hasta que se acepte, rechace o venza. ACCEPTED, REJECTED y EXPIRED conservan el resultado.
 
-RELEASED identifica las otras ofertas vigentes liberadas al aceptar (D-029), y CANCELLED para una oferta abierta invalidada al cancelar la solicitud.
+RELEASED identifica las ofertas vigentes liberadas al aceptar (D-029) o al suspender al técnico (D-049), y CANCELLED para una oferta abierta invalidada al cancelar la solicitud.
 
 ServiceRequest.createdAt registra la creación.
 
@@ -106,7 +106,13 @@ Como regla general, Backend asigna ServiceRequest.technicianId al aceptar una of
 
 D-041. Al suspender al técnico de una solicitud ACCEPTED, la solicitud vuelve a PENDING y technicianId queda nulo. Si está IN_PROGRESS, Admin debe confirmar la cancelación. Esta regla corresponde a la suspensión y es independiente de la liberación de otras ofertas por aceptación de D-029.
 
-Queda pendiente definir el tratamiento de la oferta aceptada y de acceptedAt cuando D-041 devuelve la solicitud a PENDING, preservando el historial y los índices de unicidad existentes.
+Al devolver una solicitud a PENDING por D-041 se conserva acceptedAt como evidencia de aceptación previa. Queda pendiente definir el tratamiento técnico de la oferta aceptada y su compatibilidad con el índice único de ofertas ACCEPTED, preservando el historial.
+
+D-049. Al suspender al técnico, sus ofertas pendientes y vigentes pasan a RELEASED y las ya vencidas a EXPIRED. Las solicitudes correspondientes quedan PENDING y sin asignación.
+
+D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las IN_PROGRESS, Admin debe confirmar la cancelación. Se conservan el historial y las fechas de aceptación; se aplican las reglas de cierre de ofertas. El mecanismo de confirmación y el resultado cuando Admin no confirma quedan pendientes para D-041 y D-052.
+
+D-053. La reactivación restablece el acceso según las condiciones vigentes, sin restaurar solicitudes ni ofertas anteriores.
 
 Se almacenan instantes con timestamptz(3). El 3 indica tres decimales de segundo, la misma precisión que usa Date en JavaScript. PostgreSQL conserva el instante y la zona original queda fuera del dato almacenado.
 
@@ -132,7 +138,7 @@ PostgreSQL agrega los índices únicos parciales documentados en Migraciones.
 
 Crear la solicitud y su oferta inicial forma una sola transacción.
 
-La reoferta verifica titularidad, elegibilidad y vigencia; registra EXPIRED si la oferta anterior venció y todavía figura PENDING.
+La reoferta verifica titularidad, elegibilidad y vigencia; registra EXPIRED si la oferta anterior venció y todavía figura PENDING. D-050. Una oferta RELEASED permite volver a seleccionar al técnico si es elegible y está disponible; se mantiene la exclusión por rechazo o vencimiento previo (RN-008).
 
 La aceptación verifica estado, vigencia y disponibilidad, asigna el trabajo y libera las demás ofertas vigentes en una transacción.
 
@@ -178,7 +184,7 @@ El teléfono utiliza el número argentino internacional completo, sin separadore
 
 El JWT dura 1 hora desde el login y devuelve expiresIn 3600.
 
-Backend comprueba el estado actual de la cuenta y los permisos en cada petición protegida.
+Backend comprueba el estado actual de la cuenta y los permisos en cada petición protegida. D-051. Una cuenta suspendida no puede iniciar sesión ni acceder a rutas protegidas, incluso con un JWT vigente.
 
 La oferta conserva su plazo independiente de 24 horas.
 
@@ -213,20 +219,17 @@ Registrar primero como EXPIRED una oferta vencida permite crear otra sin usar la
 Si dos operaciones simultáneas entran en conflicto, Backend devuelve el error previsto en el contrato y revierte los cambios de la transacción que falló.
 
 ```sql
+
 CREATE UNIQUE INDEX "ServiceOffer_one_pending_per_request"
   ON "ServiceOffer" ("requestId") WHERE "status" = 'PENDING';
-
 CREATE UNIQUE INDEX "ServiceOffer_one_accepted_per_request"
   ON "ServiceOffer" ("requestId") WHERE "status" = 'ACCEPTED';
-
 CREATE UNIQUE INDEX "ServiceRequest_one_active_per_technician"
   ON "ServiceRequest" ("technicianId")
   WHERE "technicianId" IS NOT NULL
   AND "status" IN ('ACCEPTED', 'IN_PROGRESS');
-
 CREATE UNIQUE INDEX "User_email_case_insensitive"
   ON "User" (lower("email"));
-
 ALTER TABLE "User" ADD CONSTRAINT "User_phone_by_role"
   CHECK (("role" IN ('CLIENT', 'TECHNICIAN') AND "phone" IS NOT NULL
   AND length(trim("phone")) > 0)
@@ -244,6 +247,7 @@ La migración `20261126_add_neighborhood_commune` incorpora el atributo `comuna`
 La columna es obligatoria (`NOT NULL`) y PostgreSQL garantiza el rango permitido mediante:
 
 ```sql
+
 CONSTRAINT "Neighborhood_comuna_range"
 CHECK ("comuna" BETWEEN 1 AND 15)
 ```
