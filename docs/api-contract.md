@@ -1517,6 +1517,8 @@ El mismo mensaje se utiliza tanto para un email inexistente como para una contra
 
 - Token ausente en una ruta protegida
 
+Este caso corresponde exclusivamente a la ausencia del encabezado Authorization. Devuelve HTTP 401 con type /problems/authentication-required y WWW-Authenticate: Bearer realm="urbanfix".
+
 ```json
 {
   "type": "/problems/authentication-required",
@@ -1527,6 +1529,8 @@ El mismo mensaje se utiliza tanto para un email inexistente como para una contra
 ```
 
 - Token inválido
+
+Si Authorization está presente pero vacío o contiene solo espacios, si contiene Bearer sin token, o si el token está malformado o tiene una firma inválida, devuelve HTTP 401 con type /problems/invalid-token. Un JWT correctamente firmado pero vencido devuelve HTTP 401 con type /problems/token-expired, según el bloque 4.
 
 ```json
 {

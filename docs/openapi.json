@@ -296,11 +296,40 @@
             }
           },
           "401": {
-            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
                 }
               }
             },
@@ -309,7 +338,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Desafio Bearer."
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
               }
             }
           },
@@ -379,11 +408,40 @@
             }
           },
           "401": {
-            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
                 }
               }
             },
@@ -392,7 +450,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Desafio Bearer."
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
               }
             }
           },
@@ -574,11 +632,40 @@
             }
           },
           "401": {
-            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
                 }
               }
             },
@@ -587,7 +674,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Desafio Bearer."
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
               }
             }
           },
@@ -688,11 +775,40 @@
             }
           },
           "401": {
-            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
                 }
               }
             },
@@ -701,7 +817,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Desafio Bearer."
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
               }
             }
           },
@@ -794,11 +910,40 @@
             }
           },
           "401": {
-            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
                 }
               }
             },
@@ -807,7 +952,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Desafio Bearer."
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
               }
             }
           },
@@ -862,11 +1007,40 @@
             }
           },
           "401": {
-            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
                 }
               }
             },
@@ -875,7 +1049,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Desafio Bearer."
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
               }
             }
           },
@@ -948,11 +1122,40 @@
             }
           },
           "401": {
-            "description": "Autenticacion ausente, token invalido/vencido o credenciales incorrectas.",
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
                 }
               }
             },
@@ -961,7 +1164,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Desafio Bearer."
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
               }
             }
           },
