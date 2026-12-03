@@ -48,7 +48,7 @@ test('guarda Postman omite requests sin destino aprobado y escrituras sin opt-in
   const collection = read('UrbanFix.postman_collection.json');
   const script = collection.event.find(event => event.listen === 'prerequest').script.exec.join('\n');
   function run(method, overrides, requestUrl = '{{baseUrl}}/api/barrios') {
-    const values = { baseUrl: 'https://backend.example.test', approvedBaseUrl: 'https://backend.example.test', target: 'preproduction', ...overrides };
+    const values = { baseUrl: 'https://backend.example.test', approvedBaseUrl: 'https://backend.example.test', target: 'qa', ...overrides };
     let skipped = false;
     const stop = new Error('skip');
     const pm = { environment: { get: key => values[key] }, request: { method, url: { toString: () => requestUrl } },
@@ -60,7 +60,7 @@ test('guarda Postman omite requests sin destino aprobado y escrituras sin opt-in
   assert.equal(run('GET'), false);
   assert.equal(run('POST'), true);
   assert.equal(run('PATCH', { allowWrites: 'true' }), false);
-  for (const overrides of [{ approvedBaseUrl: '' }, { target: 'golden' }, { target: 'production' },
+  for (const overrides of [{ approvedBaseUrl: '' }, { target: 'preproduction' }, { target: 'golden' }, { target: 'production' },
     { baseUrl: 'http://backend.example.test' }, { baseUrl: 'https://user:password@backend.example.test' }]) {
     assert.equal(run('GET', overrides), true);
   }
