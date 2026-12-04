@@ -2,7 +2,7 @@
   "info": {
     "name": "UrbanFix Sprint 5",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Solo preproduction verificada. No ejecutada remotamente. Login, registro y PATCH escriben datos. Escrituras deshabilitadas por defecto. Login antes de Perfil; seleccionar requests y rol conscientemente, no ejecutar toda la coleccion como flujo de alta. Sprint 5 verificado localmente; disponibilidad remota pendiente. Elegir cada petición conscientemente. Crear solicitudes exige allowWrites=true y allowRequestCreation=true; cada POST exitoso crea una solicitud nueva. Los casos de rol requieren configurar expectedRole y el token correspondiente."
+    "description": "QA es el entorno destinado a pruebas funcionales; usar solo el destino QA verificado. No ejecutada remotamente. Login, registro y PATCH escriben datos. Escrituras deshabilitadas por defecto. Login antes de Perfil; seleccionar requests y rol conscientemente, no ejecutar toda la coleccion como flujo de alta. Sprint 5 verificado localmente; disponibilidad remota pendiente. Elegir cada petición conscientemente. Crear solicitudes exige allowWrites=true y allowRequestCreation=true; cada POST exitoso crea una solicitud nueva. Los casos de rol requieren configurar expectedRole y el token correspondiente."
   },
   "event": [
     {
@@ -14,7 +14,7 @@
           "const approved = pm.environment.get('approvedBaseUrl');",
           "const target = pm.environment.get('target');",
           "const url = pm.variables.replaceIn(pm.request.url.toString());",
-          "if (!base || !/^https:\\/\\/[^/?#@\\\\\\s]+$/.test(base) || base !== approved || target !== 'preproduction' || !url.startsWith(base + '/')) pm.execution.skipRequest();",
+          "if (!base || !/^https:\\/\\/[^/?#@\\\\\\s]+$/.test(base) || base !== approved || target !== 'qa' || !url.startsWith(base + '/')) pm.execution.skipRequest();",
           "if (!['GET', 'HEAD', 'OPTIONS'].includes(pm.request.method) && pm.environment.get('allowWrites') !== 'true') pm.execution.skipRequest();",
           "const requestPath = url.slice((base || '').length).split(/[?#]/)[0].toLowerCase().replace(/\\/+$/, '');",
           "if (pm.request.method === 'POST' && requestPath === '/api/solicitudes' && pm.environment.get('allowRequestCreation') !== 'true') pm.execution.skipRequest();"
@@ -170,7 +170,7 @@
       ]
     },
     {
-      "name": "Escrituras explicitas en preproduction",
+      "name": "Escrituras explícitas en QA",
       "item": [
         {
           "name": "Registro CLIENT",
