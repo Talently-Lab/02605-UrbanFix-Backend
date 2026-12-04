@@ -150,3 +150,90 @@ La revisión final amplió los casos del test de guardas Neon para rechazar prop
 También se comprobaron sintaxis de los 26 archivos JavaScript/configuración afectados, parseo de los cinco JSON nuevos/modificados y referencias internas OpenAPI. No hay scripts configurados de lint, type checking o build; el Backend JavaScript se ejecuta directamente. No se instalaron herramientas adicionales para esas comprobaciones.
 
 **Preparación local lista para revisión. S4-07 pendiente de entrega remota.** Quedan integración Git por el usuario, preflight y autorización de Neon, migraciones/cargas/verificaciones, roles individuales, deployment Render, Postman remoto, CORS e integración con Frontend. No se realizaron migraciones, seeds, operaciones Docker, accesos a bases reales ni cambios de Git durante esta preparación.
+
+## Entorno local persistente de integración — Sprints 6 a 8
+
+Este entorno es independiente de Neon, Render, QA y los recursos históricos S3/CP5. Conservarlo hasta el cierre del Sprint 8; eliminar el contenedor o el volumen requiere autorización específica. No crear bases adicionales ni aplicar migraciones pendientes sin autorización. El volumen conserva los datos al detener el contenedor, pero no sustituye un backup.
+
+| Recurso | Configuración |
+| --- | --- |
+| Contexto Docker | `desktop-linux`, daemon local mediante named pipe |
+| Contenedor | `urbanfix-integration-postgres` |
+| Volumen | `urbanfix-integration-pgdata`, montado en `/var/lib/postgresql` |
+| PostgreSQL | 18.6, imagen local `sha256:edb0c08dc33befd0262ab3b5cf1c4f3f8cfd8b09e88c05b45adee29d6761ddb6` |
+| Publicación | Exclusivamente `127.0.0.1:55435` hacia `5432/tcp` |
+| Recursos y ciclo de vida | 1 CPU, 512 MiB, `AutoRemove=false`, `restart=no` |
+| Base inicial | `urbanfix_s5_integration_test`, schema `public` |
+
+### Cuentas y recuperación de credenciales
+
+| Cuenta | Uso y permisos | Credencial conservada en el contenedor |
+| --- | --- | --- |
+| `urbanfix_integration_maintenance` | Propietaria de la base, schema, tablas y enums. LOGIN y CREATEDB; sin SUPERUSER, CREATEROLE, REPLICATION ni BYPASSRLS. Crear otra base requiere autorización específica. | `POSTGRES_PASSWORD` |
+| `urbanfix_s5_integration` | LOGIN, CONNECT, USAGE del schema y SELECT/INSERT/UPDATE/DELETE en las siete tablas funcionales. Solo SELECT en `_prisma_migrations`. Sin CREATE, TEMP, TRUNCATE, REFERENCES ni TRIGGER. | `URBANFIX_S5_INTEGRATION_PASSWORD` |
+| `urbanfix_integration_owner` | Bootstrap original, OID 10. Conserva SUPERUSER obligatorio para ese rol en PostgreSQL 18, pero tiene NOLOGIN y contraseña nula. | Ninguna contraseña utilizable |
+
+`POSTGRES_USER` conserva el nombre histórico del bootstrap; no identifica la cuenta de mantenimiento actual. `POSTGRES_PASSWORD` corresponde ahora a `urbanfix_integration_maintenance`. Ambas cuentas operativas carecen de membresías y no pueden asumir el bootstrap. No existen grants de PUBLIC sobre la base, el schema `public` o sus tablas.
+
+Las credenciales se recuperan únicamente en memoria desde los metadatos del contenedor; quien accede a Docker puede leer esos secretos. No imprimir `docker inspect` completo ni sus valores de entorno, copiar conexiones a `.env`, guardarlas en archivos temporales o pasarlas como argumentos. Usar procesos hijos con una lista mínima de variables, contexto Docker explícito y `DOTENV_CONFIG_PATH` dirigido a `os.devNull`; retirar las referencias a secretos al terminar.
+
+Mantenimiento no puede crear roles, conceder privilegios administrativos del clúster, asumir el bootstrap ni cerrar sesiones de otras cuentas sin permisos adicionales. No hay un login superusuario operativo. Cualquier recuperación administrativa excepcional requiere un procedimiento y autorización específicos; no reactivar el bootstrap, recrear recursos ni cambiar autenticación automáticamente.
+
+### Reutilización y migraciones
+
+1. Comprobar el daemon local, identidad del contenedor, imagen, volumen y publicación. Si está detenido, iniciar el mismo contenedor, sin recrearlo:
+
+   ```powershell
+   docker --context desktop-linux start urbanfix-integration-postgres
+   ```
+
+2. Recuperar la credencial correspondiente en memoria y comprobar mediante lectura identidad, permisos efectivos, ausencia de membresías hacia bootstrap, vaciedad de las siete tablas funcionales e historial/checksums de migraciones. La base puede reutilizarse solo si cumple las precondiciones del test. Si hay fixtures residuales o discrepancias, detenerse; no ejecutar resets, seeds ni limpieza automática fuera del test autorizado.
+3. Para mantenimiento de migraciones previamente aprobado, proporcionar únicamente la conexión local de `urbanfix_integration_maintenance` como `DATABASE_URL` a un proceso hijo aislado, con dotenv deshabilitado. Usar el CLI local de Prisma mediante `require.resolve('prisma/build/index.js')`: `migrate status --config=prisma7.config.ts` y, solo cuando esté autorizado, `migrate deploy --config=prisma7.config.ts`. No reutilizar la conexión de integración como conexión de mantenimiento. Verificar después nombres, finalización, SHA-256 exacto de los archivos y diff contra el schema. La guarda del test no protege el CLI.
+4. Revisar y conceder expresamente los permisos necesarios sobre objetos nuevos tras una migración autorizada; no existen grants automáticos para tablas futuras. No anticipar cambios de Sprints 7 u 8.
+
+La preparación del 04/12/2026 verificó propiedad explícita de 17 objetos —base, schema, ocho tablas y siete enums—, siete tablas funcionales vacías, cinco migraciones terminadas con checksums exactos, diff de schema vacío y cero conexiones bootstrap. Los permisos de integración se conservaron. No se ejecutaron fixtures de integración S6-01 durante esta preparación.
+
+### Integración PostgreSQL S6-01 — resultado verificado
+
+La ejecución autorizada del 04/12/2026 obtuvo 4 tests aprobados y 0 fallos. La limpieza de fixtures se completó; una conexión independiente de solo lectura confirmó las siete tablas funcionales vacías y las cinco migraciones conservadas.
+
+El siguiente comando PowerShell recupera solo la credencial de integración en memoria y ejecuta Node con un entorno mínimo. Cada futura ejecución con inserción y limpieza de fixtures requiere autorización específica. Conserva el padre principal, precondiciones, preparación, subtest S6-01 y limpieza `t.after`; omite los demás casos y el bloque de ofertas recibidas. La limpieza utiliza `deleteMany` limitado a los fixtures creados por el test.
+
+```powershell
+@'
+const cp = require('node:child_process');
+const os = require('node:os');
+const env = {};
+for (const key of ['SystemRoot','WINDIR','PATH','PATHEXT','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','ProgramData','SystemDrive','COMSPEC']) {
+  const actual = Object.keys(process.env).find(name => name.toLowerCase() === key.toLowerCase());
+  if (actual) env[actual] = process.env[actual];
+}
+let variables;
+let childEnv;
+try {
+  const host = cp.execFileSync('docker', ['--context','desktop-linux','context','inspect','desktop-linux','--format','{{.Endpoints.docker.Host}}'], {
+    env, encoding: 'utf8', stdio: ['ignore','pipe','pipe'], timeout: 15000,
+  }).trim();
+  if (!host.startsWith('npipe://')) throw new Error();
+  const result = cp.execFileSync('docker', ['--context','desktop-linux','inspect','--format','{{json .Config.Env}}','urbanfix-integration-postgres'], {
+    env, encoding: 'utf8', stdio: ['ignore','pipe','pipe'], timeout: 15000,
+  });
+  variables = Object.fromEntries(JSON.parse(result).filter(value => value.startsWith('URBANFIX_S5_INTEGRATION_PASSWORD=')).map(value => {
+    const split = value.indexOf('='); return [value.slice(0, split), value.slice(split + 1)];
+  }));
+  const password = variables.URBANFIX_S5_INTEGRATION_PASSWORD;
+  if (!password || !/^[a-f0-9]{64}$/.test(password)) throw new Error();
+  childEnv = { ...env, DOTENV_CONFIG_PATH: os.devNull, URBANFIX_RUN_DB_TESTS: '0', URBANFIX_RUN_SEED_DB_TESTS: '0', URBANFIX_RUN_S5_DB_TESTS: '1',
+    URBANFIX_S5_DATABASE_URL: 'postgresql://urbanfix_s5_integration:' + encodeURIComponent(password) + '@127.0.0.1:55435/urbanfix_s5_integration_test' };
+  const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+  const test = cp.spawnSync(process.execPath, ['--test','--test-skip-pattern=' + skip,'test/sprint5.integration.test.js'], { env: childEnv, stdio: 'inherit' });
+  process.exitCode = test.error ? 1 : test.status ?? 1;
+} catch {
+  console.error('No se pudo preparar la ejecucion local S6-01; no se muestran credenciales ni errores originales.');
+  process.exitCode = 1;
+} finally {
+  if (childEnv) delete childEnv.URBANFIX_S5_DATABASE_URL;
+  if (variables) for (const key of Object.keys(variables)) delete variables[key];
+}
+'@ | node
+```

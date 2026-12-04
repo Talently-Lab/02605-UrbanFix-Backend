@@ -9,31 +9,32 @@ function validateS5Target(env) {
   const value = env.URBANFIX_S5_DATABASE_URL;
   if (env.URBANFIX_RUN_S5_DB_TESTS !== '1' || env.URBANFIX_RUN_DB_TESTS === '1' ||
       env.URBANFIX_RUN_SEED_DB_TESTS === '1' || typeof value !== 'string' ||
-      !/^postgres(?:ql)?:\/\/[^@/?#\\\s]+@127\.0\.0\.1:55432\/urbanfix_s5_integration_test$/.test(value)) {
+      !/^postgres(?:ql)?:\/\/[^@/?#\\\s]+@127\.0\.0\.1:55435\/urbanfix_s5_integration_test$/.test(value)) {
     throw invalid();
   }
   let url;
   try { url = new URL(value); } catch { throw invalid(); }
   if (!['postgresql:', 'postgres:'].includes(url.protocol) || url.hostname !== '127.0.0.1' ||
-      url.port !== '55432' || url.pathname !== `/${S5_DATABASE}` || url.username !== S5_USER ||
+      url.port !== '55435' || url.pathname !== `/${S5_DATABASE}` || url.username !== S5_USER ||
       !url.password || url.search || url.hash) throw invalid();
   return value;
 }
 
 test('guardas S5: acepta exclusivamente el destino independiente aprobado', () => {
-  const url = `postgresql://${S5_USER}:fixture@127.0.0.1:55432/${S5_DATABASE}`;
+  const url = `postgresql://${S5_USER}:fixture@127.0.0.1:55435/${S5_DATABASE}`;
   assert.equal(validateS5Target({ URBANFIX_RUN_S5_DB_TESTS: '1', URBANFIX_S5_DATABASE_URL: url,
     DATABASE_URL: 'postgresql://untrusted.invalid/other' }), url);
 });
 
 test('guardas S5: rechaza destino, habilitación o integraciones incompatibles sin revelar la URL', () => {
-  const url = `postgresql://${S5_USER}:fixture@127.0.0.1:55432/${S5_DATABASE}`;
+  const url = `postgresql://${S5_USER}:fixture@127.0.0.1:55435/${S5_DATABASE}`;
   const base = { URBANFIX_RUN_S5_DB_TESTS: '1', URBANFIX_S5_DATABASE_URL: url };
   const cases = [
     {}, { DATABASE_URL: url, URBANFIX_RUN_S5_DB_TESTS: '1' },
     { ...base, URBANFIX_RUN_S5_DB_TESTS: '0' },
     { ...base, URBANFIX_RUN_DB_TESTS: '1' }, { ...base, URBANFIX_RUN_SEED_DB_TESTS: '1' },
-    ...[undefined, '', 'invalid', url.replace('127.0.0.1', 'localhost'), url.replace('55432', '55434'),
+    ...[undefined, '', 'invalid', url.replace('127.0.0.1', 'localhost'),
+      ...['55432', '55434', '55436'].map(port => url.replace('55435', port)),
       url.replace(S5_DATABASE, 'urbanfix_s3_test'), url.replace(S5_DATABASE, 'urbanfix_seed_cp3_golden_test'),
       url.replace(S5_DATABASE, 'urbanfix_seed_cp4_volume_test'), url.replace(S5_USER, 'urbanfix_test'),
       url.replace('postgresql:', 'https:'), `${url}?host=elsewhere`, `${url}#fragment`,
