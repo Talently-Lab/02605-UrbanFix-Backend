@@ -818,7 +818,7 @@
                   "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
                   "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
                   "const general = (row, detail) => {",
-                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : [...baseKeys,'offerExpiresAt'], detail ? ['technicianPhone','address','clientPhone'] : []);",
                   "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
                   "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
                   "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
@@ -831,7 +831,11 @@
                   "pm.test('HTTP 200 y solicitudes propias sin teléfono ni dirección', () => {",
                   "  ensure(pm.response.code === 200, 'Se esperaba HTTP 200');",
                   "  const rows=pm.response.json(); ensure(Array.isArray(rows), 'Array requerido');",
-                  "  rows.forEach(row=>general(row,false));",
+                  "  rows.forEach(row=>{",
+                  "    general(row,false);",
+                  "    ensure(row.offerExpiresAt === null || timestamp(row.offerExpiresAt), 'Vencimiento inválido');",
+                  "    if (row.status !== 'PENDING') ensure(row.offerExpiresAt === null, 'Vencimiento no autorizado');",
+                  "  });",
                   "});"
                 ]
               }

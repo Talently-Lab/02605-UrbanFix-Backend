@@ -63,7 +63,11 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
   const observer = new PrismaClient({ adapter: new PrismaPg({ connectionString,
     options: '-c default_transaction_read_only=on -c statement_timeout=5000' }) });
   let queryCount = 0;
-  writer.$on('query', () => { queryCount++; });
+  let writeCount = 0;
+  writer.$on('query', event => {
+    queryCount++;
+    if (/\b(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP)\b/i.test(event.query)) writeCount++;
+  });
   const tables = ['user', 'technician', 'technicianSpecialty', 'neighborhood',
     'technicianNeighborhood', 'serviceRequest', 'serviceOffer'];
   const secret = randomUUID();
@@ -215,6 +219,64 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
     server = await startServer(writer);
   });
   if (!fixturesCommitted || !server) return;
+
+  await caseTest('S6-01: offerExpiresAt, límites, privacidad y consultas sin escrituras', async () => {
+    const { listOwnServiceRequests } = require('../src/services/solicitudes.service');
+    const before = await fingerprint();
+    const writesBeforeGets = writeCount;
+    const currentOffer = offers.find(offer => offer.requestId === pending.id);
+    const rows = await read('/solicitudes/mias');
+    assert.deepEqual(rows.map(row => row.id).sort(), requests.filter(row => row.clientId === clients[0].id).map(row => row.id).sort());
+    for (const row of rows) {
+      const source = requests.find(request => request.id === row.id);
+      const offerExpiresAt = row.id === pending.id ? currentOffer.expiresAt.toISOString() : null;
+      assert.deepEqual(row, {
+        id: source.id, category: source.category, description: source.description,
+        neighborhoodId: source.neighborhoodId, neighborhoodName: neighborhoods[0].name,
+        preferredTime: source.preferredTime, status: source.status, technicianId: source.technicianId,
+        technicianName: source.technicianId && source.acceptedAt ? 'S5 TECHNICIAN' : null,
+        createdAt: source.createdAt.toISOString(), acceptedAt: source.acceptedAt?.toISOString() ?? null,
+        offerExpiresAt,
+      });
+      if (offerExpiresAt !== null) assert.match(offerExpiresAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    }
+    for (const offset of [-1, 0, 1]) {
+      let clockCalls = 0;
+      const instant = new Date(currentOffer.expiresAt.getTime() + offset);
+      const boundaryRows = await listOwnServiceRequests(clients[0].id, {
+        prisma: writer, now: () => { clockCalls++; return instant; },
+      });
+      assert.equal(clockCalls, 1);
+      for (const row of boundaryRows) {
+        assert.deepEqual(row.offerExpiresAt, row.id === pending.id && offset < 0 ? currentOffer.expiresAt : null);
+      }
+    }
+    const noOfferRows = await listOwnServiceRequests(clients[0].id, { prisma: writer, now: () => historical });
+    assert.equal(noOfferRows.find(row => row.id === unaccepted.id).offerExpiresAt, null);
+    for (const status of ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+      for (const client of clients.slice(0, 2)) {
+        const stateRows = await listOwnServiceRequests(client.id, { prisma: writer, now: () => historical });
+        for (const row of stateRows.filter(item => item.status === status)) assert.equal(row.offerExpiresAt, null);
+      }
+    }
+    let start = queryCount;
+    await writer.neighborhood.count();
+    assert.ok(queryCount > start, 'El adapter debe emitir eventos reales de consulta');
+    const measurements = [];
+    for (const client of [clients[2], clients[1], clients[0]]) {
+      start = queryCount;
+      const result = await read('/solicitudes/mias', { actor: client });
+      measurements.push({ rows: result, count: queryCount - start });
+    }
+    assert.equal(measurements[0].rows.length, 0);
+    assert.equal(measurements[1].rows.length, 1);
+    assert.ok(measurements[2].rows.length > 1);
+    assert.ok(measurements.every(item => item.count > 0));
+    assert.equal(measurements[1].count, measurements[2].count, 'Las consultas SQL no deben crecer por solicitud');
+    assert.ok(measurements[0].count <= measurements[1].count);
+    assert.equal(writeCount, writesBeforeGets, 'Las lecturas S6-01 no deben emitir escrituras');
+    assert.equal(await fingerprint(), before, 'Las lecturas S6-01 deben preservar todos los registros');
+  });
 
   await caseTest('GET técnicos: elegibilidad, disponibilidad y exclusiones por solicitud', async () => {
     const path = `/tecnicos?category=GAS&neighborhoodId=${neighborhoods[0].id}`;

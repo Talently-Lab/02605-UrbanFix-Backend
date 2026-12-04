@@ -80,7 +80,8 @@ async function createServiceRequest(input, clientId, { prisma, now = () => new D
   }, { isolationLevel: 'ReadCommitted' });
 }
 
-async function listOwnServiceRequests(clientId, { prisma, databaseDiagnostics }) {
+async function listOwnServiceRequests(clientId, { prisma, now = () => new Date(), databaseDiagnostics }) {
+  const instant = new Date(now());
   const requests = await databaseOperation(databaseDiagnostics, 'ServiceRequest', 'findMany', () =>
     prisma.serviceRequest.findMany({
       where: { clientId },
@@ -89,6 +90,7 @@ async function listOwnServiceRequests(clientId, { prisma, databaseDiagnostics })
         neighborhood: { select: { name: true } }, preferredTime: true, status: true,
         technicianId: true, technician: { select: { user: { select: { name: true } } } },
         createdAt: true, acceptedAt: true,
+        offers: { where: { status: 'PENDING', expiresAt: { gt: instant } }, select: { expiresAt: true }, take: 1 },
       },
     }));
   return requests.map(request => ({
@@ -99,6 +101,7 @@ async function listOwnServiceRequests(clientId, { prisma, databaseDiagnostics })
       ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].includes(request.status)
       ? request.technician?.user?.name ?? null : null,
     createdAt: request.createdAt, acceptedAt: request.acceptedAt,
+    offerExpiresAt: request.status === 'PENDING' ? request.offers[0]?.expiresAt ?? null : null,
   }));
 }
 

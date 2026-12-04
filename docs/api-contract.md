@@ -691,7 +691,8 @@ No recibe body ni parámetros de query.
     "technicianId": "00000000-0000-4000-8000-000000000003",
     "technicianName": "Luis Gómez",
     "createdAt": "2026-11-18T12:00:00.000Z",
-    "acceptedAt": "2026-11-18T13:00:00.000Z"
+    "acceptedAt": "2026-11-18T13:00:00.000Z",
+    "offerExpiresAt": null
   }
 ]
 ```
@@ -705,6 +706,8 @@ technicianId y technicianName admiten null cuando no hay asignación. acceptedAt
 createdAt es Fecha y acceptedAt es Fecha o null.
 
 Solo devuelve solicitudes del cliente autenticado. Los nombres de barrio y técnico se incluyen en la misma respuesta. Backend carga las relaciones necesarias para el listado sin ejecutar una consulta adicional por cada fila.
+
+offerExpiresAt está presente en todos los elementos. Es una Fecha ISO 8601 UTC con milisegundos únicamente cuando la solicitud está PENDING y tiene una oferta PENDING con expiresAt estrictamente posterior al instante de consulta; devuelve null en cualquier otro caso, incluido el instante exacto del vencimiento. Backend utiliza un único instante temporal para todo el listado y selecciona únicamente expiresAt como dato adicional de la oferta. No expone su identificador ni la identidad de su destinatario y no modifica estados ni fechas almacenadas durante la consulta.
 
 ### BLOQUE 11 — OFERTAS RECIBIDAS
 

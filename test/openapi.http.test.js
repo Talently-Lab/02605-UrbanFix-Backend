@@ -127,10 +127,37 @@ test('schemas Sprint 5 reflejan validaciones, nullable y omisión de datos restr
     assert.equal(accepts('ServiceRequestDetail', closed), true);
     assert.equal(accepts('ServiceRequestDetail', { ...contact, status }), true);
   }
-  const list = { ...general }; delete list.completedAt; delete list.cancelledAt;
+  const list = { ...general, offerExpiresAt: null }; delete list.completedAt; delete list.cancelledAt;
   assert.equal(accepts('ClientServiceRequest', list), true);
   assert.equal(accepts('ClientServiceRequest', { ...list, technicianPhone: contact.technicianPhone }), false);
   assert.equal(accepts('ServiceRequestDetail', { ...general, technicianName: 'Antes de aceptar' }), false);
+});
+
+test('OpenAPI exige offerExpiresAt nullable y exclusivo del listado propio PENDING', () => {
+  const spec = require('../docs/openapi.json');
+  const schema = spec.components.schemas.ClientServiceRequest;
+  assert.ok(schema.required.includes('offerExpiresAt'));
+  assert.deepEqual(schema.properties.offerExpiresAt, {
+    type: 'string', format: 'date-time', nullable: true,
+    pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$',
+    description: 'Vencimiento de la oferta PENDING vigente si la solicitud está PENDING; null en cualquier otro caso. Vigencia estricta: expiresAt > instante de consulta.',
+  });
+  const id = '00000000-0000-4000-8000-000000000001';
+  const row = { id, category: 'GAS', description: 'a'.repeat(20), neighborhoodId: id, neighborhoodName: 'Caballito',
+    preferredTime: 'ANY', status: 'PENDING', technicianId: null, technicianName: null,
+    createdAt: '2026-11-29T12:00:00.000Z', acceptedAt: null, offerExpiresAt: '2026-11-30T12:00:00.123Z' };
+  assert.equal(schemaAccepts(schema, row, spec), true);
+  assert.equal(schemaAccepts(schema, { ...row, offerExpiresAt: null }, spec), true);
+  const missing = { ...row }; delete missing.offerExpiresAt;
+  assert.equal(schemaAccepts(schema, missing, spec), false);
+  for (const status of ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+    assert.equal(schemaAccepts(schema, { ...row, status }, spec), false);
+    assert.equal(schemaAccepts(schema, { ...row, status, offerExpiresAt: null }, spec), true);
+  }
+  assert.equal(schemaAccepts(schema, { ...row, offerExpiresAt: 'invalid' }, spec), false);
+  for (const offerExpiresAt of ['2026-11-30T12:00:00Z', '2026-11-30T09:00:00.123-03:00']) {
+    assert.equal(schemaAccepts(schema, { ...row, offerExpiresAt }, spec), false);
+  }
 });
 
 test('OpenAPI resuelve referencias y conserva schemas, permisos y errores del contrato vigente', () => {

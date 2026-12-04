@@ -148,7 +148,7 @@ function listingRow(overrides = {}) {
     neighborhood: { name: 'Caballito' }, preferredTime: 'ANY', status: 'ACCEPTED',
     technicianId, technician: { user: { name: 'Técnico aceptado', phone: 'private' } },
     createdAt: issuedAt, acceptedAt: issuedAt,
-    street: 'private', phone: 'private', offers: ['private'], clientId,
+    street: 'private', phone: 'private', offers: [], clientId,
     ...overrides,
   };
 }
@@ -156,7 +156,7 @@ function listingRow(overrides = {}) {
 test('listado filtra por titular con selección explícita y sin orden, paginación ni filtros de estado', async () => {
   const queries = [];
   const prisma = { serviceRequest: { findMany: async args => { queries.push(args); return [listingRow()]; } } };
-  const result = await listOwnServiceRequests(clientId, { prisma });
+  const result = await listOwnServiceRequests(clientId, { prisma, now: () => issuedAt });
   assert.deepEqual(queries, [{
     where: { clientId },
     select: {
@@ -164,13 +164,56 @@ test('listado filtra por titular con selección explícita y sin orden, paginaci
       neighborhood: { select: { name: true } }, preferredTime: true, status: true,
       technicianId: true, technician: { select: { user: { select: { name: true } } } },
       createdAt: true, acceptedAt: true,
+      offers: { where: { status: 'PENDING', expiresAt: { gt: issuedAt } }, select: { expiresAt: true }, take: 1 },
     },
   }]);
   assert.deepEqual(result, [{
     id: requestId, category: 'GAS', description: 'a'.repeat(20), neighborhoodId, neighborhoodName: 'Caballito',
     preferredTime: 'ANY', status: 'ACCEPTED', technicianId, technicianName: 'Técnico aceptado',
-    createdAt: issuedAt, acceptedAt: issuedAt,
+    createdAt: issuedAt, acceptedAt: issuedAt, offerExpiresAt: null,
   }]);
+});
+
+test('listado informa solo el vencimiento vigente con un único instante y sin escrituras', async () => {
+  let clockCalls = 0;
+  let queryCalls = 0;
+  const rows = [];
+  for (const status of ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+    for (const offerStatus of ['PENDING', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'RELEASED', 'CANCELLED']) {
+      for (const offset of [-1, 0, 1]) {
+        rows.push(listingRow({ status, offers: [{ status: offerStatus, expiresAt: new Date(issuedAt.getTime() + offset) }] }));
+      }
+    }
+  }
+  rows.push(listingRow({ status: 'PENDING', offers: [] }));
+  const before = structuredClone(rows);
+  const prisma = new Proxy({}, { get(target, model) {
+    assert.equal(model, 'serviceRequest');
+    return new Proxy({}, { get(target, operation) {
+      assert.equal(operation, 'findMany');
+      return async args => {
+        queryCalls++;
+        assert.deepEqual(args.select.offers, {
+          where: { status: 'PENDING', expiresAt: { gt: issuedAt } }, select: { expiresAt: true }, take: 1,
+        });
+        return rows.map(row => ({ ...row, offers: row.offers
+          .filter(offer => offer.status === args.select.offers.where.status && offer.expiresAt > args.select.offers.where.expiresAt.gt)
+          .slice(0, args.select.offers.take).map(offer => ({ expiresAt: offer.expiresAt })) }));
+      };
+    } });
+  } });
+  const result = await listOwnServiceRequests(clientId, { prisma, now: () => { clockCalls++; return issuedAt; } });
+  result.forEach((row, index) => {
+    const source = rows[index];
+    const offer = source.offers[0];
+    assert.equal(row.offerExpiresAt, source.status === 'PENDING' && offer?.status === 'PENDING' && offer.expiresAt > issuedAt
+      ? offer.expiresAt : null);
+    assert.ok(!Object.hasOwn(row, 'offers'));
+    assert.equal(row.acceptedAt, source.acceptedAt);
+  });
+  assert.equal(clockCalls, 1);
+  assert.equal(queryCalls, 1);
+  assert.deepEqual(rows, before);
 });
 
 for (const status of ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {

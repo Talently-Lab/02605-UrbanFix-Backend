@@ -1877,9 +1877,17 @@
           "technicianId",
           "technicianName",
           "createdAt",
-          "acceptedAt"
+          "acceptedAt",
+          "offerExpiresAt"
         ],
         "properties": {
+          "offerExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "nullable": true,
+            "description": "Vencimiento de la oferta PENDING vigente si la solicitud está PENDING; null en cualquier otro caso. Vigencia estricta: expiresAt > instante de consulta."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1923,6 +1931,12 @@
           }
         },
         "allOf": [
+          {
+            "anyOf": [
+              { "properties": { "offerExpiresAt": { "type": "string", "nullable": true, "enum": [null] } } },
+              { "properties": { "status": { "enum": ["PENDING"] } } }
+            ]
+          },
           {
             "anyOf": [
               {
