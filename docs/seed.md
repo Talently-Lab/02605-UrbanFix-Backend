@@ -665,3 +665,9 @@ Dentro de cada transacción se verifican base, esquema `public` y usuario efecti
 Para comandos futuros, entorno mínimo, migraciones, credenciales en memoria, accesos SQL individuales y verificación remota, seguir [deployment y entrega](deployment.md). Este soporte local no constituye autorización para ejecutar ninguna operación persistente.
 
 Verificación local S4-07: suite segura única de 309 tests, con 302 aprobados, 0 fallidos y 7 integraciones omitidas; revisión posterior de las guardas con TDD y 63 tests específicos de seed aprobados. No se repitieron las integraciones reales de S4-05/S4-06. Los cambios de guardas remotas se verificaron exclusivamente con mocks. Ver el alcance y las limitaciones en [deployment](deployment.md#verificación-local-de-esta-entrega).
+
+## CP12 — Copia independiente para QA
+
+Golden en la rama `golden` y Volume original en `preproduction` quedan reservados para DA. QA utiliza una copia independiente de Volume en la rama `qa`, con cuatro cuentas adicionales a las tres cuentas de prueba del fixture original. Esto no cambia los fixtures, sus fechas de referencia, sus conteos originales ni las guardas de los seeds: no se habilita `qa` como destino del runner.
+
+El baseline operativo de QA, las siete cuentas y sus finalidades, los accesos, Postman y las condiciones de una única restauración excepcional están documentados en [deployment y acceso a QA](deployment.md#cuentas-y-estado-inicial-de-qa). Ese baseline no es un respaldo permanente y la ventana efectiva de recuperación no fue verificada. Las cuentas creadas por registro público no reciben automáticamente `isTestUser=true` y pueden afectar las métricas de QA. No utilizar los seeds como mecanismo de restauración ni sincronización de esta copia.

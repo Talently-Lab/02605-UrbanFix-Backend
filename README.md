@@ -36,7 +36,7 @@ No hay scripts de lint, type checking o build configurados. No ejecutar integrac
 
 El seed siempre requiere modo y destino explícitos; nunca se ejecuta en startup, build o migraciones. `pnpm run seed --mode=catalog` y `pnpm exec prisma db seed --config=prisma7.config.ts -- --mode=catalog` utilizan el mismo runner. Estos comandos escriben datos y requieren autorización y destino verificado; no son parte del arranque normal.
 
-La arquitectura prevista es Neon `golden` para catálogos + Golden y `preproduction` para catálogos + Volume. Render utilizará `develop` y únicamente `preproduction`. `production` queda excluida. La implementación local no acredita que esos entornos ya estén preparados o desplegados.
+Neon `golden` (Golden) y `preproduction` (Volume original) están reservados para DA. Las pruebas funcionales utilizan una copia independiente de Volume en la rama `qa`, mediante la API `https://urbanfix-api-test.onrender.com`. Render utiliza la rama de código `develop`; `production` queda excluida. Consultar [deployment y acceso a QA](docs/deployment.md) para Swagger, OpenAPI, Postman, las siete cuentas de prueba, el baseline inicial y los límites de recuperación. Las guardas de seeds conservan sus destinos originales y no habilitan cargas en QA.
 
 Los teléfonos sintéticos fueron adecuados en S4-07. Las bases locales conservadas de S4-05 contienen la versión anterior: no ejecutar los nuevos seeds sobre ellas ni corregirlas automáticamente. Los resultados históricos siguen documentados.
 
