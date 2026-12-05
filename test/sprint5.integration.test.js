@@ -109,7 +109,8 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
   const offerData = (request, technician, status, expiresAt) => {
     const createdAt = status === 'PENDING' && !expiresAt ? new Date(Date.now() - 60000) : historical;
     return { id: randomUUID(), requestId: request.id, technicianId: technician.id, status, createdAt,
-      expiresAt: expiresAt ?? new Date(createdAt.getTime() + 86400000) };
+      expiresAt: expiresAt ?? new Date(createdAt.getTime() + 86400000),
+      acceptedAt: status === 'ACCEPTED' ? request.acceptedAt : null, unassignedAt: null };
   };
   const offers = [offerData(pending, technicians[0], 'PENDING'), offerData(accepted, technicians[4], 'ACCEPTED'),
     offerData(inProgress, technicians[5], 'ACCEPTED'), offerData(completed, technicians[0], 'ACCEPTED'),
@@ -219,6 +220,103 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
     server = await startServer(writer);
   });
   if (!fixturesCommitted || !server) return;
+
+  await caseTest('S6-02.A: restricciones SQL de aceptación, retirada y unicidad', async () => {
+    const before = await fingerprint();
+    const probe = new Client({ connectionString });
+    try {
+      await probe.connect();
+      await probe.query('BEGIN');
+      const requestId = randomUUID();
+      const otherRequestId = randomUUID();
+      const firstId = randomUUID();
+      const start = historical;
+      const expiry = new Date(start.getTime() + 86400000);
+      const next = new Date(start.getTime() + 1);
+      const requestSql = 'INSERT INTO "ServiceRequest" ("id", "clientId", "neighborhoodId", "category", ' +
+        '"street", "streetNumber", "description", "createdAt", "updatedAt") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8)';
+      for (const id of [requestId, otherRequestId]) await probe.query(requestSql,
+        [id, clients[0].id, neighborhoods[0].id, 'GAS', 'Fixture aislado de historial', 'S/N', 'Integridad histórica S6-02.A.', start]);
+      const offerSql = 'INSERT INTO "ServiceOffer" ("id", "requestId", "technicianId", "status", "createdAt", ' +
+        '"expiresAt", "acceptedAt", "unassignedAt") VALUES ($1,$2,$3,$4,$5,$6,$7,$8)';
+      const offerValues = (overrides = {}) => {
+        const row = { id: randomUUID(), requestId, technicianId: technicians[0].id,
+          status: 'ACCEPTED', createdAt: start, expiresAt: expiry, acceptedAt: start, unassignedAt: null, ...overrides };
+        return ['id', 'requestId', 'technicianId', 'status', 'createdAt', 'expiresAt', 'acceptedAt', 'unassignedAt'].map(key => row[key]);
+      };
+      const rejects = async (sql, values, code, constraint) => {
+        await probe.query('SAVEPOINT invalid_history');
+        await assert.rejects(probe.query(sql, values), error => error.code === code && error.constraint === constraint);
+        await probe.query('ROLLBACK TO SAVEPOINT invalid_history');
+        await probe.query('RELEASE SAVEPOINT invalid_history');
+      };
+      for (const [changes, constraint] of [
+        [{ acceptedAt: null }, 'ServiceOffer_acceptance_status_check'],
+        [{ status: 'PENDING' }, 'ServiceOffer_acceptance_status_check'],
+        [{ acceptedAt: new Date(start.getTime() - 1) }, 'ServiceOffer_acceptance_window_check'],
+        [{ acceptedAt: expiry }, 'ServiceOffer_acceptance_window_check'],
+        [{ unassignedAt: new Date(start.getTime() - 1) }, 'ServiceOffer_unassignment_check'],
+        [{ status: 'PENDING', acceptedAt: null, unassignedAt: start }, 'ServiceOffer_unassignment_check'],
+      ]) await rejects(offerSql, offerValues(changes), '23514', constraint);
+      for (const status of ['REJECTED', 'EXPIRED', 'RELEASED', 'CANCELLED']) {
+        await rejects(offerSql, offerValues({ status }), '23514', 'ServiceOffer_acceptance_status_check');
+      }
+      await probe.query(offerSql, offerValues({ id: firstId }));
+      await rejects(offerSql, offerValues(), '23505', 'ServiceOffer_one_accepted_per_request');
+      await probe.query('UPDATE "ServiceOffer" SET "unassignedAt" = "acceptedAt" WHERE "id" = $1', [firstId]);
+      await probe.query(offerSql, offerValues({ technicianId: technicians[8].id, createdAt: next, acceptedAt: next }));
+      await probe.query('UPDATE "ServiceRequest" SET "status" = $1, "technicianId" = $2, "acceptedAt" = $3 WHERE "id" = $4',
+        ['ACCEPTED', technicians[8].id, start, requestId]);
+      const result = await probe.query('SELECT "status", "acceptedAt", "unassignedAt" FROM "ServiceOffer" WHERE "requestId" = $1 ORDER BY "acceptedAt"', [requestId]);
+      assert.deepEqual(result.rows, [
+        { status: 'ACCEPTED', acceptedAt: start, unassignedAt: start },
+        { status: 'ACCEPTED', acceptedAt: next, unassignedAt: null },
+      ]);
+      await rejects(offerSql, offerValues({ technicianId: technicians[8].id }), '23505', 'ServiceOffer_one_accepted_per_request');
+      const pendingValues = { requestId: otherRequestId, status: 'PENDING', acceptedAt: null };
+      await probe.query(offerSql, offerValues(pendingValues));
+      await rejects(offerSql, offerValues(pendingValues), '23505', 'ServiceOffer_one_pending_per_request');
+      await rejects('UPDATE "ServiceRequest" SET "status" = $1, "technicianId" = $2, "acceptedAt" = $3 WHERE "id" = $4',
+        ['IN_PROGRESS', technicians[8].id, next, otherRequestId], '23505', 'ServiceRequest_one_active_per_technician');
+    } finally {
+      try { await probe.query('ROLLBACK'); } finally { await probe.end(); }
+    }
+    assert.equal(await fingerprint(), before);
+  });
+
+  await caseTest('S6-02.A: historial Prisma, primera aceptación y privacidad de asignación vigente', async () => {
+    const { getServiceRequestDetail } = require('../src/services/solicitudes.service');
+    const before = await fingerprint();
+    const marker = new Error('Rollback intencional del historial S6-02.A');
+    await assert.rejects(writer.$transaction(async tx => {
+      const request = await tx.serviceRequest.create({ data: requestData({ technicianId: technicians[0].id,
+        status: 'ACCEPTED', acceptedAt: historical }) });
+      const first = await tx.serviceOffer.create({ data: { ...offerData(request, technicians[0], 'ACCEPTED'),
+        unassignedAt: historical } });
+      await tx.serviceRequest.update({ where: { id: request.id }, data: { status: 'PENDING', technicianId: null } });
+      assert.equal((await tx.serviceRequest.findUnique({ where: { id: request.id } })).acceptedAt.getTime(), historical.getTime());
+      const next = new Date(historical.getTime() + 1);
+      await tx.serviceOffer.create({ data: { ...offerData(request, technicians[8], 'ACCEPTED'), createdAt: next, acceptedAt: next } });
+      await tx.serviceRequest.update({ where: { id: request.id }, data: { status: 'ACCEPTED', technicianId: technicians[8].id } });
+      const actor = index => ({ ...techActor(index), technician: { id: technicians[index].id, approvalStatus: 'APPROVED' } });
+      await assert.rejects(getServiceRequestDetail(request.id, actor(0), { prisma: tx }), error => error.status === 404);
+      const current = await getServiceRequestDetail(request.id, actor(8), { prisma: tx });
+      assert.ok(current.address && current.clientPhone);
+      assert.equal(current.acceptedAt.getTime(), first.acceptedAt.getTime());
+      const owner = await getServiceRequestDetail(request.id, clients[0], { prisma: tx });
+      assert.equal(owner.technicianId, technicians[8].id);
+      for (const row of [current, owner]) for (const key of ['offers', 'offer', 'unassignedAt', 'acceptanceSequence']) {
+        assert.equal(Object.hasOwn(row, key), false);
+      }
+      const history = await tx.serviceOffer.findMany({ where: { requestId: request.id }, orderBy: { acceptedAt: 'asc' } });
+      assert.deepEqual(history.map(row => [row.status, row.technicianId, row.acceptedAt, row.unassignedAt]), [
+        ['ACCEPTED', technicians[0].id, historical, historical],
+        ['ACCEPTED', technicians[8].id, next, null],
+      ]);
+      throw marker;
+    }), error => error === marker);
+    assert.equal(await fingerprint(), before);
+  });
 
   await caseTest('S6-01: offerExpiresAt, límites, privacidad y consultas sin escrituras', async () => {
     const { listOwnServiceRequests } = require('../src/services/solicitudes.service');
@@ -541,8 +639,8 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
           'VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10,$10)',
         [activeId, clients[0].id, technicians[0].id, neighborhoods[0].id, 'GAS', 'Trabajo controlado S5', 'S/N',
           'Trabajo activo exclusivo de integración S5.', 'ACCEPTED', createdAt]);
-        await blocker.query('INSERT INTO "ServiceOffer" ("id", "requestId", "technicianId", "status", "createdAt", "expiresAt") ' +
-          'VALUES ($1,$2,$3,$4,$5,$6)', [randomUUID(), activeId, technicians[0].id, 'ACCEPTED', createdAt,
+        await blocker.query('INSERT INTO "ServiceOffer" ("id", "requestId", "technicianId", "status", "createdAt", "expiresAt", "acceptedAt") ' +
+          'VALUES ($1,$2,$3,$4,$5,$6,$5)', [randomUUID(), activeId, technicians[0].id, 'ACCEPTED', createdAt,
           new Date(createdAt.getTime() + 86400000)]);
       }
       if (mode === 'client-suspension') {
@@ -620,7 +718,8 @@ test('integración PostgreSQL S5 ofertas recibidas: contrato, aislamiento y cons
       street:'Calle privada S5',streetNumber:'S/N',preferredTime:'ANY',status:requestStatus,
       technicianId: requestStatus === 'PENDING' ? null : technician.id };
     const offer = { id:randomUUID(),requestId:request.id,technicianId:technician.id,status:offerStatus,
-      createdAt:new Date(expiresAt.getTime()-86400000),expiresAt };
+      createdAt:new Date(expiresAt.getTime()-86400000),expiresAt,
+      acceptedAt:offerStatus === 'ACCEPTED' ? instant : null,unassignedAt:null };
     requests.push(request);offers.push(offer);return {request,offer};
   };
   const first = fixture(technicians[0]);const second = fixture(technicians[0]);const other = fixture(technicians[1]);

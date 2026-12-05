@@ -13,6 +13,31 @@ function validate(data) {
   return require('../prisma/seed/golden').validateGoldenDataset(data);
 }
 
+test('Golden atribuye cada aceptación a su oferta sin inventar retiradas', () => {
+  const data = fixture();
+  for (const offer of data.serviceOffer) {
+    const request = data.serviceRequest.find(row => row.id === offer.requestId);
+    assert.equal(offer.acceptedAt, offer.status === 'ACCEPTED' ? request.acceptedAt : null);
+    assert.equal(offer.unassignedAt, null);
+  }
+});
+
+test('Golden rechaza timestamps de oferta incompatibles sin corregir el dataset', () => {
+  for (const mutate of [
+    d => { d.serviceOffer[0].acceptedAt = null; },
+    d => { d.serviceOffer[0].acceptedAt = d.serviceOffer[0].expiresAt; },
+    d => { d.serviceOffer[0].acceptedAt = '2026-12-01T12:59:59.999Z'; },
+    d => { d.serviceOffer[0].unassignedAt = '2026-12-01T13:29:59.999Z'; },
+    d => { d.serviceOffer[5].acceptedAt = d.serviceOffer[5].createdAt; },
+    d => { d.serviceOffer[5].unassignedAt = d.serviceOffer[5].createdAt; },
+  ]) {
+    const data = fixture(); mutate(data);
+    const before = structuredClone(data);
+    assert.throws(() => validate(data), /Golden inválido/);
+    assert.deepEqual(data, before);
+  }
+});
+
 function databaseMock({ fail, identity = 'urbanfix_seed_cp3_golden_test' } = {}) {
   const catalog = require('../prisma/seed/validate').validateCatalogCsv(csv);
   let rows = Object.fromEntries(tables.map(table => [table, []]));
@@ -48,6 +73,20 @@ function databaseMock({ fail, identity = 'urbanfix_seed_cp3_golden_test' } = {})
 }
 
 const seed = (db, data = fixture()) => require('../prisma/seed/golden').seedGolden(db.prisma, data, csv);
+
+test('Golden detecta discrepancias de los nuevos timestamps antes de escribir y no convierte registros existentes', async () => {
+  for (const field of ['acceptedAt', 'unassignedAt']) {
+    const db = databaseMock();
+    await seed(db);
+    const offer = db.rows().serviceOffer.find(row => row.status === 'ACCEPTED');
+    offer[field] = field === 'acceptedAt' ? null : offer.acceptedAt;
+    const before = structuredClone(db.rows());
+    db.calls.length = 0;
+    await assert.rejects(seed(db), /discrepancias/);
+    assert.equal(db.calls.some(call => call[0] === 'insert'), false);
+    assert.deepEqual(db.rows(), before);
+  }
+});
 
 test('Golden carga seis lotes en orden referencial y conserva catálogo y registros ajenos', async () => {
   const db = databaseMock();

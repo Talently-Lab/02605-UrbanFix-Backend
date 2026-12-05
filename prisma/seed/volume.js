@@ -79,24 +79,32 @@ function validateVolumeDataset(data, csv) {
     const completed = row.completedAt === null ? null : instant(row.completedAt);
     const cancelled = row.cancelledAt === null ? null : instant(row.cancelledAt);
     check(['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].includes(row.status));
-    check((accepted === null) === (row.technicianId === null));
-    check(row.status === 'PENDING' ? accepted === null : row.status === 'CANCELLED' || accepted !== null);
+    check(row.technicianId === null || (accepted !== null && techs.has(row.technicianId)));
+    check(row.status === 'PENDING' ? row.technicianId === null : row.status === 'CANCELLED' ||
+      (accepted !== null && row.technicianId !== null));
     check((row.status === 'COMPLETED') === (completed !== null));
     check((row.status === 'CANCELLED') === (cancelled !== null));
     check((cancelled === null) === (row.cancelledById === null));
-    if (accepted !== null) check(techs.has(row.technicianId) && accepted >= created);
-    if (completed !== null) check(accepted !== null && completed - accepted >= 2 * hour && completed - accepted <= 48 * hour);
+    if (accepted !== null) check(accepted >= created);
+    if (completed !== null) {
+      const current = data.serviceOffer.find(offer => offer.requestId === row.id && offer.status === 'ACCEPTED' && offer.unassignedAt === null);
+      const lastAccepted = Date.parse(current?.acceptedAt);
+      check(accepted !== null && completed - lastAccepted >= 2 * hour && completed - lastAccepted <= 48 * hour);
+    }
     if (cancelled !== null) check(cancelled > (accepted ?? created) &&
-      (users.get(row.cancelledById)?.role === 'ADMIN' || (accepted === null && row.cancelledById === row.clientId)));
+      (users.get(row.cancelledById)?.role === 'ADMIN' ||
+        (row.cancelledById === row.clientId && row.technicianId === null &&
+          data.serviceOffer.filter(offer => offer.requestId === row.id && offer.status === 'ACCEPTED')
+            .every(offer => offer.unassignedAt !== null && instant(offer.unassignedAt) <= cancelled))));
     check(instant(row.updatedAt) >= Math.max(created, accepted ?? created, completed ?? created, cancelled ?? created));
   }
   const jobs = new Map();
   for (const tech of data.technician) {
-    const rows = data.serviceRequest.filter(row => row.technicianId === tech.id && row.acceptedAt)
+    const rows = data.serviceOffer.filter(row => row.technicianId === tech.id && row.status === 'ACCEPTED')
+      .map(offer => ({ ...offer, endAt: offer.unassignedAt || requests.get(offer.requestId)?.completedAt || requests.get(offer.requestId)?.cancelledAt }))
       .sort((a, b) => Date.parse(a.acceptedAt) - Date.parse(b.acceptedAt));
     jobs.set(tech.id, rows);
-    for (let i = 1; i < rows.length; i++) check((rows[i - 1].completedAt || rows[i - 1].cancelledAt) &&
-      Date.parse(rows[i - 1].completedAt || rows[i - 1].cancelledAt) <= Date.parse(rows[i].acceptedAt));
+    for (let i = 1; i < rows.length; i++) check(rows[i - 1].endAt && Date.parse(rows[i - 1].endAt) <= Date.parse(rows[i].acceptedAt));
   }
   for (const offer of data.serviceOffer) {
     const request = requests.get(offer.requestId), tech = techs.get(offer.technicianId);
@@ -106,13 +114,21 @@ function validateVolumeDataset(data, csv) {
     const created = instant(offer.createdAt), expires = instant(offer.expiresAt, true);
     check(created >= instant(request.createdAt) && created <= d - hour && created > instant(users.get(tech.userId).createdAt));
     check(expires - created === day && ['PENDING', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'RELEASED', 'CANCELLED'].includes(offer.status));
-    check(!jobs.get(tech.id).some(job => Date.parse(job.acceptedAt) <= created &&
-      created < Date.parse(job.completedAt || job.cancelledAt || '9999-12-31T00:00:00.000Z')));
-    if (offer.status === 'ACCEPTED') check(request.technicianId === tech.id && request.acceptedAt &&
-      Date.parse(request.acceptedAt) >= created && Date.parse(request.acceptedAt) < expires);
+    check((offer.status === 'ACCEPTED') === (offer.acceptedAt !== null));
+    const accepted = offer.acceptedAt === null ? null : instant(offer.acceptedAt);
+    const unassigned = offer.unassignedAt === null ? null : instant(offer.unassignedAt);
+    if (accepted !== null) check(accepted >= created && accepted < expires);
+    if (unassigned !== null) check(accepted !== null && unassigned >= accepted);
+    check(!jobs.get(tech.id).some(job => job.id !== offer.id && Date.parse(job.acceptedAt) <= created &&
+      created < Date.parse(job.endAt || '9999-12-31T00:00:00.000Z')));
+    if (offer.status === 'ACCEPTED') {
+      check(request.acceptedAt !== null && accepted >= Date.parse(request.acceptedAt));
+      if (unassigned === null) check(request.technicianId === tech.id);
+      else check(!request.completedAt || unassigned <= Date.parse(request.completedAt));
+    }
     if (offer.status === 'EXPIRED') check(expires <= d);
     if (offer.status === 'CANCELLED') check(request.cancelledAt && Date.parse(request.cancelledAt) >= created);
-    const intervening = jobs.get(tech.id).filter(job => job.id !== request.id &&
+    const intervening = jobs.get(tech.id).filter(job => job.requestId !== request.id &&
       created <= Date.parse(job.acceptedAt) && Date.parse(job.acceptedAt) < expires);
     if (offer.status === 'RELEASED') check(intervening.length > 0);
     if (['PENDING', 'EXPIRED'].includes(offer.status)) check(intervening.length === 0);
@@ -122,11 +138,16 @@ function validateVolumeDataset(data, csv) {
     const offers = data.serviceOffer.filter(row => row.requestId === request.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
     check(offers.length && offers[0].createdAt === request.createdAt);
     check(offers.filter(row => row.status === 'PENDING').length <= 1);
-    check(offers.filter(row => row.status === 'ACCEPTED').length === (request.acceptedAt ? 1 : 0));
+    const accepted = offers.filter(row => row.status === 'ACCEPTED').sort((a, b) => Date.parse(a.acceptedAt) - Date.parse(b.acceptedAt));
+    const assigned = accepted.filter(row => row.unassignedAt === null);
+    check(assigned.length <= 1 && (assigned[0]?.technicianId ?? null) === request.technicianId);
+    check((accepted[0]?.acceptedAt ?? null) === request.acceptedAt);
     unique(offers, row => row.technicianId);
     for (let i = 1; i < offers.length; i++) {
       const previous = offers[i - 1];
-      check(['REJECTED', 'EXPIRED', 'RELEASED'].includes(previous.status));
+      check(['REJECTED', 'EXPIRED', 'RELEASED'].includes(previous.status) ||
+        (previous.status === 'ACCEPTED' && previous.unassignedAt !== null &&
+          Date.parse(previous.unassignedAt) <= Date.parse(offers[i].createdAt)));
       if (previous.status === 'EXPIRED') check(Date.parse(offers[i].createdAt) >= Date.parse(previous.expiresAt));
       if (previous.status === 'RELEASED') check(jobs.get(previous.technicianId).some(job =>
         Date.parse(job.acceptedAt) >= Date.parse(previous.createdAt) &&
@@ -137,7 +158,7 @@ function validateVolumeDataset(data, csv) {
   for (const origin of data.cancellationOrigins) {
     const request = requests.get(origin.requestId);
     check(request?.status === 'CANCELLED' && ['PENDING', 'ACCEPTED', 'IN_PROGRESS'].includes(origin.from));
-    check((origin.from === 'PENDING') === (request.acceptedAt === null));
+    check((origin.from === 'PENDING') === (request.technicianId === null));
   }
   check(data.cancellationOrigins.filter(row => row.from === 'IN_PROGRESS').length === 2);
   check(data.serviceRequest.filter(row => !row.acceptedAt && row.cancelledAt && users.get(row.cancelledById)?.role === 'ADMIN').length >= 5);
