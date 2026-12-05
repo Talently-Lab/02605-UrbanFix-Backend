@@ -1,6 +1,6 @@
 const express = require('express');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
-const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers } = require('../services/solicitudes.service');
+const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers, createServiceOffer, rejectServiceOffer } = require('../services/solicitudes.service');
 const { sendInternalProblem } = require('../lib/internal-problem');
 const { isParserTransportError } = require('../middleware/problem.middleware');
 
@@ -18,6 +18,39 @@ function createSolicitudesRouter({ prisma, jwtSecret }) {
     } catch (error) {
       next(error);
     }
+  });
+  router.use(handleRequestCreationError);
+  const startOfferMutation = (req, res, next) => {
+    res.locals.requestCreationStartedAt = performance.now();
+    res.locals.databaseDiagnostics = new Map();
+    res.locals.offerMutationMethod = req.method;
+    res.locals.offerMutationRoute = `/api/solicitudes${req.route.path}`;
+    next();
+  };
+  router.post('/:id/ofertas', authorize('CLIENT'), startOfferMutation, express.json({ strict: false }), async (req, res, next) => {
+    try {
+      res.status(201).json(await createServiceOffer(req.params.id, req.body, req.user.id, {
+        prisma, databaseDiagnostics: res.locals.databaseDiagnostics,
+      }));
+    } catch (error) { next(error); }
+  });
+  router.patch('/:id/rechazar', authorize('TECHNICIAN'), (req, res, next) => {
+    if (!req.user.technician?.id || req.user.technician.approvalStatus !== 'APPROVED') {
+      return res.status(403).type('application/problem+json').json({
+        type: '/problems/technician-not-approved', title: 'Aprobación requerida', status: 403,
+        detail: 'Tu perfil técnico debe estar aprobado para realizar esta acción.',
+      });
+    }
+    next();
+  }, startOfferMutation, express.raw({ type: () => true }), async (req, res, next) => {
+    try {
+      if (req.body?.length) throw Object.assign(new Error('Revisá los campos indicados.'), {
+        status: 400, type: '/problems/validation-error', errors: [{ field: 'body', detail: 'Esta operación no recibe body.' }],
+      });
+      res.status(200).json(await rejectServiceOffer(req.params.id, req.user, {
+        prisma, databaseDiagnostics: res.locals.databaseDiagnostics,
+      }));
+    } catch (error) { next(error); }
   });
   router.use(handleRequestCreationError);
   router.get('/', authorize('TECHNICIAN'), async (req, res, next) => {
@@ -94,7 +127,7 @@ function createSolicitudesRouter({ prisma, jwtSecret }) {
 
 function handleRequestCreationError(error, req, res, next) {
   const context = {
-    method: 'POST', route: '/api/solicitudes',
+    method: res.locals.offerMutationMethod ?? 'POST', route: res.locals.offerMutationRoute ?? '/api/solicitudes',
     startedAt: res.locals.requestCreationStartedAt ?? res.locals.problemStartedAt ?? performance.now(),
     databaseOperation: res.locals.databaseDiagnostics?.get(error),
   };
@@ -117,6 +150,9 @@ function handleRequestCreationError(error, req, res, next) {
     '/problems/not-found': { status: 404, title: 'Recurso no encontrado' },
     '/problems/technician-not-eligible': { status: 409, title: 'Técnico no elegible' },
     '/problems/technician-unavailable': { status: 409, title: 'Técnico no disponible' },
+    '/problems/technician-not-approved': { status: 403, title: 'Aprobación requerida' },
+    '/problems/offer-not-available': { status: 409, title: 'Oferta no disponible' },
+    '/problems/invalid-state': { status: 409, title: 'Estado incompatible' },
   };
   const problem = problems[error.type];
   if (problem && problem.status === error.status) {

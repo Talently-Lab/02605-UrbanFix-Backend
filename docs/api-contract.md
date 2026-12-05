@@ -878,6 +878,10 @@ La creación se realiza bajo control de concurrencia. Dos envíos simultáneos n
 
 Un reintento mientras ya existe una oferta vigente devuelve conflicto.
 
+S6-02.B implementa esta operación. Usa el orden de bloqueos cuentas, técnico, solicitud y ofertas; toma un único instante después de adquirirlos y revalida las condiciones dentro de la transacción. Los vencimientos almacenados se materializan únicamente si la creación de la nueva oferta se confirma. Un conflicto no deja cambios parciales ni modifica el historial de aceptación de la solicitud.
+
+La decisión sobre volver a seleccionar al mismo técnico cuya asignación fue retirada por D-041 sigue pendiente de PM. No se añade una exclusión por suspensión a RN-008 ni se certifica ese escenario; el flujo administrativo que produce la retirada no forma parte de S6-02.B.
+
 ### BLOQUE 14 — ACEPTACIÓN DE OFERTA
 
 #### `PATCH /api/solicitudes/:id/aceptar`
@@ -952,6 +956,8 @@ Backend conserva el motivo mediante REJECTED. La falta de respuesta durante 24 h
 Si esa oferta ya fue rechazada por el mismo técnico, devuelve HTTP 200 con el rechazo registrado. No modifica la solicitud ni las ofertas posteriores.
 
 Si la oferta fue aceptada, venció, se liberó o se canceló, el rechazo devuelve conflicto.
+
+S6-02.B implementa esta operación y su reintento. Se conserva el mismo orden de locks y un único instante posterior a los bloqueos. El rechazo nuevo verifica disponibilidad; el reintento reconoce primero el rechazo ya registrado y no repite esa decisión ni altera ofertas posteriores. La operación no modifica la solicitud ni sus fechas, ni los timestamps históricos de las ofertas.
 
 ### BLOQUE 16 — TRABAJOS DEL TÉCNICO
 
@@ -1838,4 +1844,4 @@ Las decisiones aprobadas están incorporadas en los contratos y en el manejo de 
 
 2. D-041 y D-052: precisar el mecanismo de confirmación de cancelación para IN_PROGRESS y el resultado cuando Admin no confirma.
 
-3. D-041: definir la representación de la aceptación anterior y de una nueva aceptación al devolver una solicitud ACCEPTED a PENDING, preservando acceptedAt y el historial de ofertas respondidas y manteniendo la integridad de los índices de unicidad.
+3. D-041: PM debe definir si el técnico cuya asignación fue retirada por suspensión puede volver a ser seleccionado para esa misma solicitud después de reactivarse. No extender automáticamente RN-008 a ese caso. La representación histórica ya se resolvió en S6-02.A mediante ServiceRequest.acceptedAt como primera aceptación, ServiceOffer.acceptedAt y ServiceOffer.unassignedAt internos, conservando estados y relaciones; no se agregan campos públicos.

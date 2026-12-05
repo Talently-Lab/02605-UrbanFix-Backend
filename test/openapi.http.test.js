@@ -16,7 +16,8 @@ test('Swagger y OpenAPI públicos describen solo las operaciones implementadas s
   assert.deepEqual(Object.entries(spec.paths).flatMap(([path, methods]) => Object.keys(methods).map(method => `${method} ${path}`)).sort(), [
     'get /', 'get /api/barrios', 'get /api/especialidades', 'get /api/solicitudes', 'get /api/solicitudes/mias',
     'get /api/solicitudes/{id}', 'get /api/tecnicos', 'get /api/usuarios/me',
-    'patch /api/usuarios/me', 'post /api/auth/login', 'post /api/auth/register', 'post /api/solicitudes',
+    'patch /api/solicitudes/{id}/rechazar', 'patch /api/usuarios/me', 'post /api/auth/login', 'post /api/auth/register', 'post /api/solicitudes',
+    'post /api/solicitudes/{id}/ofertas',
   ]);
   assert.deepEqual(spec.paths['/api/usuarios/me'].get.security, [{ bearerAuth: [] }]);
   assert.equal(spec.components.securitySchemes.bearerAuth.scheme, 'bearer');

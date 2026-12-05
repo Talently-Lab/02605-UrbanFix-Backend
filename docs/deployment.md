@@ -225,7 +225,7 @@ try {
   if (!password || !/^[a-f0-9]{64}$/.test(password)) throw new Error();
   childEnv = { ...env, DOTENV_CONFIG_PATH: os.devNull, URBANFIX_RUN_DB_TESTS: '0', URBANFIX_RUN_SEED_DB_TESTS: '0', URBANFIX_RUN_S5_DB_TESTS: '1',
     URBANFIX_S5_DATABASE_URL: 'postgresql://urbanfix_s5_integration:' + encodeURIComponent(password) + '@127.0.0.1:55435/urbanfix_s5_integration_test' };
-  const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-02[.]A:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+  const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-02[.]A:|S6-02[.]B:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
   const test = cp.spawnSync(process.execPath, ['--test','--test-skip-pattern=' + skip,'test/sprint5.integration.test.js'], { env: childEnv, stdio: 'inherit' });
   process.exitCode = test.error ? 1 : test.status ?? 1;
 } catch {
@@ -267,7 +267,7 @@ Reservar una ventana sin tráfico de aplicación: los bloqueos exclusivos y la r
 4. Verificar seis migraciones completadas y sus checksums. Con el rol de integración, ejecutar únicamente los nuevos subtests `S6-02.A:` de `test/sprint5.integration.test.js`, conservando precondiciones, preparación y limpieza. Reutilizar el coordinador seguro de S6-01, sustituyendo exclusivamente su filtro `skip` por el siguiente; no ejecutarlo sin autorización:
 
    ```javascript
-   const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+   const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]B:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
    ```
 
    Los dos subtests nuevos prueban los CHECK, los índices únicos de aceptación no retirada, oferta pendiente y trabajo activo, la primera aceptación, una segunda aceptación con otro técnico y la privacidad D-043. Sus escenarios adicionales se revierten; los fixtures comunes se limpian por identificadores. No prueban endpoints nuevos. Revisar el filtro si cambian los nombres de los subtests.
@@ -278,3 +278,28 @@ Rollback: los cuatro rechazos del preflight con ROLLBACK explícito no dejaron c
 Regresión DA: conservar los resultados y aserciones actuales Golden/Volume, incluidas ambas variantes de moderación. Las nuevas columnas representan hechos ya existentes en los generadores; todos los unassignedAt de referencia son nulos. Los escenarios de reasignación son fixtures independientes. Los seeds siguen rechazando discrepancias sin modificar registros existentes y mantienen lecturas e inserciones por lotes.
 
 Adaptaciones para comunicar a DA, sin editar sus documentos: atribuir la activación del técnico a ServiceOffer.technicianId y ServiceOffer.acceptedAt, manteniendo EXISTS, filtros, cohortes y operadores temporales; usar los intervalos de cada oferta aceptada y su unassignedAt para disponibilidad histórica. ServiceRequest.acceptedAt sigue siendo la fuente de primera aceptación para aceptación, liquidez, mediana, P90 y match rate. Técnicos activos conserva aceptaciones y rechazos y su ventana actual sobre ServiceOffer.createdAt; no filtrar el historial por unassignedAt nulo. No se modifican fórmulas ni se implementan métricas o endpoints analíticos.
+
+### S6-02.B — reselección y rechazo: validación local
+
+Base de trabajo `e5e89b1`, rama `feat/request-assignment-and-administration`. Se implementaron exclusivamente POST /api/solicitudes/:id/ofertas y PATCH /api/solicitudes/:id/rechazar según el contrato existente. La aceptación y la liberación transaccional no forman parte de esta entrega. No se modificaron schema, migraciones, roles, permisos, infraestructura ni datos Golden/Volume.
+
+Ambas operaciones adquieren locks en el orden cuentas, técnico, solicitud y ofertas, y capturan un único instante después de adquirirlos. La reselección revalida titularidad, estado, elegibilidad, disponibilidad y exclusiones RN-008; RELEASED no constituye exclusión por D-050. El vencimiento de ofertas PENDING se materializa solo dentro de una creación confirmada. El rechazo modifica únicamente la oferta dirigida; el reintento devuelve el rechazo previo sin alterar la solicitud ni ofertas posteriores. Los nuevos campos históricos permanecen internos.
+
+Resultados del 05/12/2026:
+
+- TDD con mocks: RED por funciones y rutas ausentes; GREEN de servicio y HTTP, incluidos límites exactos, autorización previa al parser, preservación del historial, errores sanitizados y rollback. Una regresión adicional confirmó y corrigió la evasión de RN-008 por variantes de mayúsculas de un mismo UUID. OpenAPI y Postman cuentan con pruebas de contrato y scripts de respuesta ejecutados localmente, sin peticiones remotas.
+- Suite estándar con las tres campañas persistentes deshabilitadas y dotenv dirigido al dispositivo nulo: 726 tests, 717 aprobados, 0 fallos y 9 integraciones omitidas. Las regresiones de Golden/Volume conservan fórmulas, hashes y resultados esperados, incluidas las variantes de moderación.
+- PostgreSQL real exclusivamente en `urbanfix-integration-postgres`, `127.0.0.1:55435`, `urbanfix_s5_integration_test`, usuario restringido `urbanfix_s5_integration`. Se comprobaron identidad, siete tablas vacías, seis migraciones con checksums exactos y permisos antes de introducir fixtures. Credenciales solo en memoria y procesos hijos con entorno mínimo.
+- Cinco subtests funcionales aprobados: flujo HTTP e idempotencia; RN-008, elegibilidad y límites de vigencia; carreras de reselección/rechazo; atomicidad y conteo SQL constante; espera real por lock con revalidación de disponibilidad y captura posterior del reloj. Se ejecutaron en dos grupos para no repetir los dos bloques ya satisfactorios; la ejecución final de los tres restantes contabilizó 6 tests aprobados y 0 fallos incluyendo padre, precondiciones y preparación.
+- Se corrigió exclusivamente la instrumentación de una aserción: el contador anterior incluía SELECT FOR UPDATE como escritura. El conteo DML confirmó una única mutación ante dos rechazos concurrentes. También se evitó que el filtro de casos anteriores omitiera por coincidencia de nombre el nuevo bloque de atomicidad. No hubo cambios de implementación por estas incidencias ni se modificaron resultados funcionales esperados.
+- Conexión final independiente de solo lectura: siete tablas funcionales vacías, seis migraciones con checksums exactos, columnas, restricciones e índices idénticos al snapshot previo, propietarios y permisos conservados, sin grants PUBLIC ni otras conexiones a la base. La limpieza utilizó exclusivamente los identificadores de los fixtures. No se repitieron preflight, backfill, migraciones ni respaldo de S6-02.A.
+
+Para futuras ejecuciones, obtener autorización específica para fixtures y reutilizar el coordinador seguro anterior con las tres banderas de integración explícitas, dotenv deshabilitado y la conexión restringida al destino local. El filtro para seleccionar únicamente S6-02.B, conservando padre, precondiciones, preparación y limpieza, es:
+
+```javascript
+const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+```
+
+Verificar por lectura que los cinco nombres S6-02.B no coincidan con el filtro antes de ejecutarlo; no usar el coordinador para repetir campañas ya aprobadas por formalidad. Las operaciones de Postman permanecen protegidas por allowWrites=false por defecto; la colección no fue ejecutada contra QA ni otros destinos remotos.
+
+Pendiente funcional acotado: PM debe definir la reselección del mismo técnico cuya asignación fue retirada por D-041. No se añade ni se certifica una regla específica para ese escenario, ni se extiende RN-008 a una retirada por suspensión. El flujo de suspensión no está implementado en S6-02.B. Esta limitación no impide revisar los dos endpoints y sus comportamientos ya definidos; no representa una autorización para habilitar el caso pendiente en un checkpoint posterior.

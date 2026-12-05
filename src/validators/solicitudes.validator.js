@@ -53,4 +53,20 @@ function validateRequestId(id) {
   return id;
 }
 
-module.exports = { validateRequestCreation, validateRequestId };
+function validateOfferSelection(input) {
+  const errors = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    errors.push({ field: 'body', detail: 'El cuerpo debe ser un objeto JSON.' });
+  } else {
+    for (const field of Object.keys(input)) if (field !== 'technicianId') errors.push({ field, detail: 'Campo no permitido.' });
+    if (typeof input.technicianId !== 'string' || !uuidPattern.test(input.technicianId)) {
+      errors.push({ field: 'technicianId', detail: 'Informá un UUID válido.' });
+    }
+  }
+  if (errors.length) throw Object.assign(new Error('Revisá los campos indicados.'), {
+    status: 400, type: '/problems/validation-error', errors,
+  });
+  return { technicianId: input.technicianId };
+}
+
+module.exports = { validateRequestCreation, validateRequestId, validateOfferSelection };
