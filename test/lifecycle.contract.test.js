@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const spec = require('../docs/openapi.json');
 const collection = require('../docs/postman/UrbanFix.postman_collection.json');
+const { ServiceCategory } = require('@prisma/client');
 const definitions = [
   ['iniciar','ServiceRequestStarted',['id','status','technicianId','updatedAt'],'IN_PROGRESS'],
   ['completar','ServiceRequestCompleted',['id','status','technicianId','completedAt'],'COMPLETED'],
@@ -24,6 +25,32 @@ test('contrato S6-03 trabajos: proyección mínima, estados y ausencia de contac
   assert.equal(schema.additionalProperties,false);
   assert.deepEqual(Object.keys(schema.properties).sort(),['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','acceptedAt','completedAt','cancelledAt'].sort());
   assert.deepEqual(schema.properties.status.enum,['ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED']);
+});
+
+test('OpenAPI trabajos admite exactamente las categorías vigentes de ServiceCategory', () => {
+  const categories = Object.values(ServiceCategory).toSorted();
+  assert.ok(categories.includes('LOCKSMITH') && categories.includes('MASONRY'));
+  assert.deepEqual(spec.components.schemas.ServiceCategory.enum.toSorted(), categories);
+  assert.deepEqual(spec.components.schemas.AssignedServiceRequest.properties.category.enum.toSorted(), categories);
+});
+
+test('Postman trabajos acepta todas las categorías vigentes y rechaza categorías ajenas', () => {
+  const vm = require('node:vm');
+  const item = collection.item.find(folder => folder.name === 'Sprint 6 - Ciclo de vida').item
+    .find(row => row.request.url.endsWith('/tecnico/trabajos'));
+  const execute = category => {
+    const row = { id: 'c6310000-0000-4000-8000-000000000004', category,
+      description: 'Trabajo independiente de contrato.', neighborhoodId: 'c6310000-0000-4000-8000-000000000005',
+      neighborhoodName: 'Caballito', preferredTime: 'ANY', status: 'ACCEPTED',
+      acceptedAt: '2026-12-05T18:00:00.000Z', completedAt: null, cancelledAt: null };
+    const failures = [];
+    vm.runInNewContext(item.event.find(event => event.listen === 'test').script.exec.join('\n'), {
+      pm: { response: { code: 200, json: () => [row] }, test: (name, check) => { try { check(); } catch { failures.push(name); } } },
+    });
+    return failures;
+  };
+  for (const category of Object.values(ServiceCategory)) assert.deepEqual(execute(category), [], category);
+  assert.ok(execute('NOT_A_SERVICE').length > 0);
 });
 test('Postman S6-03: cuatro operaciones sin body, Bearer, scripts y guarda de escritura conservada', () => {
   const walk=items=>items.flatMap(i=>i.item?walk(i.item):[i]);const items=walk(collection.item);

@@ -4722,7 +4722,9 @@
             "enum": [
               "GAS",
               "ELECTRICITY",
-              "PLUMBING"
+              "PLUMBING",
+              "LOCKSMITH",
+              "MASONRY"
             ]
           },
           "description": {
@@ -4842,7 +4844,9 @@
             "enum": [
               "GAS",
               "ELECTRICITY",
-              "PLUMBING"
+              "PLUMBING",
+              "LOCKSMITH",
+              "MASONRY"
             ]
           },
           "description": {
@@ -4971,7 +4975,9 @@
                   "enum": [
                     "GAS",
                     "ELECTRICITY",
-                    "PLUMBING"
+                    "PLUMBING",
+                    "LOCKSMITH",
+                    "MASONRY"
                   ]
                 },
                 "licenseNumber": {

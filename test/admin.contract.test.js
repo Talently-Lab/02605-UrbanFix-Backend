@@ -3,6 +3,40 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const spec=require('../docs/openapi.json');
 const collection=require('../docs/postman/UrbanFix.postman_collection.json');
+const { ServiceCategory } = require('@prisma/client');
+
+for (const [name, definition] of [
+  ['solicitudes', spec.components.schemas.AdminServiceRequest.properties.category],
+  ['especialidades técnicas', spec.components.schemas.AdminTechnician.properties.specialties.items.properties.category],
+]) test(`OpenAPI ADMIN ${name}: categorías idénticas a ServiceCategory vigente`, () => {
+  const categories = Object.values(ServiceCategory).toSorted();
+  assert.ok(categories.includes('LOCKSMITH') && categories.includes('MASONRY'));
+  assert.deepEqual(definition.enum.toSorted(), categories);
+});
+
+for (const name of ['Solicitudes administrativas', 'Perfiles tecnicos', 'Detalle tecnico']) {
+  test(`Postman ADMIN ${name}: acepta todas las categorías vigentes y rechaza categorías ajenas`, () => {
+    const item = collection.item.find(folder => folder.name === 'Sprint 6 - Administracion').item.find(row => row.name === name);
+    const uuid = 'c6410000-0000-4000-8000-000000000002', date = '2026-12-05T18:00:00.000Z';
+    const execute = category => {
+      const row = name === 'Solicitudes administrativas'
+        ? { id: uuid, category, description: 'Solicitud independiente de contrato.', neighborhoodId: uuid,
+          neighborhoodName: 'Caballito', preferredTime: 'ANY', status: 'PENDING', clientId: uuid,
+          clientName: 'Cliente', clientEmail: 'client@example.test', technicianId: null, technicianName: null,
+          createdAt: date, acceptedAt: null, completedAt: null, cancelledAt: null }
+        : { id: uuid, userId: uuid, name: 'Técnico', email: 'tech@example.test', accountStatus: 'ACTIVE',
+          approvalStatus: 'APPROVED', specialties: [{ category, licenseNumber: ['GAS', 'ELECTRICITY'].includes(category) ? 'MAT-CONTRACT' : null }], neighborhoods: [{ id: uuid, name: 'Caballito' }] };
+      const failures = [];
+      vm.runInNewContext(item.event.find(event => event.listen === 'test').script.exec.join('\n'), {
+        pm: { response: { code: 200, json: () => name === 'Detalle tecnico' ? row : [row] },
+          test: (label, check) => { try { check(); } catch { failures.push(label); } } },
+      });
+      return failures;
+    };
+    for (const category of Object.values(ServiceCategory)) assert.deepEqual(execute(category), [], category);
+    assert.ok(execute('NOT_A_SERVICE').length > 0);
+  });
+}
 test('OpenAPI ADMIN: siete operaciones, Bearer y proyecciones estrictas autorizadas',()=>{
   for(const [path,method]of [['/api/admin/usuarios','get'],['/api/admin/solicitudes','get'],['/api/admin/tecnicos','get'],['/api/admin/tecnicos/{id}','get'],['/api/admin/tecnicos/{id}/aprobacion','patch'],['/api/admin/usuarios/{id}/suspender','patch'],['/api/admin/usuarios/{id}/reactivar','patch']]){
     const op=spec.paths[path]?.[method];assert.ok(op);assert.deepEqual(op.security,[{bearerAuth:[]}]);assert.match(op.description,/ADMIN/);assert.ok(op.responses[200]);assert.ok(op.responses[403]);
