@@ -1707,6 +1707,244 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Sprint 6 - Administracion",
+      "description": "Token ADMIN. IDs autorizados. Escrituras deshabilitadas por defecto. Description integra con riesgo residual de datos personales.",
+      "item": [
+        {
+          "name": "Usuarios administrativos",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/usuarios?role=CLIENT&accountStatus=ACTIVE"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"email\",\"role\",\"accountStatus\",\"createdAt\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"},\"email\":{\"type\":\"string\"},\"role\":{\"type\":\"string\",\"enum\":[\"CLIENT\",\"TECHNICIAN\",\"ADMIN\"]},\"accountStatus\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"SUSPENDED\"]},\"createdAt\":{\"type\":\"string\",\"format\":\"date-time\"}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=body; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Solicitudes administrativas",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/solicitudes?status=PENDING"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"category\",\"description\",\"neighborhoodId\",\"neighborhoodName\",\"preferredTime\",\"status\",\"clientId\",\"clientName\",\"clientEmail\",\"technicianId\",\"technicianName\",\"createdAt\",\"acceptedAt\",\"completedAt\",\"cancelledAt\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"category\":{\"type\":\"string\",\"enum\":[\"GAS\",\"ELECTRICITY\",\"PLUMBING\"]},\"description\":{\"type\":\"string\"},\"neighborhoodId\":{\"type\":\"string\",\"format\":\"uuid\"},\"neighborhoodName\":{\"type\":\"string\"},\"preferredTime\":{\"type\":\"string\",\"enum\":[\"MORNING\",\"AFTERNOON\",\"ANY\"]},\"status\":{\"type\":\"string\",\"enum\":[\"PENDING\",\"ACCEPTED\",\"IN_PROGRESS\",\"COMPLETED\",\"CANCELLED\"]},\"clientId\":{\"type\":\"string\",\"format\":\"uuid\"},\"clientName\":{\"type\":\"string\"},\"clientEmail\":{\"type\":\"string\"},\"technicianId\":{\"type\":\"string\",\"format\":\"uuid\",\"nullable\":true},\"technicianName\":{\"type\":\"string\",\"nullable\":true},\"createdAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"acceptedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"nullable\":true},\"completedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"nullable\":true},\"cancelledAt\":{\"type\":\"string\",\"format\":\"date-time\",\"nullable\":true}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=body; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfiles tecnicos",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/tecnicos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"userId\",\"name\",\"email\",\"accountStatus\",\"approvalStatus\",\"specialties\",\"neighborhoods\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"userId\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"},\"email\":{\"type\":\"string\"},\"accountStatus\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"SUSPENDED\"]},\"approvalStatus\":{\"type\":\"string\",\"enum\":[\"PENDING\",\"APPROVED\",\"REJECTED\"]},\"specialties\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"category\",\"licenseNumber\"],\"properties\":{\"category\":{\"type\":\"string\",\"enum\":[\"GAS\",\"ELECTRICITY\",\"PLUMBING\"]},\"licenseNumber\":{\"type\":\"string\",\"nullable\":true}}}},\"neighborhoods\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"name\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"}}}}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=body; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle tecnico",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/tecnicos/{{technicianId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"userId\",\"name\",\"email\",\"accountStatus\",\"approvalStatus\",\"specialties\",\"neighborhoods\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"userId\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"},\"email\":{\"type\":\"string\"},\"accountStatus\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"SUSPENDED\"]},\"approvalStatus\":{\"type\":\"string\",\"enum\":[\"PENDING\",\"APPROVED\",\"REJECTED\"]},\"specialties\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"category\",\"licenseNumber\"],\"properties\":{\"category\":{\"type\":\"string\",\"enum\":[\"GAS\",\"ELECTRICITY\",\"PLUMBING\"]},\"licenseNumber\":{\"type\":\"string\",\"nullable\":true}}}},\"neighborhoods\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"name\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"}}}}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aprobar perfil",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/tecnicos/{{technicianId}}/aprobacion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approvalStatus\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"approvalStatus\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"approvalStatus\":{\"type\":\"string\",\"enum\":[\"APPROVED\",\"REJECTED\"]}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar perfil",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/tecnicos/{{technicianId}}/aprobacion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approvalStatus\": \"REJECTED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"approvalStatus\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"approvalStatus\":{\"type\":\"string\",\"enum\":[\"APPROVED\",\"REJECTED\"]}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

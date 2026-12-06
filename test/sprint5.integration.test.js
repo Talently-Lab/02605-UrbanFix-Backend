@@ -154,7 +154,7 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
     try { await action(st); } catch (error) {
       failed = true;
       const code = ['ERR_ASSERTION', 'P2002', 'P2003', 'P2028', 'P2034', '55P03'].includes(error?.code) ? error.code : 'UNEXPECTED';
-      if (/^(S6-02\.[BC]|S6-03):/.test(name) && code === 'ERR_ASSERTION') {
+      if (/^(S6-02\.[BC]|S6-03|S6-04):/.test(name) && code === 'ERR_ASSERTION') {
         const numeric = value => typeof value === 'number' || (Array.isArray(value) && value.every(item => typeof item === 'number')) ? value : undefined;
         console.error(JSON.stringify({ checkpoint: name.slice(0,7), actual: numeric(error.actual), expected: numeric(error.expected) }));
       }
@@ -770,6 +770,71 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
       await blocker.query('COMMIT');const result=await operation;assert.equal(result.error,undefined);assert.equal(calls,1);assert.ok(result.value.cancelledAt>=f.offer.expiresAt);
       assert.equal((await observer.serviceOffer.findUnique({where:{id:f.offer.id}})).status,'EXPIRED');
     }finally{try{await blocker.query('ROLLBACK');}finally{await blocker.end();if(operation)await operation;}}
+  }));
+
+  const moderation = require('../src/services/admin.service');
+  const adminActor = { ...admin, accountStatus: 'ACTIVE' };
+  async function withAdminFixtures(action) {
+    const extraUsers = [];
+    try {
+      await withAcceptanceFixtures(async context => {
+        const newClient = async () => {
+          const id = randomUUID(); extraUsers.push(id); userIds.push(id);
+          await writer.user.create({ data: { id, name: 'S604 Cliente', email: `s604-${id}@example.test`,
+            role: 'CLIENT', accountStatus: 'ACTIVE', phone: '+5491123456789', passwordHash: 's604-fixture', isTestUser: true } });
+          return { id, role: 'CLIENT' };
+        };
+        await action({ ...context, newClient });
+      });
+    } finally {
+      await writer.$transaction(async tx => {
+        await tx.user.updateMany({ where: { id: { in: [admin.id, technicians[1].userId, technicians[8].userId] } }, data: { accountStatus: 'ACTIVE' } });
+        await tx.user.updateMany({ where: { id: technicians[8].userId }, data: { passwordHash: 's5-integration-fixture' } });
+        await tx.technician.updateMany({ where: { id: technicians[1].id }, data: { approvalStatus: 'PENDING' } });
+        await tx.technician.updateMany({ where: { id: technicians[8].id }, data: { approvalStatus: 'APPROVED' } });
+        await tx.technicianSpecialty.updateMany({ where: { technicianId: technicians[8].id }, data: { licenseNumber: 'S5-FIXTURE' } });
+        if (extraUsers.length) await tx.user.deleteMany({ where: { id: { in: extraUsers } } });
+      });
+    }
+  }
+
+  await caseTest('S6-04: listados, filtros, RBAC y privacidad administrativa', async () => withAdminFixtures(async ({ make }) => {
+    const description = 'Texto libre autorizado: llamar al +5491123456789 en Calle ejemplo 123.';
+    const f = await make(8, {}, { description });
+    const before = await fingerprint(); writeCount = 0;
+    const accounts = await read('/admin/usuarios?role=TECHNICIAN&accountStatus=ACTIVE', { actor: admin });
+    assert.ok(accounts.length > 0); assert.ok(accounts.every(row => row.role === 'TECHNICIAN' && row.accountStatus === 'ACTIVE'));
+    for (const row of accounts) assert.deepEqual(Object.keys(row).sort(), ['id','name','email','role','accountStatus','createdAt'].sort());
+    const rows = await read('/admin/solicitudes?status=PENDING', { actor: admin });
+    assert.ok(rows.every(row => row.status === 'PENDING')); assert.equal(rows.find(row => row.id === f.request.id).description, description);
+    for (const row of rows) assert.deepEqual(Object.keys(row).sort(), ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','clientId','clientName','clientEmail','technicianId','technicianName','createdAt','acceptedAt','completedAt','cancelledAt'].sort());
+    const profiles = await read('/admin/tecnicos', { actor: admin }); assert.equal(profiles.length, technicians.length);
+    const detail = await read(`/admin/tecnicos/${technicians[8].id}`, { actor: admin });
+    assert.deepEqual(detail, profiles.find(row => row.id === technicians[8].id));
+    assert.deepEqual(Object.keys(detail).sort(), ['id','userId','name','email','accountStatus','approvalStatus','specialties','neighborhoods'].sort());
+    for (const row of [...rows, ...accounts, ...profiles]) for (const key of ['phone','clientPhone','passwordHash','street','streetNumber','floor','apartment','directions','address','lastLoginAt']) assert.equal(Object.hasOwn(row,key), false);
+    for (const path of ['/admin/usuarios?role=client','/admin/usuarios?role=CLIENT&role=ADMIN','/admin/usuarios?accountStatus=invalid','/admin/solicitudes?category=GAS','/admin/tecnicos?status=PENDING']) await read(path,{actor:admin},400);
+    for (const path of ['/admin/usuarios','/admin/solicitudes','/admin/tecnicos']) {
+      await read(path,{token:null},401);await read(path,{actor:clients[0]},403);await read(path,{actor:techActor(8)},403);
+    }
+    await read(`/admin/tecnicos/${randomUUID()}`,{actor:admin},404);
+    assert.equal(writeCount,0);assert.equal(await fingerprint(),before);
+  }));
+
+  await caseTest('S6-04: aprobacion inicial, requisitos, rechazo y reintentos', async () => withAdminFixtures(async () => {
+    const path=`/admin/tecnicos/${technicians[1].id}/aprobacion`;
+    const approved=await read(path,{actor:admin,method:'PATCH',body:{approvalStatus:'APPROVED'}});
+    assert.deepEqual(approved,{id:technicians[1].id,approvalStatus:'APPROVED'});
+    let before=await fingerprint();assert.deepEqual(await read(path,{actor:admin,method:'PATCH',body:{approvalStatus:'APPROVED'}}),approved);assert.equal(await fingerprint(),before);
+    await read(path,{actor:admin,method:'PATCH',body:{approvalStatus:'REJECTED'}},409);assert.equal(await fingerprint(),before);
+    await writer.technician.update({where:{id:technicians[8].id},data:{approvalStatus:'PENDING'}});
+    await writer.technicianSpecialty.updateMany({where:{technicianId:technicians[8].id},data:{licenseNumber:null}});
+    const other=`/admin/tecnicos/${technicians[8].id}/aprobacion`;before=await fingerprint();
+    await read(other,{actor:admin,method:'PATCH',body:{approvalStatus:'APPROVED'}},409);assert.equal(await fingerprint(),before);
+    const rejected=await read(other,{actor:admin,method:'PATCH',body:{approvalStatus:'REJECTED'}});assert.equal(rejected.approvalStatus,'REJECTED');
+    before=await fingerprint();assert.deepEqual(await read(other,{actor:admin,method:'PATCH',body:{approvalStatus:'REJECTED'}}),rejected);assert.equal(await fingerprint(),before);
+    await read(other,{actor:admin,method:'PATCH',body:{approvalStatus:'APPROVED'}},409);
+    await read(other,{actor:admin,method:'PATCH',body:{approvalStatus:'PENDING'}},400);
   }));
 
   await caseTest('S6-01: offerExpiresAt, límites, privacidad y consultas sin escrituras', async () => {

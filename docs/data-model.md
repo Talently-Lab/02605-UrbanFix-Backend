@@ -160,6 +160,8 @@ Guardar únicamente el hash de la contraseña en passwordHash. El valor no sale 
 
 Guardar street, streetNumber, floor, apartment y directions por separado del barrio. D-043. El técnico asignado accede a la dirección exacta y al teléfono del cliente solo durante ACCEPTED e IN_PROGRESS; quedan excluidos en COMPLETED y CANCELLED. Guardar phone en User, obligatorio en el registro de CLIENT y TECHNICIAN y nulo para ADMIN.
 
+S6-04 autoriza description íntegro en la consulta administrativa, manteniendo excluidos los campos estructurados de dirección y teléfono. El texto libre no se redacta automáticamente y puede contener datos personales introducidos por el cliente; ese riesgo residual está documentado en el contrato. Esta proyección no modifica el modelo almacenado ni las métricas.
+
 El nombre y el teléfono del técnico son visibles para el CLIENT titular únicamente después de que el técnico acepte la solicitud, conforme a RN-015 y RN-032. La búsqueda de técnicos mediante GET /api/tecnicos excluye ambos datos de la respuesta. Esta visibilidad no modifica D-043, que regula el acceso del técnico a los datos del cliente.
 
 La dirección utiliza el formato estructurado del contrato. La API controla los campos que recibe cada rol.

@@ -25,7 +25,7 @@ Permisos mínimos del MVP según RN-016. Cada Sí requiere cuenta activa y las c
 | Cancelar solicitud propia (U)                   |   Sí    |   No    |  No   | Cliente titular; únicamente PENDING (D-025).                                                                                                                                                                                  |
 | Cancelar por moderación (U)                     |   No    |   No    |  Sí   | PENDING o ACCEPTED (D-026).                                                                                                                                                                                                   |
 | Cancelar solicitud en curso (U)                 |   No    |   No    |  Sí   | IN_PROGRESS, solo en casos excepcionales (D-026 y RN-027).                                                                                                                                                                    |
-| Consultar todas las solicitudes (R)             |   No    |   No    |  Sí   | Barrio como única ubicación; sin dirección exacta ni teléfono (D-032/033).                                                                                                                                                    |
+| Consultar todas las solicitudes (R)             |   No    |   No    |  Sí   | Barrio como única ubicación estructurada; sin campos estructurados de dirección ni teléfono (D-032/033). S6-04 autoriza description íntegro, sin redacción automática.                                                                 |
 | Listar usuarios (R)                             |   No    |   No    |  Sí   | Email para moderación. Excluir teléfono del cliente y passwordHash.                                                                                                                                                           |
 | Revisar y aprobar perfiles (R/U)                |   No    |   No    |  Sí   | Evaluación inicial manual de PENDING. Reevaluación fuera del MVP (D-042).                                                                                                                                                     |
 | Suspender cuentas (U)                           |   No    |   No    |  Sí   | CLIENT y TECHNICIAN (D-027); efectos según D-041, D-049, D-051 y D-052.                                                                                                                                                       |
@@ -65,7 +65,7 @@ El teléfono es obligatorio en el registro de CLIENT y TECHNICIAN; ADMIN lo mant
 
 **Reglas funcionales pendientes:**
 
-Confirmar si Admin recibe description y cómo se evita divulgar datos restringidos dentro de ese texto. Este acceso no queda habilitado.
+S6-04 resolvió el acceso a description: ADMIN recibe el texto íntegro. Se excluyen los campos estructurados de dirección y teléfono, pero existe un riesgo residual de datos personales introducidos en el texto libre. No se aplica redacción automática.
 
 Precisar el mecanismo de confirmación de Admin para D-041 y D-052 y el resultado cuando Admin no confirma. Queda pendiente la solución técnica para conservar el historial de aceptación al devolver una solicitud a PENDING.
 

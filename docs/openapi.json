@@ -2237,6 +2237,661 @@
           }
         }
       }
+    },
+    "/api/admin/usuarios": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "listAdminUsers",
+        "summary": "Listar usuarios para moderacion",
+        "description": "ADMIN ACTIVE. Filtros opcionales role y accountStatus combinados AND. Enums exactos; campos desconocidos o repetidos: 400. Proyeccion sin telefono ni autenticacion.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CLIENT",
+                "TECHNICIAN",
+                "ADMIN"
+              ]
+            }
+          },
+          {
+            "name": "accountStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "SUSPENDED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operacion autorizada o reintento sin efectos adicionales.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminUser"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos: enum, UUID, campos obligatorios, opcionales o adicionales. Incluye errors por campo cuando corresponde; JSON inválido usa /problems/invalid-json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/solicitudes": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "listAdminRequests",
+        "summary": "Listar solicitudes para moderacion",
+        "description": "ADMIN ACTIVE. Filtro status estricto; parametros desconocidos o repetidos: 400. Description integra autorizada, sin redaccion automatica: riesgo residual de datos personales en texto libre. Excluye campos estructurados de direccion y telefono; solo barrio como ubicacion estructurada. D-032/D-033.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "ACCEPTED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "CANCELLED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operacion autorizada o reintento sin efectos adicionales.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminServiceRequest"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos: enum, UUID, campos obligatorios, opcionales o adicionales. Incluye errors por campo cuando corresponde; JSON inválido usa /problems/invalid-json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/tecnicos": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "listAdminTechnicians",
+        "summary": "Consultar perfiles tecnicos",
+        "description": "ADMIN ACTIVE. Revision manual con especialidades y barrios, sin filtros, telefono ni autenticacion. Sin escrituras ni N+1.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operacion autorizada o reintento sin efectos adicionales.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminTechnician"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos: enum, UUID, campos obligatorios, opcionales o adicionales. Incluye errors por campo cuando corresponde; JSON inválido usa /problems/invalid-json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/tecnicos/{id}": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "getAdminTechnician",
+        "summary": "Consultar un perfil tecnico",
+        "description": "ADMIN ACTIVE. id de Technician. Sin query, 404 si no existe. Sin datos restringidos.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operacion autorizada o reintento sin efectos adicionales.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTechnician"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos: enum, UUID, campos obligatorios, opcionales o adicionales. Incluye errors por campo cuando corresponde; JSON inválido usa /problems/invalid-json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera de visibilidad. Misma respuesta /problems/not-found para impedir revelar recursos ajenos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/tecnicos/{id}/aprobacion": {
+      "patch": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "reviewTechnician",
+        "summary": "Registrar aprobacion o rechazo inicial",
+        "description": "ADMIN ACTIVE revalidado bajo locks cuentas y tecnico. Solo evaluacion inicial PENDING. APPROVED requiere datos, barrios y matriculas GAS/ELECTRICITY. Reintento del mismo resultado: 200 sin efectos; otro resultado: 409. No reevaluacion D-042. Cuenta y aprobacion separadas.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operacion autorizada o reintento sin efectos adicionales.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminApprovalResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos: enum, UUID, campos obligatorios, opcionales o adicionales. Incluye errors por campo cuando corresponde; JSON inválido usa /problems/invalid-json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera de visibilidad. Misma respuesta /problems/not-found para impedir revelar recursos ajenos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Estado incompatible o falta de confirmacion requerida; /problems/invalid-state, sin efectos parciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body excede el límite del parser; /problems/payload-too-large.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación o charset no soportado; /problems/unsupported-media-type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminApprovalInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3790,6 +4445,278 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          }
+        }
+      },
+      "AdminUser": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "accountStatus",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CLIENT",
+              "TECHNICIAN",
+              "ADMIN"
+            ]
+          },
+          "accountStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdminServiceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "description",
+          "neighborhoodId",
+          "neighborhoodName",
+          "preferredTime",
+          "status",
+          "clientId",
+          "clientName",
+          "clientEmail",
+          "technicianId",
+          "technicianName",
+          "createdAt",
+          "acceptedAt",
+          "completedAt",
+          "cancelledAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "GAS",
+              "ELECTRICITY",
+              "PLUMBING"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "neighborhoodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "neighborhoodName": {
+            "type": "string"
+          },
+          "preferredTime": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "ANY"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "clientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "clientEmail": {
+            "type": "string"
+          },
+          "technicianId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "technicianName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "AdminTechnician": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "userId",
+          "name",
+          "email",
+          "accountStatus",
+          "approvalStatus",
+          "specialties",
+          "neighborhoods"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "accountStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED"
+            ]
+          },
+          "approvalStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "specialties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "category",
+                "licenseNumber"
+              ],
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "GAS",
+                    "ELECTRICITY",
+                    "PLUMBING"
+                  ]
+                },
+                "licenseNumber": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "neighborhoods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AdminApprovalInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "approvalStatus"
+        ],
+        "properties": {
+          "approvalStatus": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ]
+          }
+        }
+      },
+      "AdminApprovalResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "approvalStatus"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approvalStatus": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ]
           }
         }
       }

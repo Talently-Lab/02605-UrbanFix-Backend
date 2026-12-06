@@ -225,7 +225,7 @@ try {
   if (!password || !/^[a-f0-9]{64}$/.test(password)) throw new Error();
   childEnv = { ...env, DOTENV_CONFIG_PATH: os.devNull, URBANFIX_RUN_DB_TESTS: '0', URBANFIX_RUN_SEED_DB_TESTS: '0', URBANFIX_RUN_S5_DB_TESTS: '1',
     URBANFIX_S5_DATABASE_URL: 'postgresql://urbanfix_s5_integration:' + encodeURIComponent(password) + '@127.0.0.1:55435/urbanfix_s5_integration_test' };
-  const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-02[.]A:|S6-02[.]B:|S6-02[.]C:|S6-03:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+  const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-02[.]A:|S6-02[.]B:|S6-02[.]C:|S6-03:|S6-04:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
   const test = cp.spawnSync(process.execPath, ['--test','--test-skip-pattern=' + skip,'test/sprint5.integration.test.js'], { env: childEnv, stdio: 'inherit' });
   process.exitCode = test.error ? 1 : test.status ?? 1;
 } catch {
@@ -267,7 +267,7 @@ Reservar una ventana sin tráfico de aplicación: los bloqueos exclusivos y la r
 4. Verificar seis migraciones completadas y sus checksums. Con el rol de integración, ejecutar únicamente los nuevos subtests `S6-02.A:` de `test/sprint5.integration.test.js`, conservando precondiciones, preparación y limpieza. Reutilizar el coordinador seguro de S6-01, sustituyendo exclusivamente su filtro `skip` por el siguiente; no ejecutarlo sin autorización:
 
    ```javascript
-   const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]B:|S6-02[.]C:|S6-03:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+   const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]B:|S6-02[.]C:|S6-03:|S6-04:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
    ```
 
    Los dos subtests nuevos prueban los CHECK, los índices únicos de aceptación no retirada, oferta pendiente y trabajo activo, la primera aceptación, una segunda aceptación con otro técnico y la privacidad D-043. Sus escenarios adicionales se revierten; los fixtures comunes se limpian por identificadores. No prueban endpoints nuevos. Revisar el filtro si cambian los nombres de los subtests.
@@ -297,7 +297,7 @@ Resultados del 05/12/2026:
 Para futuras ejecuciones, obtener autorización específica para fixtures y reutilizar el coordinador seguro anterior con las tres banderas de integración explícitas, dotenv deshabilitado y la conexión restringida al destino local. El filtro para seleccionar únicamente S6-02.B, conservando padre, precondiciones, preparación y limpieza, es:
 
 ```javascript
-const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]C:|S6-03:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]C:|S6-03:|S6-04:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
 ```
 
 Verificar por lectura que los cinco nombres S6-02.B no coincidan con el filtro antes de ejecutarlo; no usar el coordinador para repetir campañas ya aprobadas por formalidad. Las operaciones de Postman permanecen protegidas por allowWrites=false por defecto; la colección no fue ejecutada contra QA ni otros destinos remotos.
@@ -325,7 +325,7 @@ Verificaciones del 05/12/2026:
 Para una futura ejecución autorizada, reutilizar el coordinador seguro de esta sección con seis migraciones y cambiar únicamente su filtro. El padre principal, precondiciones, preparación y limpieza se mantienen; los siete nombres S6-02.C deben quedar seleccionados y las campañas anteriores excluidas:
 
 ```javascript
-const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]B:|S6-03:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]B:|S6-03:|S6-04:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
 ```
 
 OpenAPI y la colección Postman describen la aceptación sin body y con la respuesta existente; los timestamps de ServiceOffer siguen siendo internos. Postman conserva las escrituras deshabilitadas por defecto. No se realizaron pruebas remotas ni despliegues y no se avanzó a S6-03. La reselección del mismo técnico tras retirada D-041 no queda aprobada por estas pruebas.
@@ -357,7 +357,7 @@ Resultados PostgreSQL del 05/12/2026, exclusivamente en `urbanfix-integration-po
 Para una futura ejecución se requiere autorización específica de fixtures. Reutilizar el coordinador seguro anterior y las verificaciones previas/finales, con seis migraciones; sustituir exclusivamente el filtro por el siguiente. Deben seleccionarse siete bloques S6-03, más padre, precondiciones y preparación, manteniendo limpieza. Las campañas anteriores quedan excluidas:
 
 ```javascript
-const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]B:|S6-02[.]C:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]B:|S6-02[.]C:|S6-04:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
 ```
 
 La reanudación puntual añadió `|S6-03: ciclo HTTP|S6-03: cancelacion, limites` para omitir los dos bloques ya aprobados. No conservar esas dos exclusiones para una campaña completa futura. El filtro es ASCII y los nombres seleccionados deben comprobarse antes de ejecutar; no usar test-name-pattern de modo que omita la preparación del padre.

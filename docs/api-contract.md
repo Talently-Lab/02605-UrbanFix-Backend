@@ -1133,7 +1133,7 @@ ADMIN con cuenta activa. Devuelve HTTP 200.
 
 **Body JSON**
 
-No recibe body ni parámetros de query.
+No recibe body. Admite únicamente los filtros opcionales role (CLIENT, TECHNICIAN o ADMIN) y accountStatus (ACTIVE o SUSPENDED), combinados mediante AND. Los valores son exactos; campos desconocidos, valores vacíos, enums inválidos o parámetros repetidos devuelven 400.
 
 **Respuesta JSON**
 
@@ -1168,15 +1168,16 @@ ADMIN con cuenta activa. Consulta todas las solicitudes según D-032. Devuelve H
 
 **Body JSON**
 
-No recibe body ni parámetros de query.
+No recibe body. Admite únicamente status opcional con un estado de ServiceRequestStatus. Un parámetro desconocido, repetido, vacío o con enum inválido devuelve 400.
 
-**Respuesta JSON propuesta**
+**Respuesta JSON**
 
 ```json
 [
   {
     "id": "00000000-0000-4000-8000-000000000005",
     "category": "ELECTRICITY",
+    "description": "Necesito revisar un enchufe que dejó de funcionar.",
     "neighborhoodId": "00000000-0000-4000-8000-000000000004",
     "neighborhoodName": "Caballito",
     "preferredTime": "ANY",
@@ -1200,7 +1201,7 @@ technicianId y technicianName admiten null. createdAt es Fecha. Las demás fecha
 
 D-032 y D-033. La respuesta excluye dirección exacta y teléfono. El barrio es el único dato de ubicación.
 
-Regla funcional pendiente del PM: confirmar si Admin recibe description y cómo se garantiza que el texto libre respete D-032 y D-033. El ejemplo omite ese campo; este contrato no define ni habilita su acceso hasta contar con esa decisión. Admin conserva el barrio como único dato de ubicación y nunca recibe la dirección exacta ni el teléfono del cliente.
+Precisión aprobada en S6-04: la respuesta incluye además description, string íntegro de la solicitud. Se excluyen los campos estructurados de dirección exacta y teléfono; el barrio es la única ubicación estructurada. No se aplica redacción automática. Existe el riesgo residual de que el cliente haya escrito datos personales dentro de description, cuyo contenido íntegro queda expresamente autorizado para ADMIN.
 
 ### BLOQUE 22 — LISTADO DE PERFILES TÉCNICOS
 
@@ -1854,7 +1855,7 @@ Todas las operaciones pueden devolver HTTP 500 ante una falla inesperada.
 
 Las decisiones aprobadas están incorporadas en los contratos y en el manejo de errores. Los siguientes puntos funcionales o de contrato requieren definición y están señalados también en la operación correspondiente.
 
-1. El PM debe confirmar si Admin recibe description y qué tratamiento permite mostrarlo respetando D-032 y D-033, dado que el texto libre puede contener datos restringidos. Este checkpoint no define ni habilita ese acceso.
+1. Resuelto en S6-04: ADMIN recibe description íntegro, sin redacción automática, y quedan excluidos dirección y teléfono estructurados. Se documenta el riesgo residual de datos personales dentro del texto libre.
 
 2. D-041 y D-052: precisar el mecanismo de confirmación de cancelación para IN_PROGRESS y el resultado cuando Admin no confirma.
 
