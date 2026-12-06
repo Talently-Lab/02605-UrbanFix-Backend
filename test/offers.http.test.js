@@ -10,7 +10,7 @@ async function setup(t, action, options = {}) {
   const actor = { id: action === 'ofertas' ? client : techUser, role: action === 'ofertas' ? 'CLIENT' : 'TECHNICIAN',
     accountStatus: 'ACTIVE', technician: { id: tech, approvalStatus: 'APPROVED' }, ...options.actor };
   let transactions = 0;
-  const row = { id: request, clientId: client, technicianId: null, status: 'PENDING', category: 'GAS', neighborhoodId: id(9), ...options.request };
+  const row = { id: request, clientId: client, technicianId: null, acceptedAt: null, status: 'PENDING', category: 'GAS', neighborhoodId: id(9), ...options.request };
   const prisma = { user: { findUnique: async () => actor }, $transaction: async callback => {
     transactions++;
     if (options.failure) throw new Error('private-password-sql');
@@ -19,11 +19,12 @@ async function setup(t, action, options = {}) {
         if (sql.includes('FROM "User"')) return [{ id: client, role: 'CLIENT', accountStatus: 'ACTIVE' }, { id: techUser, role: 'TECHNICIAN', accountStatus: 'ACTIVE' }];
         if (sql.includes('FROM "Technician"')) return [{ id: tech, userId: techUser, approvalStatus: 'APPROVED' }];
         if (sql.includes('FROM "ServiceRequest"')) return [row];
-        return action === 'ofertas' ? [] : [{ id: offer, technicianId: options.foreign ? id(10) : tech, status: options.offerStatus || 'PENDING', expiresAt: new Date(Date.now()+3600000) }];
+        return action === 'ofertas' ? [] : [{ id: offer, requestId: request, technicianId: options.foreign ? id(10) : tech,
+          status: options.offerStatus || 'PENDING', expiresAt: new Date(Date.now()+3600000), acceptedAt: row.acceptedAt, unassignedAt: null }];
       },
       technician: { findUnique: async () => ({ id: tech, userId: techUser }), findFirst: async () => options.ineligible ? null : { id: tech, serviceRequests: options.active ? [{ id: id(20) }] : [] } },
-      serviceRequest: { findFirst: async () => options.missing ? null : row },
-      serviceOffer: { create: async ({data}) => ({ id: offer, ...data }), update: async () => ({ id: offer, requestId: request, status: 'REJECTED' }) },
+      serviceRequest: { findFirst: async () => options.missing ? null : row, update: async ({data}) => {Object.assign(row,data);return row;} },
+      serviceOffer: { create: async ({data}) => ({ id: offer, ...data }), update: async ({data}) => ({ id: offer, requestId: request, status: data.status }), updateMany: async () => ({count:0}) },
     });
   } };
   const server = createApp({ prisma, jwtSecret: secret }).listen(0,'127.0.0.1'); await once(server,'listening');
@@ -34,12 +35,13 @@ async function setup(t, action, options = {}) {
       ...(raw!==undefined?{body:raw}:body!==undefined?{body:JSON.stringify(body)}:{}),
     }) };
 }
-for (const action of ['ofertas','rechazar']) {
+for (const action of ['ofertas','rechazar','aceptar']) {
   test(`HTTP ${action}: contrato exacto sin datos privados`, async t => {
     const f=await setup(t,action);const response=await f.send({...(action==='ofertas'&&{body:{technicianId:tech}})});
     assert.equal(response.status,action==='ofertas'?201:200);const body=await response.json();
     if(action==='ofertas') {assert.deepEqual(body,{id:offer,requestId:request,technicianId:tech,status:'PENDING',createdAt:body.createdAt,expiresAt:body.expiresAt});assert.equal(Date.parse(body.expiresAt)-Date.parse(body.createdAt),86400000);}
-    else assert.deepEqual(body,{requestId:request,offerId:offer,status:'REJECTED'});
+    else if(action==='rechazar') assert.deepEqual(body,{requestId:request,offerId:offer,status:'REJECTED'});
+    else {assert.deepEqual(body,{id:request,status:'ACCEPTED',technicianId:tech,acceptedAt:body.acceptedAt,offer:{id:offer,status:'ACCEPTED'}});assert.match(body.acceptedAt,/\.\d{3}Z$/);}
     assert.equal(f.transactions(),1);
   });
   for(const [options,token,status,type] of [
@@ -76,4 +78,16 @@ test('HTTP reselección: JSON malformado produce invalid-json',async t=>{
 });
 test('HTTP rechazo: no acepta body ni siquiera un objeto vacío',async t=>{
   const f=await setup(t,'rechazar');assert.equal((await f.send({body:{}})).status,400);assert.equal(f.transactions(),0);
+});
+test('HTTP aceptación: aprobación precede a validación y parser',async t=>{
+  const f=await setup(t,'aceptar',{actor:{technician:{id:tech,approvalStatus:'PENDING'}}});
+  assert.equal((await f.send({requestId:'bad',raw:'{'})).status,403);assert.equal(f.transactions(),0);
+});
+test('HTTP aceptación: no recibe body y destinatario ajeno obtiene 404',async t=>{
+  const f=await setup(t,'aceptar');assert.equal((await f.send({body:{}})).status,400);assert.equal(f.transactions(),0);
+  const foreign=await setup(t,'aceptar',{foreign:true});assert.equal((await foreign.send()).status,404);
+});
+test('HTTP aceptación: respuesta idempotente conserva la primera fecha histórica',async t=>{
+  const f=await setup(t,'aceptar',{request:{status:'ACCEPTED',technicianId:tech,acceptedAt:new Date('2026-12-01T12:00:00.000Z')},offerStatus:'ACCEPTED',active:true});
+  const response=await f.send();assert.equal(response.status,200);assert.equal((await response.json()).acceptedAt,'2026-12-01T12:00:00.000Z');
 });

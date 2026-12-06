@@ -3,7 +3,7 @@
   "info": {
     "title": "UrbanFix Backend API",
     "version": "1.0.0",
-    "description": "Operaciones implementadas y verificadas localmente hasta Sprint 5. La disponibilidad remota de las nuevas operaciones está pendiente de confirmación. Aceptación, rechazo, reoferta, moderación y métricas planificadas no se incorporan a esta especificación. Números y ejemplos son ficticios. S6-02.B: reseleccion y rechazo implementados; validacion local. Estado remoto no verificado. La definicion funcional D-041 sigue pendiente de PM."
+    "description": "Operaciones implementadas y verificadas localmente hasta Sprint 5. La disponibilidad remota de las nuevas operaciones está pendiente de confirmación. Aceptación, rechazo, reoferta, moderación y métricas planificadas no se incorporan a esta especificación. Números y ejemplos son ficticios. S6-02.B: reseleccion y rechazo implementados; validacion local. Estado remoto no verificado. La definicion funcional D-041 sigue pendiente de PM. S6-02.C: aceptacion y liberacion atomicas implementadas localmente; estado remoto no verificado."
   },
   "servers": [
     {
@@ -1520,6 +1520,161 @@
           }
         }
       }
+    },
+    "/api/solicitudes/{id}/aceptar": {
+      "patch": {
+        "tags": [
+          "Requests"
+        ],
+        "operationId": "acceptServiceOffer",
+        "summary": "Aceptar oferta dirigida y liberar las demas ofertas pendientes del tecnico",
+        "description": "TECHNICIAN ACTIVE APPROVED destinatario, elegible y sin trabajo ACCEPTED o IN_PROGRESS. Solicitud PENDING sin asignacion; oferta PENDING con expiresAt estrictamente posterior al instante posterior a todos los locks. Transaccion atomica: asigna solicitud, registra aceptacion de oferta, conserva la primera aceptacion de solicitud y libera otras ofertas vigentes como RELEASED o vencidas como EXPIRED. Sin body. Reintento: 200 solo mientras la asignacion sigue ACCEPTED por esa oferta y ese tecnico; conserva timestamps y no repite liberaciones. El historial reconoce al destinatario antes de validar vigencia. La reseleccion del mismo tecnico tras D-041 sigue pendiente de PM.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aceptacion atomica o reintento exitoso sin efectos adicionales.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceOfferAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos: enum, UUID, campos obligatorios, opcionales o adicionales. Incluye errors por campo cuando corresponde; JSON inválido usa /problems/invalid-json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera de visibilidad. Misma respuesta /problems/not-found para impedir revelar recursos ajenos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Estado incompatible, oferta no disponible, exclusion RN-008, tecnico no elegible o sin disponibilidad. Sin efectos parciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body excede el límite del parser; /problems/payload-too-large.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación o charset no soportado; /problems/unsupported-media-type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2860,6 +3015,58 @@
             "enum": [
               "REJECTED"
             ]
+          }
+        }
+      },
+      "ServiceOfferAccepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "technicianId",
+          "acceptedAt",
+          "offer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED"
+            ]
+          },
+          "technicianId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Primera aceptacion historica de ServiceRequest; se conserva ante una aceptacion posterior."
+          },
+          "offer": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACCEPTED"
+                ]
+              }
+            }
           }
         }
       }

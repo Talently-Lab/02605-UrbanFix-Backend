@@ -28,14 +28,24 @@ function fixture(options = {}) {
         findUnique: async args => { record('technician.lookup', args); return options.missingTech ? null : { id: technicianId, userId: technicianUserId }; },
         findFirst: async args => { record('eligibility', args); return options.eligible === false ? null : { id: technicianId, serviceRequests: options.active ? [{ id: id(90) }] : [] }; },
       },
-      serviceRequest: { findFirst: async args => { record('request.lookup', args); return options.missing ? null : staged.request; } },
+      serviceRequest: {
+        findFirst: async args => { record('request.lookup', args); return options.missing ? null : staged.request; },
+        update: async args => { record('request.accept', args); assert.equal(args.where.id, requestId);
+          Object.assign(staged.request, args.data);return Object.fromEntries(Object.keys(args.select).map(key => [key, staged.request[key]])); },
+      },
       serviceOffer: {
-        updateMany: async args => { record('offers.expire', args); let count = 0;
-          for (const row of staged.offers) if (row.status === 'PENDING' && row.expiresAt <= instant) { row.status = 'EXPIRED'; count++; }
+        updateMany: async args => { record(args.data.status === 'RELEASED' ? 'offers.release' : 'offers.expire', args); let count = 0;
+          const where = args.where;
+          for (const row of staged.offers) if (row.status === where.status &&
+            (!where.requestId || row.requestId === where.requestId) && (!where.technicianId || row.technicianId === where.technicianId) &&
+            (!where.id?.not || row.id !== where.id.not) &&
+            (!where.expiresAt?.lte || row.expiresAt <= where.expiresAt.lte) && (!where.expiresAt?.gt || row.expiresAt > where.expiresAt.gt)) {
+            Object.assign(row, args.data); count++;
+          }
           return { count }; },
         create: async args => { record('offer.create', args); const row = { id: id(100), ...args.data };
           staged.offers.push(row); return Object.fromEntries(Object.keys(args.select).map(key => [key, row[key]])); },
-        update: async args => { record('offer.reject', args); const row = staged.offers.find(row => row.id === args.where.id);
+        update: async args => { record(args.data.status === 'ACCEPTED' ? 'offer.accept' : 'offer.reject', args); const row = staged.offers.find(row => row.id === args.where.id);
           Object.assign(row, args.data); return Object.fromEntries(Object.keys(args.select).map(key => [key, row[key]])); },
       },
     };
@@ -135,4 +145,62 @@ test('rechazo valida rol y aprobación antes del UUID sin transacción', async (
 test('rechazo propaga fallo de escritura sin commit y conserva el estado', async () => {
   const f = fixture({ offers: [offer('PENDING')], failAt: 'offer.reject' }), before = structuredClone(f.state());
   await assert.rejects(reject(f), /private-database-detail/); assert.deepEqual(f.state(), before);
+});
+
+const accept = f => service.acceptServiceOffer(requestId, f.actor, f);
+const acceptanceFixture = (options = {}) => fixture({ request: { acceptedAt: null }, offers: [offer('PENDING')], ...options });
+test('aceptación asigna y libera por lotes usando el único instante posterior a todos los locks', async () => {
+  const extras = [
+    { ...offer('PENDING'), id: id(11), requestId: id(8) },
+    { ...offer('PENDING', technicianId, 0), id: id(12), requestId: id(9) },
+    { ...offer('PENDING', technicianId, -1), id: id(13), requestId: id(9) },
+    { ...offer('PENDING', id(77)), id: id(14), requestId: id(9) },
+    { ...offer('REJECTED'), id: id(15), requestId: id(9) },
+  ];
+  const f = acceptanceFixture({ offers: [offer('PENDING'), ...extras] });
+  assert.deepEqual(await accept(f), { id: requestId, status: 'ACCEPTED', technicianId, acceptedAt: instant, offer: { id: id(10), status: 'ACCEPTED' } });
+  assert.deepEqual(f.state().offers.map(o => o.status), ['ACCEPTED','RELEASED','EXPIRED','EXPIRED','PENDING','REJECTED']);
+  assert.equal(f.state().offers[0].acceptedAt.getTime(), instant.getTime());assert.equal(f.state().offers[0].unassignedAt, null);
+  assert.deepEqual(f.calls.filter(c => c.name.startsWith('lock.')).map(c => c.name), ['lock.User','lock.Technician','lock.ServiceRequest','lock.ServiceOffer']);
+  assert.equal(f.calls.filter(c => c.name === 'clock').length, 1);
+  assert.ok(f.calls.findIndex(c => c.name === 'clock') > f.calls.findIndex(c => c.name === 'lock.ServiceOffer'));
+  const lock = f.calls.find(c => c.name === 'lock.ServiceOffer');assert.match(lock.args.sql, /ORDER BY "id" FOR UPDATE/);assert.ok(lock.args.values.includes(technicianId));
+  assert.equal(f.calls.filter(c => c.name === 'offers.release').length, 1);assert.equal(f.calls.filter(c => c.name === 'offers.expire').length, 1);
+});
+test('aceptación sucesiva conserva primera fecha y oferta histórica retirada de otro técnico', async () => {
+  const first = new Date(instant.getTime() - 3600000);
+  const previous = { ...offer('ACCEPTED',id(77)), id:id(11), acceptedAt:first, unassignedAt:first };
+  const f = acceptanceFixture({ request:{acceptedAt:first}, offers:[previous,offer('PENDING')] });
+  const response=await accept(f);assert.equal(response.acceptedAt.getTime(),first.getTime());assert.deepEqual(f.state().offers[0],previous);
+  assert.ok(!Object.hasOwn(f.calls.find(c=>c.name==='request.accept').args.data,'acceptedAt'));
+});
+test('aceptación idempotente ignora vencimiento posterior y no repite efectos ni exige disponibilidad de un trabajo nuevo', async () => {
+  const first = new Date(instant.getTime()-3600000);
+  const f=acceptanceFixture({request:{status:'ACCEPTED',technicianId,acceptedAt:first},active:true,
+    offers:[{...offer('ACCEPTED',technicianId,-1),acceptedAt:first}, {...offer('PENDING'),id:id(11),requestId:id(8)}]});
+  const before=structuredClone(f.state());assert.deepEqual(await accept(f),{id:requestId,status:'ACCEPTED',technicianId,acceptedAt:first,offer:{id:id(10),status:'ACCEPTED'}});
+  assert.deepEqual(f.state(),before);assert.ok(!f.calls.some(c=>['offer.accept','request.accept','offers.release','offers.expire','eligibility'].includes(c.name)));
+});
+for (const offset of [-1,0,1]) test(`aceptación: expiresAt ahora ${offset}ms`,async()=>{
+  const f=acceptanceFixture({offers:[offer('PENDING',technicianId,offset)]}),before=structuredClone(f.state());
+  if(offset>0)await accept(f);else {await assert.rejects(accept(f),e=>e.type==='/problems/offer-not-available');assert.deepEqual(f.state(),before);}
+});
+for(const state of ['IN_PROGRESS','COMPLETED','CANCELLED'])test(`aceptación repetida con solicitud ${state} devuelve conflicto`,async()=>{
+  const f=acceptanceFixture({request:{status:state,technicianId,acceptedAt:instant},offers:[{...offer('ACCEPTED'),acceptedAt:instant}]});
+  await assert.rejects(accept(f),e=>e.status===409);
+});
+for(const state of ['REJECTED','EXPIRED','RELEASED','CANCELLED'])test(`aceptación no sobrescribe oferta ${state}`,async()=>{
+  const f=acceptanceFixture({offers:[offer(state)]}),before=structuredClone(f.state());await assert.rejects(accept(f),e=>e.status===409);assert.deepEqual(f.state(),before);
+});
+for(const options of [{eligible:false},{active:true},{missing:true},{approval:'PENDING'},{techStatus:'SUSPENDED'},
+  {request:{status:'ACCEPTED',technicianId:id(77)}},{offers:[offer('PENDING',id(77))]}])test(`aceptación revalida ${JSON.stringify(options)}`,async()=>{
+  const f=acceptanceFixture(options),before=structuredClone(f.state());await assert.rejects(accept(f),e=>[403,404,409].includes(e.status));assert.deepEqual(f.state(),before);
+});
+for(const failAt of ['offer.accept','request.accept','offers.release','offers.expire','commit'])test(`aceptación revierte todo ante fallo en ${failAt}`,async()=>{
+  const f=acceptanceFixture({offers:[offer('PENDING'),{...offer('PENDING'),id:id(11),requestId:id(8)}],failAt}),before=structuredClone(f.state());
+  await assert.rejects(accept(f),/private-database-detail/);assert.deepEqual(f.state(),before);
+});
+test('aceptación no toma una oferta vigente de otra solicitud para sustituir la oferta vencida del recurso pedido',async()=>{
+  const f=acceptanceFixture({offers:[offer('PENDING',technicianId,0),{...offer('PENDING'),id:id(11),requestId:id(8)}]});
+  await assert.rejects(accept(f),e=>e.type==='/problems/offer-not-available');
 });

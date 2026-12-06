@@ -1,6 +1,6 @@
 const express = require('express');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
-const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers, createServiceOffer, rejectServiceOffer } = require('../services/solicitudes.service');
+const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers, createServiceOffer, rejectServiceOffer, acceptServiceOffer } = require('../services/solicitudes.service');
 const { sendInternalProblem } = require('../lib/internal-problem');
 const { isParserTransportError } = require('../middleware/problem.middleware');
 
@@ -34,24 +34,26 @@ function createSolicitudesRouter({ prisma, jwtSecret }) {
       }));
     } catch (error) { next(error); }
   });
-  router.patch('/:id/rechazar', authorize('TECHNICIAN'), (req, res, next) => {
-    if (!req.user.technician?.id || req.user.technician.approvalStatus !== 'APPROVED') {
-      return res.status(403).type('application/problem+json').json({
-        type: '/problems/technician-not-approved', title: 'Aprobación requerida', status: 403,
-        detail: 'Tu perfil técnico debe estar aprobado para realizar esta acción.',
-      });
-    }
-    next();
-  }, startOfferMutation, express.raw({ type: () => true }), async (req, res, next) => {
-    try {
-      if (req.body?.length) throw Object.assign(new Error('Revisá los campos indicados.'), {
-        status: 400, type: '/problems/validation-error', errors: [{ field: 'body', detail: 'Esta operación no recibe body.' }],
-      });
-      res.status(200).json(await rejectServiceOffer(req.params.id, req.user, {
-        prisma, databaseDiagnostics: res.locals.databaseDiagnostics,
-      }));
-    } catch (error) { next(error); }
-  });
+  for (const [action, operation] of [['rechazar', rejectServiceOffer], ['aceptar', acceptServiceOffer]]) {
+    router.patch(`/:id/${action}`, authorize('TECHNICIAN'), (req, res, next) => {
+      if (!req.user.technician?.id || req.user.technician.approvalStatus !== 'APPROVED') {
+        return res.status(403).type('application/problem+json').json({
+          type: '/problems/technician-not-approved', title: 'Aprobación requerida', status: 403,
+          detail: 'Tu perfil técnico debe estar aprobado para realizar esta acción.',
+        });
+      }
+      next();
+    }, startOfferMutation, express.raw({ type: () => true }), async (req, res, next) => {
+      try {
+        if (req.body?.length) throw Object.assign(new Error('Revisá los campos indicados.'), {
+          status: 400, type: '/problems/validation-error', errors: [{ field: 'body', detail: 'Esta operación no recibe body.' }],
+        });
+        res.status(200).json(await operation(req.params.id, req.user, {
+          prisma, databaseDiagnostics: res.locals.databaseDiagnostics,
+        }));
+      } catch (error) { next(error); }
+    });
+  }
   router.use(handleRequestCreationError);
   router.get('/', authorize('TECHNICIAN'), async (req, res, next) => {
     const startedAt = performance.now();

@@ -191,14 +191,19 @@ async function listReceivedServiceOffers(actor, { prisma, now = () => new Date()
   }));
 }
 
-async function lockRequestOffers(tx, id, databaseDiagnostics) {
+async function lockRequestOffers(tx, id, databaseDiagnostics, releaseTechnicianId) {
   const requests = await databaseOperation(databaseDiagnostics, 'ServiceRequest', '$queryRaw', () => tx.$queryRaw`
-    SELECT "id", "clientId", "status", "technicianId", "category", "neighborhoodId"
+    SELECT "id", "clientId", "status", "technicianId", "category", "neighborhoodId", "acceptedAt"
     FROM "ServiceRequest" WHERE "id" = ${id}::uuid FOR UPDATE
   `);
   if (!requests.length) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
-  const offers = await databaseOperation(databaseDiagnostics, 'ServiceOffer', '$queryRaw', () => tx.$queryRaw`
-    SELECT "id", "technicianId", "status", "createdAt", "expiresAt"
+  const offers = await databaseOperation(databaseDiagnostics, 'ServiceOffer', '$queryRaw', () => releaseTechnicianId ? tx.$queryRaw`
+    SELECT "id", "requestId", "technicianId", "status", "expiresAt", "acceptedAt", "unassignedAt"
+    FROM "ServiceOffer"
+    WHERE "requestId" = ${id}::uuid OR ("technicianId" = ${releaseTechnicianId}::uuid AND "status" = 'PENDING')
+    ORDER BY "id" FOR UPDATE
+  ` : tx.$queryRaw`
+    SELECT "id", "requestId", "technicianId", "status", "expiresAt", "acceptedAt", "unassignedAt"
     FROM "ServiceOffer" WHERE "requestId" = ${id}::uuid ORDER BY "id" FOR UPDATE
   `);
   return { request: requests[0], offers };
@@ -243,31 +248,40 @@ async function createServiceOffer(id, input, clientId, { prisma, now = () => new
   }, { isolationLevel: 'ReadCommitted' });
 }
 
-async function rejectServiceOffer(id, actor, { prisma, now = () => new Date(), databaseDiagnostics }) {
+function validateOfferTechnician(id, actor) {
   if (actor.role !== 'TECHNICIAN') throw requestError(403, 'forbidden', 'Tu rol no tiene permiso para realizar esta acción.');
   if (!actor.technician?.id || actor.technician.approvalStatus !== 'APPROVED') {
     throw requestError(403, 'technician-not-approved', 'Tu perfil técnico debe estar aprobado para realizar esta acción.');
   }
   validateRequestId(id);
+}
+
+async function lockOfferTechnician(tx, id, actor, databaseDiagnostics) {
+  const technicianId = actor.technician.id;
+  const related = await databaseOperation(databaseDiagnostics, 'ServiceRequest', 'findFirst', () =>
+    tx.serviceRequest.findFirst({ where: { id, offers: { some: { technicianId } } }, select: { clientId: true } }));
+  if (!related) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
+  const accounts = await databaseOperation(databaseDiagnostics, 'User', '$queryRaw', () => tx.$queryRaw`
+    SELECT "id", "role", "accountStatus" FROM "User"
+    WHERE "id" IN (${related.clientId}::uuid, ${actor.id}::uuid) ORDER BY "id" FOR SHARE
+  `);
+  const account = accounts.find(row => row.id === actor.id);
+  if (!account) throw requestError(401, 'invalid-token', 'La sesión no es válida. Iniciá sesión nuevamente.');
+  if (account.accountStatus !== 'ACTIVE') throw requestError(403, 'account-suspended', 'Tu cuenta está suspendida. Contactá al equipo de UrbanFix.');
+  if (account.role !== 'TECHNICIAN') throw requestError(403, 'forbidden', 'Tu rol no tiene permiso para realizar esta acción.');
+  const locked = await databaseOperation(databaseDiagnostics, 'Technician', '$queryRaw', () => tx.$queryRaw`
+    SELECT "id", "userId", "approvalStatus" FROM "Technician" WHERE "id" = ${technicianId}::uuid FOR UPDATE
+  `);
+  if (!locked.length || locked[0].userId !== actor.id || locked[0].approvalStatus !== 'APPROVED') {
+    throw requestError(403, 'technician-not-approved', 'Tu perfil técnico debe estar aprobado para realizar esta acción.');
+  }
+}
+
+async function rejectServiceOffer(id, actor, { prisma, now = () => new Date(), databaseDiagnostics }) {
+  validateOfferTechnician(id, actor);
   const technicianId = actor.technician.id;
   return prisma.$transaction(async tx => {
-    const related = await databaseOperation(databaseDiagnostics, 'ServiceRequest', 'findFirst', () =>
-      tx.serviceRequest.findFirst({ where: { id, offers: { some: { technicianId } } }, select: { clientId: true } }));
-    if (!related) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
-    const accounts = await databaseOperation(databaseDiagnostics, 'User', '$queryRaw', () => tx.$queryRaw`
-      SELECT "id", "role", "accountStatus" FROM "User"
-      WHERE "id" IN (${related.clientId}::uuid, ${actor.id}::uuid) ORDER BY "id" FOR SHARE
-    `);
-    const account = accounts.find(row => row.id === actor.id);
-    if (!account) throw requestError(401, 'invalid-token', 'La sesión no es válida. Iniciá sesión nuevamente.');
-    if (account.accountStatus !== 'ACTIVE') throw requestError(403, 'account-suspended', 'Tu cuenta está suspendida. Contactá al equipo de UrbanFix.');
-    if (account.role !== 'TECHNICIAN') throw requestError(403, 'forbidden', 'Tu rol no tiene permiso para realizar esta acción.');
-    const locked = await databaseOperation(databaseDiagnostics, 'Technician', '$queryRaw', () => tx.$queryRaw`
-      SELECT "id", "userId", "approvalStatus" FROM "Technician" WHERE "id" = ${technicianId}::uuid FOR UPDATE
-    `);
-    if (!locked.length || locked[0].userId !== actor.id || locked[0].approvalStatus !== 'APPROVED') {
-      throw requestError(403, 'technician-not-approved', 'Tu perfil técnico debe estar aprobado para realizar esta acción.');
-    }
+    await lockOfferTechnician(tx, id, actor, databaseDiagnostics);
     const { request, offers } = await lockRequestOffers(tx, id, databaseDiagnostics);
     const instant = new Date(now());
     const own = offers.filter(offer => offer.technicianId === technicianId);
@@ -291,4 +305,47 @@ async function rejectServiceOffer(id, actor, { prisma, now = () => new Date(), d
   }, { isolationLevel: 'ReadCommitted' });
 }
 
-module.exports = { createServiceRequest, lockRequestParticipants, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers, createServiceOffer, rejectServiceOffer };
+async function acceptServiceOffer(id, actor, { prisma, now = () => new Date(), databaseDiagnostics }) {
+  validateOfferTechnician(id, actor);
+  const technicianId = actor.technician.id;
+  return prisma.$transaction(async tx => {
+    await lockOfferTechnician(tx, id, actor, databaseDiagnostics);
+    const { request, offers } = await lockRequestOffers(tx, id, databaseDiagnostics, technicianId);
+    const instant = new Date(now());
+    const own = offers.filter(offer => offer.requestId === request.id && offer.technicianId === technicianId);
+    if (!own.length) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
+    const accepted = own.find(offer => offer.status === 'ACCEPTED' && offer.unassignedAt === null);
+    if (request.status === 'ACCEPTED' && request.technicianId === technicianId && accepted) {
+      return { id: request.id, status: request.status, technicianId, acceptedAt: request.acceptedAt,
+        offer: { id: accepted.id, status: accepted.status } };
+    }
+    if (request.status !== 'PENDING' || request.technicianId !== null) {
+      throw requestError(409, 'invalid-state', 'El estado actual de la solicitud no permite realizar esta acción.');
+    }
+    const offer = own.find(offer => offer.status === 'PENDING' && offer.expiresAt > instant);
+    if (!offer) throw requestError(409, 'offer-not-available', 'La oferta ya no está disponible para esta operación.');
+    const technician = await databaseOperation(databaseDiagnostics, 'Technician', 'findFirst', () => tx.technician.findFirst({
+      where: { id: technicianId, ...technicianProfileEligibilityWhere(request) },
+      select: { id: true, serviceRequests: { where: { status: { in: ['ACCEPTED', 'IN_PROGRESS'] } }, select: { id: true }, take: 1 } },
+    }));
+    if (!technician) throw requestError(409, 'technician-not-eligible', 'El técnico seleccionado ya no cumple los requisitos para recibir esta solicitud.');
+    if (technician.serviceRequests.length) throw requestError(409, 'technician-unavailable', 'El técnico ya tiene un trabajo activo.');
+    const decision = await databaseOperation(databaseDiagnostics, 'ServiceOffer', 'update', () => tx.serviceOffer.update({
+      where: { id: offer.id }, data: { status: 'ACCEPTED', acceptedAt: instant, unassignedAt: null }, select: { id: true, status: true },
+    }));
+    const assigned = await databaseOperation(databaseDiagnostics, 'ServiceRequest', 'update', () => tx.serviceRequest.update({
+      where: { id: request.id },
+      data: { status: 'ACCEPTED', technicianId, updatedAt: instant, ...(request.acceptedAt === null && { acceptedAt: instant }) },
+      select: { id: true, status: true, technicianId: true, acceptedAt: true },
+    }));
+    for (const [status, expiresAt] of [['RELEASED', { gt: instant }], ['EXPIRED', { lte: instant }]]) {
+      await databaseOperation(databaseDiagnostics, 'ServiceOffer', 'updateMany', () => tx.serviceOffer.updateMany({
+        where: { technicianId, id: { not: offer.id }, status: 'PENDING', expiresAt }, data: { status },
+      }));
+    }
+    return { id: assigned.id, status: assigned.status, technicianId: assigned.technicianId, acceptedAt: assigned.acceptedAt,
+      offer: { id: decision.id, status: decision.status } };
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+module.exports = { createServiceRequest, lockRequestParticipants, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers, createServiceOffer, rejectServiceOffer, acceptServiceOffer };

@@ -2,7 +2,7 @@
   "info": {
     "name": "UrbanFix Sprint 6",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "QA es el entorno destinado a pruebas funcionales; usar solo el destino QA verificado. No ejecutada remotamente. Login, registro y PATCH escriben datos. Escrituras deshabilitadas por defecto. Login antes de Perfil; seleccionar requests y rol conscientemente, no ejecutar toda la coleccion como flujo de alta. Sprint 5 verificado localmente; disponibilidad remota pendiente. Elegir cada petición conscientemente. Crear solicitudes exige allowWrites=true y allowRequestCreation=true; cada POST exitoso crea una solicitud nueva. Los casos de rol requieren configurar expectedRole y el token correspondiente. S6-02.B: reseleccion y rechazo dirigidos. Requieren allowWrites=true, requestId y rol apropiado. No ejecutar toda la coleccion como un flujo. Validacion remota pendiente."
+    "description": "QA es el entorno destinado a pruebas funcionales; usar solo el destino QA verificado. No ejecutada remotamente. Login, registro y PATCH escriben datos. Escrituras deshabilitadas por defecto. Login antes de Perfil; seleccionar requests y rol conscientemente, no ejecutar toda la coleccion como flujo de alta. Sprint 5 verificado localmente; disponibilidad remota pendiente. Elegir cada petición conscientemente. Crear solicitudes exige allowWrites=true y allowRequestCreation=true; cada POST exitoso crea una solicitud nueva. Los casos de rol requieren configurar expectedRole y el token correspondiente. S6-02.B: reseleccion y rechazo dirigidos. Requieren allowWrites=true, requestId y rol apropiado. No ejecutar toda la coleccion como un flujo. Validacion remota pendiente. S6-02.C: aceptacion atomica; solo con allowWrites=true y token TECHNICIAN APPROVED. Un reintento en ACCEPTED no vuelve a liberar ofertas. No se capturan timestamps internos."
   },
   "event": [
     {
@@ -1525,6 +1525,45 @@
                   "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
                   "pm.test('200 y proyeccion exacta', () => { if (pm.response.code !== 200 || Object.keys(body).sort().join(',') !== 'offerId,requestId,status') throw new Error(); });",
                   "pm.test('Identidad y rechazo registrado', () => { if (!uuid.test(body.requestId) || !uuid.test(body.offerId) || body.status !== 'REJECTED' || body.requestId.toLowerCase() !== pm.environment.get('requestId').toLowerCase()) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sprint 6 - Aceptacion",
+      "item": [
+        {
+          "name": "Aceptar oferta - TECHNICIAN APPROVED",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/aceptar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "pm.test('200 y proyeccion exacta', () => { if (pm.response.code !== 200 || Object.keys(body).sort().join(',') !== 'acceptedAt,id,offer,status,technicianId' || !body.offer || Object.keys(body.offer).sort().join(',') !== 'id,status') throw new Error(); });",
+                  "pm.test('Identidad y estados de aceptacion', () => { if (![body.id,body.technicianId,body.offer.id].every(v => uuid.test(v)) || body.id.toLowerCase() !== pm.environment.get('requestId').toLowerCase() || body.status !== 'ACCEPTED' || body.offer.status !== 'ACCEPTED') throw new Error(); });",
+                  "pm.test('Primera aceptacion UTC con milisegundos', () => { if (!iso.test(body.acceptedAt) || !Number.isFinite(Date.parse(body.acceptedAt))) throw new Error(); });"
                 ]
               }
             }

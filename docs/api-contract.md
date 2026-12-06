@@ -923,6 +923,12 @@ Si cambió a otro estado, el reintento devuelve conflicto.
 
 El control de concurrencia impide asignar dos técnicos a una solicitud o dos trabajos activos al mismo técnico.
 
+S6-02.C implementa la aceptación y la liberación en una única transacción. Reutiliza la validación de cuenta y aprobación bajo locks, con orden cuentas → técnico → solicitud → ofertas. Antes de tomar el único instante de referencia, bloquea tanto las ofertas de la solicitud como las demás ofertas PENDING del técnico, ordenadas por ID. La clasificación RELEASED/EXPIRED se realiza después de cualquier espera por esos bloqueos, mediante operaciones agrupadas.
+
+La respuesta conserva el contrato existente: acceptedAt corresponde a la primera aceptación histórica de ServiceRequest. Solo se completa cuando era null. La aceptación de cada oferta se registra internamente en ServiceOffer.acceptedAt, con unassignedAt nulo para la nueva asignación. El reintento exitoso exige solicitud todavía ACCEPTED, técnico asignado coincidente y oferta ACCEPTED no retirada; no vuelve a asignar, cambiar timestamps ni liberar ofertas. IN_PROGRESS, COMPLETED y CANCELLED devuelven conflicto. Las solicitudes relacionadas con las ofertas liberadas no se actualizan.
+
+La aceptación sucesiva por otro técnico preserva la oferta aceptada y retirada anterior. Esta compatibilidad técnica no define la reselección del mismo técnico tras D-041, que continúa pendiente de PM.
+
 ### BLOQUE 15 — RECHAZO DE OFERTA
 
 #### `PATCH /api/solicitudes/:id/rechazar`
