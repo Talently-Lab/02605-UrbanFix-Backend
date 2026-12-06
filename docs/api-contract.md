@@ -1350,7 +1350,15 @@ ADMIN con cuenta activa. Puede suspender cuentas CLIENT y TECHNICIAN, según D-0
 
 **Body JSON**
 
-:id es el UUID de User. D-041 y D-052 requieren confirmación de Admin para cancelar solicitudes IN_PROGRESS de la cuenta que se suspende. El mecanismo de confirmación y su representación en la petición quedan pendientes de definición; no se fija un body para ese caso. En los demás casos se conserva la operación sin body.
+:id es el UUID de User. El body es opcional y admite exclusivamente confirmInProgressCancellation de tipo booleano estricto:
+
+```json
+{
+  "confirmInProgressCancellation": true
+}
+```
+
+La ausencia de body, un objeto vacío o false no confirman la cancelación. Si existe alguna solicitud IN_PROGRESS afectada, devuelve 409 /problems/invalid-state sin modificar cuenta, solicitudes, ofertas ni timestamps. Con true se cancelan todas las IN_PROGRESS afectadas y se suspende la cuenta en una única transacción. null, strings, números, arrays o campos adicionales devuelven 400; no hay coerción de tipos. Sin solicitudes IN_PROGRESS no se exige confirmación. Solo se administran cuentas CLIENT y TECHNICIAN; una cuenta ADMIN, incluida la propia, no admite suspensión ni reactivación por estos endpoints (403).
 
 **Respuesta JSON**
 
@@ -1376,7 +1384,11 @@ D-049. Al suspender al técnico, las ofertas pendientes y vigentes dirigidas a �
 
 D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las solicitudes IN_PROGRESS, Admin debe confirmar la cancelación. Se aplican las reglas de cierre de ofertas del bloque 19 y se conserva el historial.
 
-Quedan pendientes el mecanismo de confirmación de cancelación para IN_PROGRESS y el resultado de una confirmación ausente o rechazada. Al volver una solicitud a PENDING por D-041, debe preservarse el historial de aceptación, incluidos acceptedAt y las ofertas respondidas. Queda pendiente definir la representación de la aceptación anterior y de una nueva aceptación, de forma compatible con los índices de unicidad existentes.
+S6-04 conserva ServiceRequest.acceptedAt como primera aceptación histórica. Al retirar una asignación ACCEPTED por D-041, su ServiceOffer conserva ACCEPTED y acceptedAt, registra unassignedAt y la solicitud vuelve a PENDING sin técnico asignado. No se utiliza unassignedAt para cancelación ordinaria, finalización ni liberación de ofertas pendientes. Las cancelaciones D-052 conservan la asignación y las aceptaciones históricas; solo cierran ofertas PENDING, vigentes como CANCELLED y vencidas como EXPIRED.
+
+Las escrituras administrativas revalidan ADMIN ACTIVE dentro de la transacción. Se bloquean las cuentas relacionadas en orden por ID, luego técnicos, solicitudes y ofertas en el mismo orden determinista. La suspensión comprueba nuevamente su conjunto de participantes después de bloquear las cuentas: si apareció una cuenta no bloqueada, devuelve 409 sin efectos en vez de adquirir locks fuera del protocolo. Se captura un único instante después de todos los locks y se utilizan actualizaciones agrupadas. Los reintentos válidos no escriben ni vuelven a aplicar los efectos. No se amplían índices, schema ni privilegios de PostgreSQL.
+
+La reselección del mismo técnico después de una retirada D-041 continúa pendiente de PM. No se agrega una exclusión ni se certifica ese escenario. La suspensión y la reactivación implementadas no resuelven esa decisión.
 
 ### BLOQUE 26 — REACTIVACIÓN DE CUENTA
 
@@ -1857,6 +1869,6 @@ Las decisiones aprobadas están incorporadas en los contratos y en el manejo de 
 
 1. Resuelto en S6-04: ADMIN recibe description íntegro, sin redacción automática, y quedan excluidos dirección y teléfono estructurados. Se documenta el riesgo residual de datos personales dentro del texto libre.
 
-2. D-041 y D-052: precisar el mecanismo de confirmación de cancelación para IN_PROGRESS y el resultado cuando Admin no confirma.
+2. Resuelto en S6-04: confirmInProgressCancellation booleano opcional; si existen IN_PROGRESS y no es true, 409 sin efectos; con true, cancelación y suspensión atómicas.
 
 3. D-041: PM debe definir si el técnico cuya asignación fue retirada por suspensión puede volver a ser seleccionado para esa misma solicitud después de reactivarse. No extender automáticamente RN-008 a ese caso. La representación histórica ya se resolvió en S6-02.A mediante ServiceRequest.acceptedAt como primera aceptación, ServiceOffer.acceptedAt y ServiceOffer.unassignedAt internos, conservando estados y relaciones; no se agregan campos públicos.

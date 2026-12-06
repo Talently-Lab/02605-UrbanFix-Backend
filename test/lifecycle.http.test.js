@@ -55,7 +55,7 @@ for (const action of ['iniciar','completar','cancelar','trabajos']) {
   });
   for (const [options, token, status] of [
     [{},null,401], [{},'invalid',401], [{ actor: { accountStatus: 'SUSPENDED' } },undefined,403],
-    [{ actor: { role: 'ADMIN' } },undefined,403],
+    ...(action === 'cancelar' ? [] : [[{ actor: { role: 'ADMIN' } },undefined,403]]),
     [{ actor: { role: action === 'cancelar' ? 'TECHNICIAN' : 'CLIENT' } },undefined,403],
     ...(action === 'cancelar' ? [] : [[{ actor: { technician: { id: tech, approvalStatus: 'PENDING' } } },undefined,403]]),
   ]) test(`HTTP ${action}: acceso ${JSON.stringify(options)} ${token} ${status}`, async t => {

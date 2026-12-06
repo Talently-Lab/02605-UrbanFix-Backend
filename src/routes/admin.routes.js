@@ -29,6 +29,14 @@ function createAdminRouter({ prisma, jwtSecret }) {
   }));
   router.patch('/tecnicos/:id/aprobacion', express.json({ strict: false, type: () => true }),
     handle((req, options) => service.reviewTechnician(req.params.id, req.body, req.user, options)));
+  router.patch('/usuarios/:id/suspender', express.json({ strict: false, type: () => true }),
+    handle((req, options) => service.suspendAccount(req.params.id, req.body, req.user, options)));
+  router.patch('/usuarios/:id/reactivar', express.raw({ type: () => true }), handle((req, options) => {
+    if (req.body?.length) throw Object.assign(new Error('Revisá los campos indicados.'), {
+      status: 400, type: '/problems/validation-error', errors: [{ field: 'body', detail: 'Esta operación no recibe body.' }],
+    });
+    return service.reactivateAccount(req.params.id, req.user, options);
+  }));
   router.use(handleRequestCreationError);
   return router;
 }

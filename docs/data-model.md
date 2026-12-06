@@ -114,7 +114,7 @@ S6-02.A prepara este modelo y su migración; la ejecución y verificación Postg
 
 D-049. Al suspender al técnico, sus ofertas pendientes y vigentes pasan a RELEASED y las ya vencidas a EXPIRED. Las solicitudes correspondientes quedan PENDING y sin asignación.
 
-D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las IN_PROGRESS, Admin debe confirmar la cancelación. Se conservan el historial y las fechas de aceptación; se aplican las reglas de cierre de ofertas. El mecanismo de confirmación y el resultado cuando Admin no confirma quedan pendientes para D-041 y D-052.
+D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las IN_PROGRESS, Admin debe confirmar la cancelación. Se conservan el historial y las fechas de aceptación; se aplican las reglas de cierre de ofertas. S6-04 define confirmInProgressCancellation como booleano estricto opcional en la petición de suspensión. Si existen IN_PROGRESS y no es true, la transacción devuelve 409 sin modificaciones. Con true, cancelación y suspensión son atómicas. No se agrega un campo persistido ni se cambian timestamps de ofertas aceptadas por una cancelación ordinaria.
 
 D-053. La reactivación restablece el acceso según las condiciones vigentes, sin restaurar solicitudes ni ofertas anteriores.
 

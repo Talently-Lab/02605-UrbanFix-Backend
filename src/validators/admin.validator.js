@@ -26,4 +26,10 @@ function validateApproval(input) {
   return result;
 }
 
-module.exports = { validateUserFilters, validateRequestFilters, validateNoFilters, validateApproval };
+function validateSuspension(input) {
+  if (input === undefined) return { confirmInProgressCancellation: false };
+  const result = enumFields(input, { confirmInProgressCancellation: [true, false] });
+  return { confirmInProgressCancellation: result.confirmInProgressCancellation ?? false };
+}
+
+module.exports = { validateUserFilters, validateRequestFilters, validateNoFilters, validateApproval, validateSuspension };

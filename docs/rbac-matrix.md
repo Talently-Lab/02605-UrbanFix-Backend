@@ -67,7 +67,9 @@ El teléfono es obligatorio en el registro de CLIENT y TECHNICIAN; ADMIN lo mant
 
 S6-04 resolvió el acceso a description: ADMIN recibe el texto íntegro. Se excluyen los campos estructurados de dirección y teléfono, pero existe un riesgo residual de datos personales introducidos en el texto libre. No se aplica redacción automática.
 
-Precisar el mecanismo de confirmación de Admin para D-041 y D-052 y el resultado cuando Admin no confirma. Queda pendiente la solución técnica para conservar el historial de aceptación al devolver una solicitud a PENDING.
+S6-04 resolvió la confirmación de D-041/D-052: body opcional con confirmInProgressCancellation booleano estricto. Con IN_PROGRESS, ausencia o false producen 409 sin efectos; true cancela los trabajos afectados y suspende atómicamente. S6-02.A resolvió la conservación histórica mediante la primera aceptación de ServiceRequest y acceptedAt/unassignedAt internos de ServiceOffer. Solo CLIENT y TECHNICIAN pueden ser suspendidos o reactivados; ADMIN no es administrable por estos endpoints.
+
+Permanece pendiente de PM si el mismo técnico puede volver a seleccionarse después de una retirada D-041. No se incorpora una exclusión nueva ni se certifica ese escenario.
 
 ## Correspondencia con el embudo de adquisición
 

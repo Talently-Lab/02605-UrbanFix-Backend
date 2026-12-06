@@ -43,6 +43,53 @@ function fixture(options={}) {
   return {prisma,actor,now:()=>{record('clock');return instant;},calls,state:()=>state};
 }
 
+test('suspensión técnica retira ACCEPTED preservando primera aceptación y clasifica otras ofertas por el reloj posterior a locks',async()=>{
+  const f=fixture({requests:[request('ACCEPTED'),request('PENDING',11),request('PENDING',12)],
+    offers:[offer('ACCEPTED'),offer('PENDING',id(11),21,1),offer('PENDING',id(12),22,0)]});
+  const before=structuredClone(f.state());
+  assert.deepEqual(await service.suspendAccount(id(2),undefined,actor,f),{id:id(2),role:'TECHNICIAN',accountStatus:'SUSPENDED'});
+  assert.deepEqual(f.state().requests[0],{...before.requests[0],status:'PENDING',technicianId:null,updatedAt:instant});
+  assert.deepEqual(f.state().offers[0],{...before.offers[0],unassignedAt:instant});
+  assert.deepEqual(f.state().offers.slice(1).map(row=>row.status),['RELEASED','EXPIRED']);
+  assert.deepEqual(f.state().requests.slice(1),before.requests.slice(1));
+  assert.equal(f.calls.filter(c=>c.name==='clock').length,1);
+  assert.ok(f.calls.findIndex(c=>c.name==='clock')>f.calls.findIndex(c=>c.name==='lock.ServiceOffer'));
+  const lockOrder=f.calls.filter(c=>c.name.startsWith('lock.')).map(c=>c.name);assert.deepEqual(lockOrder,['lock.User','lock.Technician','lock.ServiceRequest','lock.ServiceOffer']);
+  const snapshot=structuredClone(f.state());await service.suspendAccount(id(2),{},actor,f);assert.deepEqual(f.state(),snapshot);
+  await service.reactivateAccount(id(2),actor,f);assert.equal(f.state().users[1].accountStatus,'ACTIVE');assert.deepEqual(f.state().requests,snapshot.requests);assert.deepEqual(f.state().offers,snapshot.offers);
+  const calls=f.calls.length;await service.reactivateAccount(id(2),actor,f);assert.ok(!f.calls.slice(calls).some(c=>c.name==='user.update'));
+});
+for(const role of ['TECHNICIAN','CLIENT'])for(const confirm of [undefined,false,true])test(`suspender ${role} con IN_PROGRESS y confirmación ${confirm}`,async()=>{
+  const clientId=role==='CLIENT'?id(2):id(6),tid=role==='CLIENT'?id(5):id(3);
+  const f=fixture({role,requests:[request('IN_PROGRESS',10,tid,clientId)],offers:[offer('ACCEPTED',id(10),20,1,tid)]});
+  const before=structuredClone(f.state()),input=confirm===undefined?undefined:{confirmInProgressCancellation:confirm};
+  if(confirm!==true){await assert.rejects(service.suspendAccount(id(2),input,actor,f),e=>e.status===409&&/confirmar/.test(e.message));assert.deepEqual(f.state(),before);assert.ok(!f.calls.some(c=>/update|withdraw|offer\./.test(c.name)));}
+  else{await service.suspendAccount(id(2),input,actor,f);assert.equal(f.state().requests[0].status,'CANCELLED');assert.equal(f.state().requests[0].cancelledById,actor.id);assert.deepEqual(f.state().requests[0].cancelledAt,instant);assert.equal(f.state().users[1].accountStatus,'SUSPENDED');assert.deepEqual(f.state().offers,before.offers);}
+});
+test('suspensión de cliente cancela en conjunto PENDING/ACCEPTED e IN_PROGRESS confirmado y conserva historia',async()=>{
+  const f=fixture({role:'CLIENT',requests:[request('PENDING',10,null,id(2)),request('ACCEPTED',11,id(5),id(2)),request('IN_PROGRESS',12,id(9),id(2))],
+    offers:[offer('PENDING',id(10),20,0,id(5)),offer('ACCEPTED',id(11),21,1,id(5)),offer('ACCEPTED',id(12),22,1,id(9))]});
+  await service.suspendAccount(id(2),{confirmInProgressCancellation:true},actor,f);
+  assert.ok(f.state().requests.every(row=>row.status==='CANCELLED'&&row.cancelledById===actor.id&&row.cancelledAt.getTime()===instant.getTime()));
+  assert.deepEqual(f.state().offers.map(o=>o.status),['EXPIRED','ACCEPTED','ACCEPTED']);assert.ok(f.state().offers.every(o=>o.unassignedAt===null));
+});
+for(const status of ['PENDING','ACCEPTED','IN_PROGRESS'])test(`cancelación ADMIN ${status} y reintento sin efectos`,async()=>{
+  const f=fixture({requests:[request(status)],offers:[offer(status==='PENDING'?'PENDING':'ACCEPTED')]});
+  const result=await service.cancelAdminRequest(id(10),actor,f);assert.deepEqual(result,{id:id(10),status:'CANCELLED',cancelledAt:instant,cancelledById:actor.id});
+  const before=structuredClone(f.state());assert.deepEqual(await service.cancelAdminRequest(id(10),actor,f),result);assert.deepEqual(f.state(),before);
+});
+for(const status of ['COMPLETED','CANCELLED'])test(`cancelación ADMIN rechaza ${status} no aplicado por el mismo actor`,async()=>{
+  const f=fixture({requests:[request(status)]});await assert.rejects(service.cancelAdminRequest(id(10),actor,f),e=>e.status===409);
+});
+for(const name of ['suspendAccount','reactivateAccount'])test(`${name}: no administra ADMIN ni cuentas inexistentes`,async()=>{
+  const f=fixture({target:{role:'ADMIN'}});await assert.rejects(name==='suspendAccount'?service[name](id(2),{},actor,f):service[name](id(2),actor,f),e=>e.status===403);
+  await assert.rejects(name==='suspendAccount'?service[name](id(99),{},actor,f):service[name](id(99),actor,f),e=>e.status===404);
+});
+for(const failAt of ['offer.withdraw','request.updateMany','offer.RELEASED','offer.EXPIRED','user.update','commit'])test(`suspensión técnica rollback después de ${failAt}`,async()=>{
+  const f=fixture({failAt,requests:[request('ACCEPTED'),request('PENDING',11),request('PENDING',12)],offers:[offer('ACCEPTED'),offer('PENDING',id(11),21),offer('PENDING',id(12),22,0)]}),before=structuredClone(f.state());
+  await assert.rejects(service.suspendAccount(id(2),{},actor,f),/controlled/);assert.deepEqual(f.state(),before);
+});
+
 test('aprobación inicial valida requisitos, es idempotente y no permite reevaluación',async()=>{
   const f=fixture();assert.deepEqual(await service.reviewTechnician(id(3),{approvalStatus:'APPROVED'},actor,f),{id:id(3),approvalStatus:'APPROVED'});
   const before=structuredClone(f.state());assert.deepEqual(await service.reviewTechnician(id(3),{approvalStatus:'APPROVED'},actor,f),{id:id(3),approvalStatus:'APPROVED'});assert.deepEqual(f.state(),before);

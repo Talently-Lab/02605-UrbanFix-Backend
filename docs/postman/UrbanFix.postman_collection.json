@@ -1710,7 +1710,7 @@
     },
     {
       "name": "Sprint 6 - Administracion",
-      "description": "Token ADMIN. IDs autorizados. Escrituras deshabilitadas por defecto. Description integra con riesgo residual de datos personales.",
+      "description": "Token ADMIN e IDs autorizados. Escrituras deshabilitadas por defecto. Para IN_PROGRESS, revisar los trabajos y cambiar expresamente confirmInProgressCancellation a true. Descripcion integra con riesgo residual de datos personales.",
       "item": [
         {
           "name": "Usuarios administrativos",
@@ -1943,8 +1943,131 @@
               }
             }
           ]
+        },
+        {
+          "name": "Suspender cuenta (sin confirmar trabajos en curso)",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/usuarios/{{targetUserId}}/suspender",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmInProgressCancellation\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"role\",\"accountStatus\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"role\":{\"type\":\"string\",\"enum\":[\"CLIENT\",\"TECHNICIAN\"]},\"accountStatus\":{\"type\":\"string\",\"enum\":[\"SUSPENDED\"]}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reactivar cuenta",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/usuarios/{{targetUserId}}/reactivar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"role\",\"accountStatus\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"role\":{\"type\":\"string\",\"enum\":[\"CLIENT\",\"TECHNICIAN\"]},\"accountStatus\":{\"type\":\"string\",\"enum\":[\"ACTIVE\"]}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancelar por moderacion",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/cancelar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"status\",\"cancelledById\",\"cancelledAt\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"status\":{\"type\":\"string\",\"enum\":[\"CANCELLED\"]},\"cancelledById\":{\"type\":\"string\",\"format\":\"uuid\"},\"cancelledAt\":{\"type\":\"string\",\"format\":\"date-time\"}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
         }
       ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "targetUserId",
+      "value": "",
+      "type": "string"
     }
   ]
 }

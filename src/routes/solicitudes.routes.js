@@ -3,6 +3,7 @@ const { authenticate, authorize } = require('../middleware/auth.middleware');
 const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers, createServiceOffer, rejectServiceOffer, acceptServiceOffer, startServiceRequest, completeServiceRequest, cancelOwnServiceRequest, listAssignedServiceRequests } = require('../services/solicitudes.service');
 const { sendInternalProblem } = require('../lib/internal-problem');
 const { isParserTransportError } = require('../middleware/problem.middleware');
+const { cancelAdminRequest } = require('../services/admin.service');
 
 function createSolicitudesRouter({ prisma, jwtSecret }) {
   const router = express.Router();
@@ -36,9 +37,10 @@ function createSolicitudesRouter({ prisma, jwtSecret }) {
   });
   for (const [action, operation, role = 'TECHNICIAN'] of [
     ['rechazar', rejectServiceOffer], ['aceptar', acceptServiceOffer],
-    ['iniciar', startServiceRequest], ['completar', completeServiceRequest], ['cancelar', cancelOwnServiceRequest, 'CLIENT'],
+    ['iniciar', startServiceRequest], ['completar', completeServiceRequest],
+    ['cancelar', (id, actor, options) => (actor.role === 'ADMIN' ? cancelAdminRequest : cancelOwnServiceRequest)(id, actor, options), ['CLIENT', 'ADMIN']],
   ]) {
-    router.patch(`/:id/${action}`, authorize(role), (req, res, next) => {
+    router.patch(`/:id/${action}`, authorize(...[role].flat()), (req, res, next) => {
       if (role === 'TECHNICIAN' && (!req.user.technician?.id || req.user.technician.approvalStatus !== 'APPROVED')) {
         return res.status(403).type('application/problem+json').json({
           type: '/problems/technician-not-approved', title: 'Aprobación requerida', status: 403,
