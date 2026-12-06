@@ -225,7 +225,7 @@ try {
   if (!password || !/^[a-f0-9]{64}$/.test(password)) throw new Error();
   childEnv = { ...env, DOTENV_CONFIG_PATH: os.devNull, URBANFIX_RUN_DB_TESTS: '0', URBANFIX_RUN_SEED_DB_TESTS: '0', URBANFIX_RUN_S5_DB_TESTS: '1',
     URBANFIX_S5_DATABASE_URL: 'postgresql://urbanfix_s5_integration:' + encodeURIComponent(password) + '@127.0.0.1:55435/urbanfix_s5_integration_test' };
-  const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-02[.]A:|S6-02[.]B:|S6-02[.]C:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+  const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-02[.]A:|S6-02[.]B:|S6-02[.]C:|S6-03:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
   const test = cp.spawnSync(process.execPath, ['--test','--test-skip-pattern=' + skip,'test/sprint5.integration.test.js'], { env: childEnv, stdio: 'inherit' });
   process.exitCode = test.error ? 1 : test.status ?? 1;
 } catch {
@@ -267,7 +267,7 @@ Reservar una ventana sin tráfico de aplicación: los bloqueos exclusivos y la r
 4. Verificar seis migraciones completadas y sus checksums. Con el rol de integración, ejecutar únicamente los nuevos subtests `S6-02.A:` de `test/sprint5.integration.test.js`, conservando precondiciones, preparación y limpieza. Reutilizar el coordinador seguro de S6-01, sustituyendo exclusivamente su filtro `skip` por el siguiente; no ejecutarlo sin autorización:
 
    ```javascript
-   const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]B:|S6-02[.]C:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+   const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]B:|S6-02[.]C:|S6-03:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
    ```
 
    Los dos subtests nuevos prueban los CHECK, los índices únicos de aceptación no retirada, oferta pendiente y trabajo activo, la primera aceptación, una segunda aceptación con otro técnico y la privacidad D-043. Sus escenarios adicionales se revierten; los fixtures comunes se limpian por identificadores. No prueban endpoints nuevos. Revisar el filtro si cambian los nombres de los subtests.
@@ -297,7 +297,7 @@ Resultados del 05/12/2026:
 Para futuras ejecuciones, obtener autorización específica para fixtures y reutilizar el coordinador seguro anterior con las tres banderas de integración explícitas, dotenv deshabilitado y la conexión restringida al destino local. El filtro para seleccionar únicamente S6-02.B, conservando padre, precondiciones, preparación y limpieza, es:
 
 ```javascript
-const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]C:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]C:|S6-03:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
 ```
 
 Verificar por lectura que los cinco nombres S6-02.B no coincidan con el filtro antes de ejecutarlo; no usar el coordinador para repetir campañas ya aprobadas por formalidad. Las operaciones de Postman permanecen protegidas por allowWrites=false por defecto; la colección no fue ejecutada contra QA ni otros destinos remotos.
@@ -325,7 +325,43 @@ Verificaciones del 05/12/2026:
 Para una futura ejecución autorizada, reutilizar el coordinador seguro de esta sección con seis migraciones y cambiar únicamente su filtro. El padre principal, precondiciones, preparación y limpieza se mantienen; los siete nombres S6-02.C deben quedar seleccionados y las campañas anteriores excluidas:
 
 ```javascript
-const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]B:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]B:|S6-03:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
 ```
 
 OpenAPI y la colección Postman describen la aceptación sin body y con la respuesta existente; los timestamps de ServiceOffer siguen siendo internos. Postman conserva las escrituras deshabilitadas por defecto. No se realizaron pruebas remotas ni despliegues y no se avanzó a S6-03. La reselección del mismo técnico tras retirada D-041 no queda aprobada por estas pruebas.
+
+### S6-03 — ciclo de vida y trabajos asignados: validación local
+
+Base `337cad0`, rama `feat/request-assignment-and-administration`, working tree limpio al iniciar. Se implementaron PATCH /api/solicitudes/:id/iniciar, /completar y /cancelar para sus actores autorizados, y GET /api/tecnico/trabajos según el contrato existente. No se modificaron schema, migraciones, métricas, datasets ni resultados esperados. Las cancelaciones administrativas y las suspensiones permanecen fuera de S6-03.
+
+Fuentes contrastadas: catálogo vigente RN-004/005, RN-007, RN-016, RN-018, RN-021 y RN-026; HU v5.0 del 30/11/2026, HU-014/015/023 y condiciones de acceso de HU-004/012; FUN-12 del plan QA v3; contrato, modelo y RBAC del repositorio, incluidas D-025, D-028 y D-043. Las historias mantienen estado Borrador y complementan las reglas aprobadas. No se sustituyeron por historias anteriores ni se resolvió la decisión pendiente de PM sobre reselección del mismo técnico tras D-041.
+
+Decisiones de implementación:
+
+- Inicio y finalización reutilizan locks de cuentas → técnico → solicitud → ofertas. La cancelación PENDING toma cuenta del cliente → solicitud → ofertas; no hay técnico vigente que bloquear. Todas capturan un único instante después de adquirir los locks y revalidan permisos y estado.
+- Inicio registra updatedAt y finalización registra completedAt/updatedAt, preservando primera aceptación, técnico e historial. Los reintentos autorizados no escriben ni cambian las fechas originales. La disponibilidad se deriva de los estados, sin añadir flags.
+- La cancelación del titular conserva una aceptación histórica retirada D-041. Solo las ofertas PENDING cambian: vigentes a CANCELLED y vencidas, incluido el instante exacto, a EXPIRED mediante operaciones agrupadas.
+- No ser técnico asignado produce 404 en inicio/finalización; ser destinatario de una oferta no equivale a esa asignación. Con asignación propia comprobada, un estado incompatible produce 409. Se conserva el orden de validación del contrato. D-043 permanece en el detalle existente; el listado de trabajos nunca entrega contactos ni dirección exacta.
+
+Resultados PostgreSQL del 05/12/2026, exclusivamente en `urbanfix-integration-postgres`, volumen `urbanfix-integration-pgdata`, `127.0.0.1:55435`, base `urbanfix_s5_integration_test`, rol restringido `urbanfix_s5_integration`:
+
+- Se reutilizó el coordinador seguro, con daemon local, identidad/imagen/mount/puerto y nombres de variables verificados, entorno mínimo, credenciales recuperadas solo en memoria y dotenv dirigido al dispositivo nulo. Antes de insertar: siete tablas vacías, seis migraciones con checksums correctos, permisos/propietarios/PUBLIC comparados con la referencia y cero conexiones adicionales.
+- Primera ejecución: aprobaron ciclo HTTP/disponibilidad/privacidad y cancelación/vigencia/historial D-041. El bloque siguiente detectó una expectativa errónea de 409 para un técnico no asignado; se corrigió exclusivamente a 404 conforme al contrato. La limpieza dejó las siete tablas vacías y conservó seis migraciones.
+- Reanudación autorizada: solo los cinco bloques afectados o pendientes, con 8 tests contabilizados incluyendo padre y preparación; 8 aprobados, 0 fallos. No se repitieron los dos bloques ya satisfactorios. Los siete bloques S6-03 quedaron verificados entre ambas ejecuciones.
+- Se verificaron reintentos sin escrituras, timestamps, preservación histórica, cancelación en expiresAt -1 ms/exacto/+1 ms, titularidad, cuenta activa, aprobación, RBAC, privacidad y disponibilidad después de completar. Seis fallos controlados posteriores a escrituras o antes del commit revirtieron íntegramente los snapshots.
+- Conteo SQL real con cardinalidades 1 y 31: cancelación 7/7 consultas, listado de trabajos 2/2. El listado no realizó escrituras y mantuvo su proyección mínima. No se introduce N+1.
+- Carreras aprobadas: doble inicio, doble finalización, doble cancelación, cancelación contra aceptación/rechazo/reselección, inicio contra finalización y finalización contra aceptación de otro trabajo del técnico. Se preservaron atomicidad e índices de unicidad.
+- Un bloqueo real sobre la oferta demoró el reloj de cancelación hasta después de obtener los locks. Al vencer durante la espera, la oferta pasó a EXPIRED. Limpieza limitada a los IDs de fixtures.
+- La conexión final independiente de solo lectura confirmó siete tablas funcionales vacías, seis migraciones con checksums correctos y esquema, constraints, índices, propietarios, roles, membresías, permisos efectivos y PUBLIC idénticos al snapshot inicial. Cero conexiones adicionales y ningún fixture residual.
+
+Para una futura ejecución se requiere autorización específica de fixtures. Reutilizar el coordinador seguro anterior y las verificaciones previas/finales, con seis migraciones; sustituir exclusivamente el filtro por el siguiente. Deben seleccionarse siete bloques S6-03, más padre, precondiciones y preparación, manteniendo limpieza. Las campañas anteriores quedan excluidas:
+
+```javascript
+const skip = 'guardas S5:|integraci.n PostgreSQL S5 ofertas recibidas:|S6-01:|S6-02[.]A:|S6-02[.]B:|S6-02[.]C:|GET t.cnicos:|GET propios y detalle:|autenticaci.n, RBAC|SQL real:|POST |rollback PostgreSQL|dos POST|bloqueos reales|trabajo activo concurrente|suspensi.n concurrente';
+```
+
+La reanudación puntual añadió `|S6-03: ciclo HTTP|S6-03: cancelacion, limites` para omitir los dos bloques ya aprobados. No conservar esas dos exclusiones para una campaña completa futura. El filtro es ASCII y los nombres seleccionados deben comprobarse antes de ejecutar; no usar test-name-pattern de modo que omita la preparación del padre.
+
+OpenAPI y Postman se actualizaron sin campos públicos adicionales. La colección mantiene la guarda allowWrites y no se ejecutó contra QA. No hubo migraciones, seeds, cambios de permisos o infraestructura, operaciones remotas, staging, commits ni despliegues.
+
+TDD local: inicio RED 4 → GREEN 4; finalización y controles adicionales RED por ausencia de completeServiceRequest → GREEN 24; cancelación RED 13 → GREEN 37; listado RED 1 → GREEN 38. Tras incorporar las regresiones explícitas de asignación ausente, el servicio suma 40 aprobados. HTTP pasó de rutas ausentes a 45 tests aprobados; contrato/OpenAPI/Postman tuvo cinco tests RED antes de incorporar las definiciones y scripts. Los tres archivos específicos suman 91 aprobados, incluidos scripts Postman ejecutados con respuestas simuladas válidas e inválidas, sin peticiones. Suite estándar final `pnpm test`, con entorno mínimo, dotenv deshabilitado y las tres banderas persistentes en 0: 858 tests, 849 aprobados, 0 fallos, 9 integraciones omitidas; Golden/Volume mantienen sus aserciones, hashes y resultados. La sintaxis se verificó con node --check. No existen scripts de lint, type checking ni build en esta aplicación JavaScript. Estado del alcance definido: LISTO PARA REVISIÓN, exclusivamente local.

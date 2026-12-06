@@ -1570,6 +1570,143 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Sprint 6 - Ciclo de vida",
+      "item": [
+        {
+          "name": "Iniciar trabajo - TECHNICIAN asignado",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/iniciar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "pm.test('200 y proyeccion exacta', () => { if(pm.response.code !== 200) throw new Error(); const rows = [body]; if(!Array.isArray(rows)) throw new Error(); for(const row of rows) { if(Object.keys(row).sort().join(',') !== 'id,status,technicianId,updatedAt') throw new Error(); } });",
+                  "pm.test('Estados, UUID y fechas UTC', () => { const properties = {\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"status\":{\"type\":\"string\",\"enum\":[\"IN_PROGRESS\"]},\"technicianId\":{\"type\":\"string\",\"format\":\"uuid\"},\"updatedAt\":{\"type\":\"string\",\"format\":\"date-time\"}}; for(const row of [body]) for(const [key,property] of Object.entries(properties)) { const value=row[key]; if(value===null&&property.nullable) continue; if(property.enum&&!property.enum.includes(value)) throw new Error(); if(property.format==='uuid'&&!uuid.test(value)) throw new Error(); if(property.format==='date-time'&&(!iso.test(value)||!Number.isFinite(Date.parse(value)))) throw new Error(); } });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Completar trabajo - TECHNICIAN asignado",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/completar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "pm.test('200 y proyeccion exacta', () => { if(pm.response.code !== 200) throw new Error(); const rows = [body]; if(!Array.isArray(rows)) throw new Error(); for(const row of rows) { if(Object.keys(row).sort().join(',') !== 'completedAt,id,status,technicianId') throw new Error(); } });",
+                  "pm.test('Estados, UUID y fechas UTC', () => { const properties = {\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"status\":{\"type\":\"string\",\"enum\":[\"COMPLETED\"]},\"technicianId\":{\"type\":\"string\",\"format\":\"uuid\"},\"completedAt\":{\"type\":\"string\",\"format\":\"date-time\"}}; for(const row of [body]) for(const [key,property] of Object.entries(properties)) { const value=row[key]; if(value===null&&property.nullable) continue; if(property.enum&&!property.enum.includes(value)) throw new Error(); if(property.format==='uuid'&&!uuid.test(value)) throw new Error(); if(property.format==='date-time'&&(!iso.test(value)||!Number.isFinite(Date.parse(value)))) throw new Error(); } });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancelar solicitud PENDING - CLIENT titular",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/cancelar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "pm.test('200 y proyeccion exacta', () => { if(pm.response.code !== 200) throw new Error(); const rows = [body]; if(!Array.isArray(rows)) throw new Error(); for(const row of rows) { if(Object.keys(row).sort().join(',') !== 'cancelledAt,cancelledById,id,status') throw new Error(); } });",
+                  "pm.test('Estados, UUID y fechas UTC', () => { const properties = {\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"status\":{\"type\":\"string\",\"enum\":[\"CANCELLED\"]},\"cancelledById\":{\"type\":\"string\",\"format\":\"uuid\"},\"cancelledAt\":{\"type\":\"string\",\"format\":\"date-time\"}}; for(const row of [body]) for(const [key,property] of Object.entries(properties)) { const value=row[key]; if(value===null&&property.nullable) continue; if(property.enum&&!property.enum.includes(value)) throw new Error(); if(property.format==='uuid'&&!uuid.test(value)) throw new Error(); if(property.format==='date-time'&&(!iso.test(value)||!Number.isFinite(Date.parse(value)))) throw new Error(); } });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar trabajos - TECHNICIAN APPROVED",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/tecnico/trabajos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "pm.test('200 y proyeccion exacta', () => { if(pm.response.code !== 200) throw new Error(); const rows = body; if(!Array.isArray(rows)) throw new Error(); for(const row of rows) { if(Object.keys(row).sort().join(',') !== 'acceptedAt,cancelledAt,category,completedAt,description,id,neighborhoodId,neighborhoodName,preferredTime,status') throw new Error(); } });",
+                  "pm.test('Estados, UUID y fechas UTC', () => { const properties = {\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"category\":{\"type\":\"string\",\"enum\":[\"GAS\",\"ELECTRICITY\",\"PLUMBING\"]},\"description\":{\"type\":\"string\"},\"neighborhoodId\":{\"type\":\"string\",\"format\":\"uuid\"},\"neighborhoodName\":{\"type\":\"string\"},\"preferredTime\":{\"type\":\"string\",\"enum\":[\"MORNING\",\"AFTERNOON\",\"ANY\"]},\"status\":{\"type\":\"string\",\"enum\":[\"ACCEPTED\",\"IN_PROGRESS\",\"COMPLETED\",\"CANCELLED\"]},\"acceptedAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"completedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"nullable\":true},\"cancelledAt\":{\"type\":\"string\",\"format\":\"date-time\",\"nullable\":true}}; for(const row of body) for(const [key,property] of Object.entries(properties)) { const value=row[key]; if(value===null&&property.nullable) continue; if(property.enum&&!property.enum.includes(value)) throw new Error(); if(property.format==='uuid'&&!uuid.test(value)) throw new Error(); if(property.format==='date-time'&&(!iso.test(value)||!Number.isFinite(Date.parse(value)))) throw new Error(); } });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

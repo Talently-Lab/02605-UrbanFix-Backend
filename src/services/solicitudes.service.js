@@ -193,7 +193,8 @@ async function listReceivedServiceOffers(actor, { prisma, now = () => new Date()
 
 async function lockRequestOffers(tx, id, databaseDiagnostics, releaseTechnicianId) {
   const requests = await databaseOperation(databaseDiagnostics, 'ServiceRequest', '$queryRaw', () => tx.$queryRaw`
-    SELECT "id", "clientId", "status", "technicianId", "category", "neighborhoodId", "acceptedAt"
+    SELECT "id", "clientId", "status", "technicianId", "category", "neighborhoodId", "acceptedAt",
+      "updatedAt", "completedAt", "cancelledAt", "cancelledById"
     FROM "ServiceRequest" WHERE "id" = ${id}::uuid FOR UPDATE
   `);
   if (!requests.length) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
@@ -348,4 +349,69 @@ async function acceptServiceOffer(id, actor, { prisma, now = () => new Date(), d
   }, { isolationLevel: 'ReadCommitted' });
 }
 
-module.exports = { createServiceRequest, lockRequestParticipants, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers, createServiceOffer, rejectServiceOffer, acceptServiceOffer };
+async function advanceAssignedRequest(id, actor, from, to, timestamp, { prisma, now = () => new Date(), databaseDiagnostics }) {
+  validateOfferTechnician(id, actor);
+  return prisma.$transaction(async tx => {
+    await lockOfferTechnician(tx, id, actor, databaseDiagnostics);
+    const { request } = await lockRequestOffers(tx, id, databaseDiagnostics);
+    const instant = new Date(now());
+    if (request.technicianId !== actor.technician.id) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
+    const select = { id: true, status: true, technicianId: true, [timestamp]: true };
+    if (request.status === to) return Object.fromEntries(Object.keys(select).map(key => [key, request[key]]));
+    if (request.status !== from) throw requestError(409, 'invalid-state', 'El estado actual de la solicitud no permite realizar esta acción.');
+    return databaseOperation(databaseDiagnostics, 'ServiceRequest', 'update', () => tx.serviceRequest.update({
+      where: { id: request.id }, data: { status: to, updatedAt: instant, [timestamp]: instant }, select,
+    }));
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+const startServiceRequest = (id, actor, options) => advanceAssignedRequest(id, actor, 'ACCEPTED', 'IN_PROGRESS', 'updatedAt', options);
+const completeServiceRequest = (id, actor, options) => advanceAssignedRequest(id, actor, 'IN_PROGRESS', 'COMPLETED', 'completedAt', options);
+
+async function cancelOwnServiceRequest(id, actor, { prisma, now = () => new Date(), databaseDiagnostics }) {
+  if (actor.role !== 'CLIENT') throw requestError(403, 'forbidden', 'Tu rol no tiene permiso para realizar esta acción.');
+  validateRequestId(id);
+  return prisma.$transaction(async tx => {
+    const accounts = await databaseOperation(databaseDiagnostics, 'User', '$queryRaw', () => tx.$queryRaw`
+      SELECT "id", "role", "accountStatus" FROM "User" WHERE "id" = ${actor.id}::uuid FOR SHARE
+    `);
+    const account = accounts.find(row => row.id === actor.id);
+    if (!account) throw requestError(401, 'invalid-token', 'La sesión no es válida. Iniciá sesión nuevamente.');
+    if (account.accountStatus !== 'ACTIVE') throw requestError(403, 'account-suspended', 'Tu cuenta está suspendida. Contactá al equipo de UrbanFix.');
+    if (account.role !== 'CLIENT') throw requestError(403, 'forbidden', 'Tu rol no tiene permiso para realizar esta acción.');
+    const { request } = await lockRequestOffers(tx, id, databaseDiagnostics);
+    const instant = new Date(now());
+    if (request.clientId !== actor.id) throw requestError(404, 'not-found', 'El recurso solicitado no está disponible.');
+    const select = { id: true, status: true, cancelledAt: true, cancelledById: true };
+    if (request.status === 'CANCELLED' && request.cancelledById === actor.id) {
+      return Object.fromEntries(Object.keys(select).map(key => [key, request[key]]));
+    }
+    if (request.status !== 'PENDING' || request.technicianId !== null) {
+      throw requestError(409, 'invalid-state', 'El estado actual de la solicitud no permite realizar esta acción.');
+    }
+    const result = await databaseOperation(databaseDiagnostics, 'ServiceRequest', 'update', () => tx.serviceRequest.update({
+      where: { id: request.id }, data: { status: 'CANCELLED', cancelledAt: instant, cancelledById: actor.id, updatedAt: instant }, select,
+    }));
+    for (const [status, expiresAt] of [['CANCELLED', { gt: instant }], ['EXPIRED', { lte: instant }]]) {
+      await databaseOperation(databaseDiagnostics, 'ServiceOffer', 'updateMany', () => tx.serviceOffer.updateMany({
+        where: { requestId: request.id, status: 'PENDING', expiresAt }, data: { status },
+      }));
+    }
+    return result;
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+async function listAssignedServiceRequests(actor, { prisma, databaseDiagnostics }) {
+  if (actor.role !== 'TECHNICIAN') throw requestError(403, 'forbidden', 'Tu rol no tiene permiso para realizar esta acción.');
+  if (!actor.technician?.id || actor.technician.approvalStatus !== 'APPROVED') {
+    throw requestError(403, 'technician-not-approved', 'Tu perfil técnico debe estar aprobado para realizar esta acción.');
+  }
+  const requests = await databaseOperation(databaseDiagnostics, 'ServiceRequest', 'findMany', () => prisma.serviceRequest.findMany({
+    where: { technicianId: actor.technician.id, status: { in: ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] } },
+    select: { id: true, category: true, description: true, neighborhoodId: true, neighborhood: { select: { name: true } },
+      preferredTime: true, status: true, acceptedAt: true, completedAt: true, cancelledAt: true },
+  }));
+  return requests.map(({ neighborhood, ...request }) => ({ ...request, neighborhoodName: neighborhood.name }));
+}
+
+module.exports = { createServiceRequest, lockRequestParticipants, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers, createServiceOffer, rejectServiceOffer, acceptServiceOffer, startServiceRequest, completeServiceRequest, cancelOwnServiceRequest, listAssignedServiceRequests };

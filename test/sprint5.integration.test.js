@@ -154,7 +154,7 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
     try { await action(st); } catch (error) {
       failed = true;
       const code = ['ERR_ASSERTION', 'P2002', 'P2003', 'P2028', 'P2034', '55P03'].includes(error?.code) ? error.code : 'UNEXPECTED';
-      if (/^S6-02\.[BC]:/.test(name) && code === 'ERR_ASSERTION') {
+      if (/^(S6-02\.[BC]|S6-03):/.test(name) && code === 'ERR_ASSERTION') {
         const numeric = value => typeof value === 'number' || (Array.isArray(value) && value.every(item => typeof item === 'number')) ? value : undefined;
         console.error(JSON.stringify({ checkpoint: name.slice(0,7), actual: numeric(error.actual), expected: numeric(error.expected) }));
       }
@@ -613,6 +613,162 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
       await blocker.query('COMMIT');const result=await operation;assert.equal(result.error,undefined);assert.equal(clockCalls,1);
       assert.ok(result.value.acceptedAt>=other.offer.expiresAt);assert.equal((await observer.serviceOffer.findUnique({where:{id:other.offer.id}})).status,'EXPIRED');
       assert.deepEqual(await observer.serviceRequest.findUnique({where:{id:other.request.id}}),other.request);
+    }finally{try{await blocker.query('ROLLBACK');}finally{await blocker.end();if(operation)await operation;}}
+  }));
+
+  await caseTest('S6-03: ciclo HTTP, reintentos, disponibilidad y privacidad por estado', async () => withAcceptanceFixtures(async ({make,ids}) => {
+    const f=await make(),actor=techActor(8),path=`/solicitudes/${f.request.id}`;
+    await read(`${path}/aceptar`,{method:'PATCH',actor});
+    const original=await observer.serviceRequest.findUnique({where:{id:f.request.id}});
+    const offersBefore=await observer.serviceOffer.findMany({where:{requestId:f.request.id}});
+    const search=`/tecnicos?category=GAS&neighborhoodId=${neighborhoods[0].id}`;
+    assert.ok(!(await read(search)).some(row=>row.id===technicians[8].id));
+    const started=await read(`${path}/iniciar`,{method:'PATCH',actor});
+    assert.equal(started.status,'IN_PROGRESS');assert.match(started.updatedAt,/\.\d{3}Z$/);
+    let before=await fingerprint();assert.deepEqual(await read(`${path}/iniciar`,{method:'PATCH',actor}),started);assert.equal(await fingerprint(),before);
+    const detail=await read(path,{actor});assert.ok(detail.address);assert.ok(detail.clientPhone);
+    const completed=await read(`${path}/completar`,{method:'PATCH',actor});assert.equal(completed.status,'COMPLETED');assert.match(completed.completedAt,/\.\d{3}Z$/);
+    before=await fingerprint();assert.deepEqual(await read(`${path}/completar`,{method:'PATCH',actor}),completed);assert.equal(await fingerprint(),before);
+    const stored=await observer.serviceRequest.findUnique({where:{id:f.request.id}});
+    assert.deepEqual(stored.acceptedAt,original.acceptedAt);assert.equal(stored.technicianId,technicians[8].id);
+    assert.deepEqual(await observer.serviceOffer.findMany({where:{requestId:f.request.id}}),offersBefore);
+    for(const row of [await read(path,{actor}),...(await read('/tecnico/trabajos',{actor}))]){
+      assert.equal(Object.hasOwn(row,'address'),false);assert.equal(Object.hasOwn(row,'clientPhone'),false);assert.equal(Object.hasOwn(row,'offers'),false);
+    }
+    const jobs=await read('/tecnico/trabajos',{actor});assert.equal(jobs.filter(row=>row.id===f.request.id).length,1);
+    assert.equal(jobs.find(row=>row.id===f.request.id).completedAt,completed.completedAt);
+    assert.ok((await read(search)).some(row=>row.id===technicians[8].id));
+    const created=await read('/solicitudes',{method:'POST',body:{...payload,technicianId:technicians[8].id}},201);ids.push(created.id);
+    assert.equal(created.status,'PENDING');
+  }));
+
+  await caseTest('S6-03: cancelacion, limites exactos y primera aceptacion retirada D-041', async () => {
+    const {cancelOwnServiceRequest}=require('../src/services/solicitudes.service');
+    for(const offset of [-1,0,1])await withAcceptanceFixtures(async ({make})=>{
+      const instant=new Date(),f=await make(8,{expiresAt:new Date(instant.getTime()+offset)},{acceptedAt:historical});
+      const history=await writer.serviceOffer.create({data:offerData({...f.request,acceptedAt:historical},technicians[0],'ACCEPTED')});
+      await writer.serviceOffer.update({where:{id:history.id},data:{unassignedAt:historical}});
+      const preserved=await observer.serviceOffer.findUnique({where:{id:history.id}});
+      const result=await cancelOwnServiceRequest(f.request.id,clients[0],{prisma:writer,now:()=>instant});
+      assert.deepEqual(result,{id:f.request.id,status:'CANCELLED',cancelledAt:instant,cancelledById:clients[0].id});
+      const row=await observer.serviceRequest.findUnique({where:{id:f.request.id}});assert.deepEqual(row.acceptedAt,historical);assert.equal(row.technicianId,null);
+      assert.equal((await observer.serviceOffer.findUnique({where:{id:f.offer.id}})).status,offset>0?'CANCELLED':'EXPIRED');
+      assert.deepEqual(await observer.serviceOffer.findUnique({where:{id:history.id}}),preserved);
+      const before=await fingerprint();assert.deepEqual(await read(`/solicitudes/${f.request.id}/cancelar`,{method:'PATCH'}),{...result,cancelledAt:instant.toISOString()});assert.equal(await fingerprint(),before);
+      await read(`/solicitudes/${f.request.id}`,{actor:techActor(0)},404);
+      await read(`/solicitudes/${f.request.id}`,{actor:techActor(8)},404);
+      assert.ok(!(await read('/tecnico/trabajos',{actor:techActor(0)})).some(r=>r.id===f.request.id));
+    });
+    await withAcceptanceFixtures(async ({make})=>{const f=await make();assert.equal((await read(`/solicitudes/${f.request.id}/cancelar`,{method:'PATCH'})).status,'CANCELLED');});
+  });
+
+  await caseTest('S6-03: autenticacion, titularidad, estados y solicitudes ajenas sin cambios', async () => withAcceptanceFixtures(async ({make})=>{
+    const f=await make(),path=`/solicitudes/${f.request.id}`,before=await fingerprint();
+    for(const action of ['iniciar','completar','cancelar']){
+      const actor=action==='cancelar'?clients[0]:techActor(8);
+      await read(`${path}/${action}`,{method:'PATCH',token:null},401);
+      await read(`${path}/${action}`,{method:'PATCH',actor:admin},403);
+      await read(`${path}/${action}`,{method:'PATCH',actor:action==='cancelar'?techActor(8):clients[0]},403);
+      await read(`${path}/${action}`,{method:'PATCH',actor:action==='cancelar'?suspendedClient:techActor(3)},403);
+      await read(`${path}/${action}`,{method:'PATCH',actor:action==='cancelar'?clients[1]:techActor(0)},404);
+      await read(`${path}/${action}`,{method:'PATCH',actor,body:{}},400);
+      await read(`/solicitudes/bad/${action}`,{method:'PATCH',actor},400);
+      await read(`/solicitudes/${randomUUID()}/${action}`,{method:'PATCH',actor},404);
+      if(action!=='cancelar'){
+        await read(`${path}/${action}`,{method:'PATCH',actor:techActor(2)},403);
+        await read(`${path}/${action}`,{method:'PATCH',actor},404);
+      }
+    }
+    for(const actor of [clients[0],admin,techActor(2),techActor(3)])await read('/tecnico/trabajos',{actor},403);
+    await read('/tecnico/trabajos',{token:null},401);
+    assert.equal(await fingerprint(),before);
+    await read(`${path}/aceptar`,{method:'PATCH',actor:techActor(8)});
+    await read(`${path}/completar`,{method:'PATCH',actor:techActor(8)},409);
+    await read(`${path}/cancelar`,{method:'PATCH'},409);
+    await read(`${path}/iniciar`,{method:'PATCH',actor:techActor(8)});
+    await read(`${path}/cancelar`,{method:'PATCH'},409);
+    await read(`${path}/completar`,{method:'PATCH',actor:techActor(8)});
+    await read(`${path}/iniciar`,{method:'PATCH',actor:techActor(8)},409);
+    await read(`${path}/cancelar`,{method:'PATCH'},409);
+  }));
+
+  await caseTest('S6-03: rollback real posterior a escrituras y antes del commit', async () => {
+    const service=require('../src/services/solicitudes.service');
+    for(const [operation,phase] of [['startServiceRequest','request'],['completeServiceRequest','request'],['cancelOwnServiceRequest','request'],['cancelOwnServiceRequest','CANCELLED'],['cancelOwnServiceRequest','EXPIRED'],['cancelOwnServiceRequest','commit']])await withAcceptanceFixtures(async ({make})=>{
+      const f=await make();
+      if(operation!=='cancelOwnServiceRequest')await service.acceptServiceOffer(f.request.id,acceptingActor(8),{prisma:writer});
+      if(operation==='completeServiceRequest')await service.startServiceRequest(f.request.id,acceptingActor(8),{prisma:writer});
+      const before=await fingerprint(),marker=new Error('S603 controlled');
+      const failing={$transaction:(callback,options)=>writer.$transaction(async tx=>{
+        const scoped={$queryRaw:(...args)=>tx.$queryRaw(...args),serviceRequest:{findFirst:args=>tx.serviceRequest.findFirst(args),update:async args=>{const result=await tx.serviceRequest.update(args);if(phase==='request')throw marker;return result;}},
+          serviceOffer:{updateMany:async args=>{const result=await tx.serviceOffer.updateMany(args);if(phase===args.data.status)throw marker;return result;}}};
+        const result=await callback(scoped);if(phase==='commit')throw marker;return result;
+      },options)};
+      await assert.rejects(service[operation](f.request.id,operation==='cancelOwnServiceRequest'?clients[0]:acceptingActor(8),{prisma:failing}),e=>e===marker);
+      assert.equal(await fingerprint(),before);
+    });
+  });
+
+  await caseTest('S6-03: SQL constante, proyeccion minima y GET sin escrituras', async () => {
+    const {cancelOwnServiceRequest,listAssignedServiceRequests}=require('../src/services/solicitudes.service');const cancellation=[],listing=[];
+    for(const size of [1,31])await withAcceptanceFixtures(async ({make})=>{
+      const f=await make();
+      for(let i=1;i<size;i++)await writer.serviceOffer.create({data:offerData(f.request,technicians[8],'RELEASED')});
+      queryCount=0;await cancelOwnServiceRequest(f.request.id,clients[0],{prisma:writer});cancellation.push(queryCount);
+      for(let i=0;i<size;i++)await make(8,{status:'ACCEPTED',acceptedAt:historical,createdAt:historical,expiresAt:new Date(historical.getTime()+86400000)},{technicianId:technicians[8].id,status:'COMPLETED',acceptedAt:historical,completedAt:historical});
+      const before=await fingerprint();queryCount=0;writeCount=0;
+      const jobs=await listAssignedServiceRequests(acceptingActor(8),{prisma:writer});listing.push(queryCount);assert.equal(writeCount,0);assert.equal(jobs.length,size);
+      for(const row of jobs)assert.deepEqual(Object.keys(row).sort(),['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','acceptedAt','completedAt','cancelledAt'].sort());
+      assert.equal(await fingerprint(),before);
+      const response=await read('/tecnico/trabajos',{actor:techActor(8)});assert.equal(response.length,size);
+      for(const row of response)assert.ok(!Object.hasOwn(row,'clientPhone')&&!Object.hasOwn(row,'address')&&!Object.hasOwn(row,'technicianId'));
+    });
+    assert.equal(cancellation[0],cancellation[1]);assert.equal(listing[0],listing[1]);
+    console.log(JSON.stringify({checkpoint:'S6-03',cardinalities:[1,31],cancellationSqlQueries:cancellation,jobsSqlQueries:listing}));
+  });
+
+  await caseTest('S6-03: carreras entre transiciones, aceptacion, rechazo y reseleccion', async () => {
+    for(const action of ['iniciar','completar','cancelar'])await withAcceptanceFixtures(async ({make})=>{
+      const f=await make(),path=`/solicitudes/${f.request.id}`,actor=action==='cancelar'?clients[0]:techActor(8);
+      if(action!=='cancelar')await read(`${path}/aceptar`,{method:'PATCH',actor});
+      if(action==='completar')await read(`${path}/iniciar`,{method:'PATCH',actor});
+      const responses=await Promise.all([1,2].map(()=>send(`${path}/${action}`,{method:'PATCH',actor})));
+      assert.deepEqual(responses.map(r=>r.status),[200,200]);assert.deepEqual(await responses[0].json(),await responses[1].json());
+    });
+    for(const action of ['aceptar','rechazar','ofertas'])await withAcceptanceFixtures(async ({make})=>{
+      const f=await make(8,action==='ofertas'?{expiresAt:new Date('2026-11-21T12:00:00Z')}:{}) ,path=`/solicitudes/${f.request.id}`;
+      const [cancelled,other]=await Promise.all([send(`${path}/cancelar`,{method:'PATCH'}),send(`${path}/${action}`,action==='ofertas'?{method:'POST',body:{technicianId:technicians[0].id}}:{method:'PATCH',actor:techActor(8)})]);
+      assert.ok([200,409].includes(cancelled.status));assert.ok([200,201,409].includes(other.status));
+      if(action==='aceptar')assert.deepEqual([cancelled.status,other.status].sort(),[200,409]);else assert.equal(cancelled.status,200);
+      const stored=await observer.serviceRequest.findUnique({where:{id:f.request.id}}),offers=await observer.serviceOffer.findMany({where:{requestId:f.request.id}});
+      assert.equal(stored.status,cancelled.status===200?'CANCELLED':'ACCEPTED');assert.ok(offers.every(o=>o.status!=='PENDING'));
+    });
+    await withAcceptanceFixtures(async ({make})=>{
+      const f=await make(),path=`/solicitudes/${f.request.id}`,actor=techActor(8);await read(`${path}/aceptar`,{method:'PATCH',actor});
+      const [start,complete]=await Promise.all(['iniciar','completar'].map(action=>send(`${path}/${action}`,{method:'PATCH',actor})));
+      assert.equal(start.status,200);assert.ok([200,409].includes(complete.status));
+    });
+    await withAcceptanceFixtures(async ({make})=>{
+      const a=await make(),actor=techActor(8);await read(`/solicitudes/${a.request.id}/aceptar`,{method:'PATCH',actor});await read(`/solicitudes/${a.request.id}/iniciar`,{method:'PATCH',actor});const b=await make();
+      const [complete,accept]=await Promise.all([send(`/solicitudes/${a.request.id}/completar`,{method:'PATCH',actor}),send(`/solicitudes/${b.request.id}/aceptar`,{method:'PATCH',actor})]);
+      assert.equal(complete.status,200);assert.ok([200,409].includes(accept.status));
+      assert.equal(await observer.serviceRequest.count({where:{technicianId:technicians[8].id,status:{in:['ACCEPTED','IN_PROGRESS']}}}),accept.status===200?1:0);
+    });
+  });
+
+  await caseTest('S6-03: reloj de cancelacion posterior a espera real por oferta', async () => withAcceptanceFixtures(async ({make})=>{
+    const {cancelOwnServiceRequest}=require('../src/services/solicitudes.service');const f=await make(8,{expiresAt:new Date(Date.now()+250)}),blocker=new Client({connectionString});
+    let operation,calls=0;
+    try{
+      await blocker.connect();await blocker.query('BEGIN');await blocker.query('SELECT id FROM "ServiceOffer" WHERE id=$1 FOR UPDATE',[f.offer.id]);
+      operation=cancelOwnServiceRequest(f.request.id,clients[0],{prisma:writer,now:()=>{calls++;return new Date();}}).then(value=>({value}),error=>({error}));
+      let waiting=false;for(let i=0;i<60;i++){
+        const [locks]=await observer.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%FROM "ServiceOffer"%'`;
+        if(locks.n){waiting=true;break;}await new Promise(resolve=>setTimeout(resolve,10));
+      }
+      assert.ok(waiting);assert.equal(calls,0);await new Promise(resolve=>setTimeout(resolve,Math.max(0,f.offer.expiresAt.getTime()-Date.now()+2)));
+      await blocker.query('COMMIT');const result=await operation;assert.equal(result.error,undefined);assert.equal(calls,1);assert.ok(result.value.cancelledAt>=f.offer.expiresAt);
+      assert.equal((await observer.serviceOffer.findUnique({where:{id:f.offer.id}})).status,'EXPIRED');
     }finally{try{await blocker.query('ROLLBACK');}finally{await blocker.end();if(operation)await operation;}}
   }));
 

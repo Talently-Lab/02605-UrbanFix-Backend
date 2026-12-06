@@ -1006,6 +1006,8 @@ Solo devuelve solicitudes que fueron asignadas al técnico autenticado. Incluye 
 
 El detalle de cada solicitud se consulta mediante GET /api/solicitudes/:id.
 
+Implementado en S6-03. La selección usa ServiceRequest.technicianId y los estados ACCEPTED, IN_PROGRESS, COMPLETED y CANCELLED; no convierte las ofertas históricas en asignaciones vigentes ni incluye PENDING después de una retirada D-041. El listado devuelve exclusivamente los campos del ejemplo, sin dirección exacta, contactos, datos del cliente ni ofertas. No realiza escrituras ni consultas por cada elemento.
+
 ### BLOQUE 17 — INICIO DEL TRABAJO
 
 #### `PATCH /api/solicitudes/:id/iniciar`
@@ -1072,6 +1074,10 @@ La finalización y su fecha se registran en una misma operación. El trabajo dej
 
 Si la solicitud ya está COMPLETED y corresponde al mismo técnico, devuelve HTTP 200 con completedAt original. No repite la finalización.
 
+S6-03 implementa inicio y finalización reutilizando los bloqueos de cuentas → técnico → solicitud → ofertas y revalidando cuenta activa, aprobación y asignación dentro de la transacción. Captura un único instante después de los locks. Inicio registra updatedAt; finalización registra completedAt y updatedAt. Las dos operaciones conservan acceptedAt, technicianId y el historial de ofertas. No existe un timestamp startedAt en el contrato ni se incorpora uno.
+
+La asignación exigida por estas operaciones se comprueba antes del estado: un técnico no asignado recibe HTTP 404 aunque sea destinatario de una oferta PENDING consultable. Para un técnico asignado, un estado incompatible devuelve HTTP 409; los reintentos expresamente admitidos conservan sus fechas y no escriben. Las consultas de detalle existentes preservan D-043: dirección y teléfono del cliente únicamente en ACCEPTED e IN_PROGRESS; se excluyen después de completar.
+
 ### BLOQUE 19 — CANCELACIÓN DE SOLICITUD
 
 #### `PATCH /api/solicitudes/:id/cancelar`
@@ -1114,6 +1120,8 @@ La cancelación y el cierre de ofertas forman una misma transacción.
 Si ya fue cancelada por la misma cuenta, devuelve HTTP 200 con la cancelación original.
 
 Las solicitudes COMPLETED no admiten cancelación. Una carrera entre aceptar y cancelar se resuelve comprobando el estado bajo control de concurrencia.
+
+S6-03 implementa únicamente la cancelación del CLIENT titular; las cancelaciones administrativas siguen reservadas para S6-04. Bloquea la cuenta del cliente, la solicitud y sus ofertas, sin tomar un lock de técnico porque PENDING no tiene asignación vigente. Revalida titularidad, estado PENDING y technicianId nulo, y utiliza un solo instante posterior a esos bloqueos. En ese instante, expiresAt igual o anterior se clasifica EXPIRED y el resto de ofertas PENDING se clasifica CANCELLED mediante dos operaciones agrupadas. Los demás estados de oferta y sus timestamps no se modifican. Una primera aceptación histórica conservada por D-041 no impide la cancelación válida de la solicitud que volvió a PENDING.
 
 ### BLOQUE 20 — LISTADO ADMINISTRATIVO DE USUARIOS
 

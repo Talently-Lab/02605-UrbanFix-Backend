@@ -1,6 +1,6 @@
 const express = require('express');
 const { authenticate, authorize } = require('../middleware/auth.middleware');
-const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers, createServiceOffer, rejectServiceOffer, acceptServiceOffer } = require('../services/solicitudes.service');
+const { createServiceRequest, listOwnServiceRequests, getServiceRequestDetail, listReceivedServiceOffers, createServiceOffer, rejectServiceOffer, acceptServiceOffer, startServiceRequest, completeServiceRequest, cancelOwnServiceRequest, listAssignedServiceRequests } = require('../services/solicitudes.service');
 const { sendInternalProblem } = require('../lib/internal-problem');
 const { isParserTransportError } = require('../middleware/problem.middleware');
 
@@ -34,9 +34,12 @@ function createSolicitudesRouter({ prisma, jwtSecret }) {
       }));
     } catch (error) { next(error); }
   });
-  for (const [action, operation] of [['rechazar', rejectServiceOffer], ['aceptar', acceptServiceOffer]]) {
-    router.patch(`/:id/${action}`, authorize('TECHNICIAN'), (req, res, next) => {
-      if (!req.user.technician?.id || req.user.technician.approvalStatus !== 'APPROVED') {
+  for (const [action, operation, role = 'TECHNICIAN'] of [
+    ['rechazar', rejectServiceOffer], ['aceptar', acceptServiceOffer],
+    ['iniciar', startServiceRequest], ['completar', completeServiceRequest], ['cancelar', cancelOwnServiceRequest, 'CLIENT'],
+  ]) {
+    router.patch(`/:id/${action}`, authorize(role), (req, res, next) => {
+      if (role === 'TECHNICIAN' && (!req.user.technician?.id || req.user.technician.approvalStatus !== 'APPROVED')) {
         return res.status(403).type('application/problem+json').json({
           type: '/problems/technician-not-approved', title: 'Aprobación requerida', status: 403,
           detail: 'Tu perfil técnico debe estar aprobado para realizar esta acción.',
@@ -167,4 +170,19 @@ function handleRequestCreationError(error, req, res, next) {
   return sendInternalProblem(res, error, context);
 }
 
-module.exports = { createSolicitudesRouter, handleRequestCreationError };
+function createTechnicianJobsRouter({ prisma, jwtSecret }) {
+  const router = express.Router();
+  router.get('/', authenticate({ prisma, jwtSecret }), authorize('TECHNICIAN'), async (req, res, next) => {
+    res.locals.requestCreationStartedAt = performance.now();
+    res.locals.databaseDiagnostics = new Map();
+    res.locals.offerMutationMethod = 'GET';
+    res.locals.offerMutationRoute = '/api/tecnico/trabajos';
+    try {
+      res.status(200).json(await listAssignedServiceRequests(req.user, { prisma, databaseDiagnostics: res.locals.databaseDiagnostics }));
+    } catch (error) { next(error); }
+  });
+  router.use(handleRequestCreationError);
+  return router;
+}
+
+module.exports = { createSolicitudesRouter, createTechnicianJobsRouter, handleRequestCreationError };
