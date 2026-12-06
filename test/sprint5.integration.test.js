@@ -1005,6 +1005,21 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
     }finally{try{await blocker.query('ROLLBACK');}finally{await blocker.end();if(operation)await operation;}}
   }));
 
+  await caseTest('S6-04: D-051 login concurrente y JWT previo, ADMIN revalidado', async () => withAdminFixtures(async () => {
+    const bcrypt=require('bcryptjs'),{loginUser}=require('../src/services/auth.service');
+    const password='S604-independent-fixture',user=users.find(row=>row.id===technicians[8].userId);
+    await writer.user.update({where:{id:user.id},data:{passwordHash:await bcrypt.hash(password,4)}});
+    const before=await observer.user.findUnique({where:{id:user.id},select:{lastLoginAt:true}});
+    let notify,release;const compared=new Promise(resolve=>{notify=resolve;}),gate=new Promise(resolve=>{release=resolve;});
+    const login=loginUser({email:user.email,password},{prisma:writer,comparePassword:async(value,hash)=>{const ok=await bcrypt.compare(value,hash);notify();await gate;return ok;},signToken:async()=> 'local-fixture-token'}).then(value=>({value}),error=>({error}));
+    try{await compared;await read(`/admin/usuarios/${user.id}/suspender`,{actor:admin,method:'PATCH'});}finally{release();}
+    const result=await login;assert.equal(result.value,undefined);assert.equal(result.error?.status,403);assert.equal(result.error?.type,'/problems/account-suspended');
+    assert.deepEqual(await observer.user.findUnique({where:{id:user.id},select:{lastLoginAt:true}}),before);
+    await read('/auth/login',{method:'POST',body:{email:user.email,password}},403);await read('/usuarios/me',{actor:techActor(8)},403);
+    await writer.user.update({where:{id:admin.id},data:{accountStatus:'SUSPENDED'}});
+    const snapshot=await fingerprint();await assert.rejects(moderation.reactivateAccount(user.id,adminActor,{prisma:writer}),e=>e.status===403);assert.equal(await fingerprint(),snapshot);
+  }));
+
   await caseTest('S6-01: offerExpiresAt, límites, privacidad y consultas sin escrituras', async () => {
     const { listOwnServiceRequests } = require('../src/services/solicitudes.service');
     const before = await fingerprint();

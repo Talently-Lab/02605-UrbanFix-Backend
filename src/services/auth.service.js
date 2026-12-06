@@ -141,9 +141,20 @@ async function loginUser(input, { prisma, comparePassword, signToken, now = () =
     lastLoginAt: user.lastLoginAt, isTestUser: user.isTestUser,
   };
   const accessToken = await signToken({ userId: user.id, role: user.role });
-  await runPrismaQuery(databaseDiagnostics, 'User', 'update', prisma.user, {
-    where: { id: user.id }, data: { lastLoginAt: now() },
-  });
+  try {
+    await runPrismaQuery(databaseDiagnostics, 'User', 'update', prisma.user, {
+      where: { id: user.id, accountStatus: 'ACTIVE' }, data: { lastLoginAt: now() },
+    });
+  } catch (error) {
+    if (error.code !== 'P2025') throw error;
+    const current = await runPrismaQuery(databaseDiagnostics, 'User', 'findUnique', prisma.user, {
+      where: { id: user.id }, select: { accountStatus: true },
+    });
+    if (current?.accountStatus !== 'SUSPENDED') throw error;
+    throw Object.assign(new Error('Tu cuenta está suspendida. Contactá al equipo de UrbanFix.'), {
+      status: 403, type: '/problems/account-suspended',
+    });
+  }
   return { accessToken, tokenType: 'Bearer', expiresIn: 3600, user: identity };
 }
 
