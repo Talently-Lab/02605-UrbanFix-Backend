@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "UrbanFix Sprint 5",
+    "name": "UrbanFix Sprint 6",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "QA es el entorno destinado a pruebas funcionales; usar solo el destino QA verificado. No ejecutada remotamente. Login, registro y PATCH escriben datos. Escrituras deshabilitadas por defecto. Login antes de Perfil; seleccionar requests y rol conscientemente, no ejecutar toda la coleccion como flujo de alta. Sprint 5 verificado localmente; disponibilidad remota pendiente. Elegir cada petición conscientemente. Crear solicitudes exige allowWrites=true y allowRequestCreation=true; cada POST exitoso crea una solicitud nueva. Los casos de rol requieren configurar expectedRole y el token correspondiente."
+    "description": "QA es el entorno destinado a pruebas funcionales; usar solo el destino QA verificado. No ejecutada remotamente. Login, registro y PATCH escriben datos. Escrituras deshabilitadas por defecto. Login antes de Perfil; seleccionar requests y rol conscientemente, no ejecutar toda la coleccion como flujo de alta. Sprint 5 verificado localmente; disponibilidad remota pendiente. Elegir cada petición conscientemente. Crear solicitudes exige allowWrites=true y allowRequestCreation=true; cada POST exitoso crea una solicitud nueva. Los casos de rol requieren configurar expectedRole y el token correspondiente. S6-02.B: reseleccion y rechazo dirigidos. Requieren allowWrites=true, requestId y rol apropiado. No ejecutar toda la coleccion como un flujo. Validacion remota pendiente. S6-02.C: aceptacion atomica; solo con allowWrites=true y token TECHNICIAN APPROVED. Un reintento en ACCEPTED no vuelve a liberar ofertas. No se capturan timestamps internos."
   },
   "event": [
     {
@@ -818,7 +818,7 @@
                   "const states = ['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED'];",
                   "const baseKeys = ['id','category','description','neighborhoodId','neighborhoodName','preferredTime','status','technicianId','technicianName','createdAt','acceptedAt'];",
                   "const general = (row, detail) => {",
-                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : baseKeys, detail ? ['technicianPhone','address','clientPhone'] : []);",
+                  "  keys(row, detail ? [...baseKeys,'completedAt','cancelledAt'] : [...baseKeys,'offerExpiresAt'], detail ? ['technicianPhone','address','clientPhone'] : []);",
                   "  ensure(uuid(row.id) && uuid(row.neighborhoodId), 'UUID inválido');",
                   "  ensure(categories.includes(row.category) && states.includes(row.status) && ['MORNING','AFTERNOON','ANY'].includes(row.preferredTime), 'Enum inválido');",
                   "  ensure(typeof row.description === 'string' && typeof row.neighborhoodName === 'string', 'Texto inválido');",
@@ -831,7 +831,11 @@
                   "pm.test('HTTP 200 y solicitudes propias sin teléfono ni dirección', () => {",
                   "  ensure(pm.response.code === 200, 'Se esperaba HTTP 200');",
                   "  const rows=pm.response.json(); ensure(Array.isArray(rows), 'Array requerido');",
-                  "  rows.forEach(row=>general(row,false));",
+                  "  rows.forEach(row=>{",
+                  "    general(row,false);",
+                  "    ensure(row.offerExpiresAt === null || timestamp(row.offerExpiresAt), 'Vencimiento inválido');",
+                  "    if (row.status !== 'PENDING') ensure(row.offerExpiresAt === null, 'Vencimiento no autorizado');",
+                  "  });",
                   "});"
                 ]
               }
@@ -1441,6 +1445,629 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Sprint 6 - Reseleccion y rechazo",
+      "item": [
+        {
+          "name": "Reseleccionar tecnico - CLIENT",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/ofertas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicianId\": \"{{technicianId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "pm.test('201 y proyeccion exacta', () => { if (pm.response.code !== 201 || Object.keys(body).sort().join(',') !== 'createdAt,expiresAt,id,requestId,status,technicianId') throw new Error(); });",
+                  "pm.test('Identidad y estado', () => { if (![body.id,body.requestId,body.technicianId].every(v => uuid.test(v)) || body.status !== 'PENDING' || body.requestId.toLowerCase() !== pm.environment.get('requestId').toLowerCase() || body.technicianId.toLowerCase() !== pm.environment.get('technicianId').toLowerCase()) throw new Error(); });",
+                  "pm.test('UTC milisegundos y vigencia 24 h', () => { if (!iso.test(body.createdAt) || !iso.test(body.expiresAt) || Date.parse(body.expiresAt) - Date.parse(body.createdAt) !== 86400000) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar oferta - TECHNICIAN APPROVED",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/rechazar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "pm.test('200 y proyeccion exacta', () => { if (pm.response.code !== 200 || Object.keys(body).sort().join(',') !== 'offerId,requestId,status') throw new Error(); });",
+                  "pm.test('Identidad y rechazo registrado', () => { if (!uuid.test(body.requestId) || !uuid.test(body.offerId) || body.status !== 'REJECTED' || body.requestId.toLowerCase() !== pm.environment.get('requestId').toLowerCase()) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sprint 6 - Aceptacion",
+      "item": [
+        {
+          "name": "Aceptar oferta - TECHNICIAN APPROVED",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/aceptar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "pm.test('200 y proyeccion exacta', () => { if (pm.response.code !== 200 || Object.keys(body).sort().join(',') !== 'acceptedAt,id,offer,status,technicianId' || !body.offer || Object.keys(body.offer).sort().join(',') !== 'id,status') throw new Error(); });",
+                  "pm.test('Identidad y estados de aceptacion', () => { if (![body.id,body.technicianId,body.offer.id].every(v => uuid.test(v)) || body.id.toLowerCase() !== pm.environment.get('requestId').toLowerCase() || body.status !== 'ACCEPTED' || body.offer.status !== 'ACCEPTED') throw new Error(); });",
+                  "pm.test('Primera aceptacion UTC con milisegundos', () => { if (!iso.test(body.acceptedAt) || !Number.isFinite(Date.parse(body.acceptedAt))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sprint 6 - Ciclo de vida",
+      "item": [
+        {
+          "name": "Iniciar trabajo - TECHNICIAN asignado",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/iniciar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "pm.test('200 y proyeccion exacta', () => { if(pm.response.code !== 200) throw new Error(); const rows = [body]; if(!Array.isArray(rows)) throw new Error(); for(const row of rows) { if(Object.keys(row).sort().join(',') !== 'id,status,technicianId,updatedAt') throw new Error(); } });",
+                  "pm.test('Estados, UUID y fechas UTC', () => { const properties = {\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"status\":{\"type\":\"string\",\"enum\":[\"IN_PROGRESS\"]},\"technicianId\":{\"type\":\"string\",\"format\":\"uuid\"},\"updatedAt\":{\"type\":\"string\",\"format\":\"date-time\"}}; for(const row of [body]) for(const [key,property] of Object.entries(properties)) { const value=row[key]; if(value===null&&property.nullable) continue; if(property.enum&&!property.enum.includes(value)) throw new Error(); if(property.format==='uuid'&&!uuid.test(value)) throw new Error(); if(property.format==='date-time'&&(!iso.test(value)||!Number.isFinite(Date.parse(value)))) throw new Error(); } });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Completar trabajo - TECHNICIAN asignado",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/completar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "pm.test('200 y proyeccion exacta', () => { if(pm.response.code !== 200) throw new Error(); const rows = [body]; if(!Array.isArray(rows)) throw new Error(); for(const row of rows) { if(Object.keys(row).sort().join(',') !== 'completedAt,id,status,technicianId') throw new Error(); } });",
+                  "pm.test('Estados, UUID y fechas UTC', () => { const properties = {\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"status\":{\"type\":\"string\",\"enum\":[\"COMPLETED\"]},\"technicianId\":{\"type\":\"string\",\"format\":\"uuid\"},\"completedAt\":{\"type\":\"string\",\"format\":\"date-time\"}}; for(const row of [body]) for(const [key,property] of Object.entries(properties)) { const value=row[key]; if(value===null&&property.nullable) continue; if(property.enum&&!property.enum.includes(value)) throw new Error(); if(property.format==='uuid'&&!uuid.test(value)) throw new Error(); if(property.format==='date-time'&&(!iso.test(value)||!Number.isFinite(Date.parse(value)))) throw new Error(); } });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancelar solicitud PENDING - CLIENT titular",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/cancelar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "pm.test('200 y proyeccion exacta', () => { if(pm.response.code !== 200) throw new Error(); const rows = [body]; if(!Array.isArray(rows)) throw new Error(); for(const row of rows) { if(Object.keys(row).sort().join(',') !== 'cancelledAt,cancelledById,id,status') throw new Error(); } });",
+                  "pm.test('Estados, UUID y fechas UTC', () => { const properties = {\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"status\":{\"type\":\"string\",\"enum\":[\"CANCELLED\"]},\"cancelledById\":{\"type\":\"string\",\"format\":\"uuid\"},\"cancelledAt\":{\"type\":\"string\",\"format\":\"date-time\"}}; for(const row of [body]) for(const [key,property] of Object.entries(properties)) { const value=row[key]; if(value===null&&property.nullable) continue; if(property.enum&&!property.enum.includes(value)) throw new Error(); if(property.format==='uuid'&&!uuid.test(value)) throw new Error(); if(property.format==='date-time'&&(!iso.test(value)||!Number.isFinite(Date.parse(value)))) throw new Error(); } });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar trabajos - TECHNICIAN APPROVED",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/tecnico/trabajos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "pm.test('200 y proyeccion exacta', () => { if(pm.response.code !== 200) throw new Error(); const rows = body; if(!Array.isArray(rows)) throw new Error(); for(const row of rows) { if(Object.keys(row).sort().join(',') !== 'acceptedAt,cancelledAt,category,completedAt,description,id,neighborhoodId,neighborhoodName,preferredTime,status') throw new Error(); } });",
+                  "pm.test('Estados, UUID y fechas UTC', () => { const properties = {\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"category\":{\"type\":\"string\",\"enum\":[\"GAS\",\"ELECTRICITY\",\"PLUMBING\",\"LOCKSMITH\",\"MASONRY\"]},\"description\":{\"type\":\"string\"},\"neighborhoodId\":{\"type\":\"string\",\"format\":\"uuid\"},\"neighborhoodName\":{\"type\":\"string\"},\"preferredTime\":{\"type\":\"string\",\"enum\":[\"MORNING\",\"AFTERNOON\",\"ANY\"]},\"status\":{\"type\":\"string\",\"enum\":[\"ACCEPTED\",\"IN_PROGRESS\",\"COMPLETED\",\"CANCELLED\"]},\"acceptedAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"completedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"nullable\":true},\"cancelledAt\":{\"type\":\"string\",\"format\":\"date-time\",\"nullable\":true}}; for(const row of body) for(const [key,property] of Object.entries(properties)) { const value=row[key]; if(value===null&&property.nullable) continue; if(property.enum&&!property.enum.includes(value)) throw new Error(); if(property.format==='uuid'&&!uuid.test(value)) throw new Error(); if(property.format==='date-time'&&(!iso.test(value)||!Number.isFinite(Date.parse(value)))) throw new Error(); } });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sprint 6 - Administracion",
+      "description": "Token ADMIN e IDs autorizados. Escrituras deshabilitadas por defecto. Para IN_PROGRESS, revisar los trabajos y cambiar expresamente confirmInProgressCancellation a true. Descripcion integra con riesgo residual de datos personales.",
+      "item": [
+        {
+          "name": "Usuarios administrativos",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/usuarios?role=CLIENT&accountStatus=ACTIVE"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"name\",\"email\",\"role\",\"accountStatus\",\"createdAt\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"},\"email\":{\"type\":\"string\"},\"role\":{\"type\":\"string\",\"enum\":[\"CLIENT\",\"TECHNICIAN\",\"ADMIN\"]},\"accountStatus\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"SUSPENDED\"]},\"createdAt\":{\"type\":\"string\",\"format\":\"date-time\"}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=body; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Solicitudes administrativas",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/solicitudes?status=PENDING"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"category\",\"description\",\"neighborhoodId\",\"neighborhoodName\",\"preferredTime\",\"status\",\"clientId\",\"clientName\",\"clientEmail\",\"technicianId\",\"technicianName\",\"createdAt\",\"acceptedAt\",\"completedAt\",\"cancelledAt\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"category\":{\"type\":\"string\",\"enum\":[\"GAS\",\"ELECTRICITY\",\"PLUMBING\",\"LOCKSMITH\",\"MASONRY\"]},\"description\":{\"type\":\"string\"},\"neighborhoodId\":{\"type\":\"string\",\"format\":\"uuid\"},\"neighborhoodName\":{\"type\":\"string\"},\"preferredTime\":{\"type\":\"string\",\"enum\":[\"MORNING\",\"AFTERNOON\",\"ANY\"]},\"status\":{\"type\":\"string\",\"enum\":[\"PENDING\",\"ACCEPTED\",\"IN_PROGRESS\",\"COMPLETED\",\"CANCELLED\"]},\"clientId\":{\"type\":\"string\",\"format\":\"uuid\"},\"clientName\":{\"type\":\"string\"},\"clientEmail\":{\"type\":\"string\"},\"technicianId\":{\"type\":\"string\",\"format\":\"uuid\",\"nullable\":true},\"technicianName\":{\"type\":\"string\",\"nullable\":true},\"createdAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"acceptedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"nullable\":true},\"completedAt\":{\"type\":\"string\",\"format\":\"date-time\",\"nullable\":true},\"cancelledAt\":{\"type\":\"string\",\"format\":\"date-time\",\"nullable\":true}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=body; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfiles tecnicos",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/tecnicos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"userId\",\"name\",\"email\",\"accountStatus\",\"approvalStatus\",\"specialties\",\"neighborhoods\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"userId\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"},\"email\":{\"type\":\"string\"},\"accountStatus\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"SUSPENDED\"]},\"approvalStatus\":{\"type\":\"string\",\"enum\":[\"PENDING\",\"APPROVED\",\"REJECTED\"]},\"specialties\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"category\",\"licenseNumber\"],\"properties\":{\"category\":{\"type\":\"string\",\"enum\":[\"GAS\",\"ELECTRICITY\",\"PLUMBING\",\"LOCKSMITH\",\"MASONRY\"]},\"licenseNumber\":{\"type\":\"string\",\"nullable\":true}}}},\"neighborhoods\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"name\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"}}}}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=body; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle tecnico",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/tecnicos/{{technicianId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"userId\",\"name\",\"email\",\"accountStatus\",\"approvalStatus\",\"specialties\",\"neighborhoods\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"userId\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"},\"email\":{\"type\":\"string\"},\"accountStatus\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"SUSPENDED\"]},\"approvalStatus\":{\"type\":\"string\",\"enum\":[\"PENDING\",\"APPROVED\",\"REJECTED\"]},\"specialties\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"category\",\"licenseNumber\"],\"properties\":{\"category\":{\"type\":\"string\",\"enum\":[\"GAS\",\"ELECTRICITY\",\"PLUMBING\",\"LOCKSMITH\",\"MASONRY\"]},\"licenseNumber\":{\"type\":\"string\",\"nullable\":true}}}},\"neighborhoods\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"name\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"}}}}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aprobar perfil",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/tecnicos/{{technicianId}}/aprobacion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approvalStatus\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"approvalStatus\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"approvalStatus\":{\"type\":\"string\",\"enum\":[\"APPROVED\",\"REJECTED\"]}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar perfil",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/tecnicos/{{technicianId}}/aprobacion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approvalStatus\": \"REJECTED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"approvalStatus\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"approvalStatus\":{\"type\":\"string\",\"enum\":[\"APPROVED\",\"REJECTED\"]}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suspender cuenta (sin confirmar trabajos en curso)",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/usuarios/{{targetUserId}}/suspender",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmInProgressCancellation\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"role\",\"accountStatus\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"role\":{\"type\":\"string\",\"enum\":[\"CLIENT\",\"TECHNICIAN\"]},\"accountStatus\":{\"type\":\"string\",\"enum\":[\"SUSPENDED\"]}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reactivar cuenta",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/usuarios/{{targetUserId}}/reactivar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"role\",\"accountStatus\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"role\":{\"type\":\"string\",\"enum\":[\"CLIENT\",\"TECHNICIAN\"]},\"accountStatus\":{\"type\":\"string\",\"enum\":[\"ACTIVE\"]}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancelar por moderacion",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/solicitudes/{{requestId}}/cancelar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const schema = {\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"id\",\"status\",\"cancelledById\",\"cancelledAt\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"status\":{\"type\":\"string\",\"enum\":[\"CANCELLED\"]},\"cancelledById\":{\"type\":\"string\",\"format\":\"uuid\"},\"cancelledAt\":{\"type\":\"string\",\"format\":\"date-time\"}}};",
+                  "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+                  "const iso = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;",
+                  "function check(s,v) { if(v===null) return s.nullable===true; if(s.enum&&!s.enum.includes(v)) return false; if(s.type==='object') return !!v&&typeof v==='object'&&!Array.isArray(v)&&(s.required||[]).every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>Object.hasOwn(s.properties,k)&&check(s.properties[k],v[k])); if(s.type==='array') return Array.isArray(v)&&v.every(row=>check(s.items,row)); if(s.type==='string') return typeof v==='string'&&(s.format!=='uuid'||uuid.test(v))&&(s.format!=='date-time'||(iso.test(v)&&Number.isFinite(Date.parse(v)))); return true; }",
+                  "pm.test('200, contrato y privacidad estrictos', () => { if(pm.response.code!==200) throw new Error(); const rows=[body]; if(!Array.isArray(rows)||!rows.every(row=>check(schema,row))) throw new Error(); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "targetUserId",
+      "value": "",
+      "type": "string"
     }
   ]
 }

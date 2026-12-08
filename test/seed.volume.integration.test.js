@@ -93,11 +93,12 @@ test('PostgreSQL Volumen: atomicidad, preservación, persistencia, integridad e 
       FROM "ServiceRequest" r JOIN "User" u ON u.id = r."clientId"`;
     assert.deepEqual(counts, { total: 200, clean: 190 });
     const [overlaps] = await observer.$queryRaw`
-      SELECT count(*)::int AS n FROM "ServiceRequest" a JOIN "ServiceRequest" b
+      SELECT count(*)::int AS n FROM "ServiceOffer" a JOIN "ServiceOffer" b
         ON a."technicianId" = b."technicianId" AND a.id < b.id
-      WHERE a."acceptedAt" IS NOT NULL AND b."acceptedAt" IS NOT NULL
-        AND a."acceptedAt" < coalesce(b."completedAt", b."cancelledAt", 'infinity'::timestamptz)
-        AND b."acceptedAt" < coalesce(a."completedAt", a."cancelledAt", 'infinity'::timestamptz)`;
+      JOIN "ServiceRequest" ar ON ar.id = a."requestId" JOIN "ServiceRequest" br ON br.id = b."requestId"
+      WHERE a.status = 'ACCEPTED' AND b.status = 'ACCEPTED'
+        AND a."acceptedAt" < coalesce(b."unassignedAt", br."completedAt", br."cancelledAt", 'infinity'::timestamptz)
+        AND b."acceptedAt" < coalesce(a."unassignedAt", ar."completedAt", ar."cancelledAt", 'infinity'::timestamptz)`;
     assert.equal(overlaps.n, 0);
     const [invalid] = await observer.$queryRaw`
       SELECT count(*)::int AS n FROM "ServiceOffer" o
@@ -109,10 +110,11 @@ test('PostgreSQL Volumen: atomicidad, preservación, persistencia, integridad e 
       WHERE t."approvalStatus" <> 'APPROVED' OR u."accountStatus" <> 'ACTIVE'
         OR u."isTestUser" <> c."isTestUser" OR s."technicianId" IS NULL OR n."technicianId" IS NULL
         OR o."expiresAt" <> o."createdAt" + interval '24 hours'
-        OR (o.status = 'ACCEPTED' AND (r."acceptedAt" < o."createdAt" OR r."acceptedAt" >= o."expiresAt"))
-        OR EXISTS (SELECT 1 FROM "ServiceRequest" job WHERE job."technicianId" = t.id
+        OR (o.status = 'ACCEPTED' AND (o."acceptedAt" < o."createdAt" OR o."acceptedAt" >= o."expiresAt"))
+        OR EXISTS (SELECT 1 FROM "ServiceOffer" job JOIN "ServiceRequest" jr ON jr.id = job."requestId"
+          WHERE job."technicianId" = t.id AND job.status = 'ACCEPTED' AND job.id <> o.id
           AND job."acceptedAt" <= o."createdAt"
-          AND o."createdAt" < coalesce(job."completedAt", job."cancelledAt", 'infinity'::timestamptz))`;
+          AND o."createdAt" < coalesce(job."unassignedAt", jr."completedAt", jr."cancelledAt", 'infinity'::timestamptz))`;
     assert.equal(invalid.n, 0);
   });
 });

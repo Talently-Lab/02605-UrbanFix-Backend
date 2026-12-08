@@ -91,6 +91,26 @@ function runResponseScript(item, { body, status = 200, headers = {}, values = {}
   return { failures, writes };
 }
 
+test('Postman mias exige offerExpiresAt UTC o null sin admitir datos adicionales de oferta', () => {
+  const item = sprint5Items().find(entry => entry.request.url === '{{baseUrl}}/api/solicitudes/mias' && entry.request.auth.type === 'bearer');
+  const id = '00000000-0000-4000-8000-000000000001';
+  const row = { id, category: 'GAS', description: 'a'.repeat(20), neighborhoodId: id, neighborhoodName: 'Caballito',
+    preferredTime: 'ANY', status: 'PENDING', technicianId: null, technicianName: null,
+    createdAt: '2026-11-29T12:00:00.000Z', acceptedAt: null, offerExpiresAt: '2026-11-30T12:00:00.123Z' };
+  for (const offerExpiresAt of [row.offerExpiresAt, null]) {
+    assert.deepEqual(runResponseScript(item, { body: [{ ...row, offerExpiresAt }] }).failures, []);
+  }
+  const missing = { ...row }; delete missing.offerExpiresAt;
+  for (const invalid of [missing, { ...row, offerExpiresAt: 'invalid' }, { ...row, offerExpiresAt: '2026-11-30T12:00:00Z' },
+    { ...row, offerExpiresAt: '2026-11-30T09:00:00.123-03:00' }, { ...row, offer: { id } }, { ...row, offerId: id }]) {
+    assert.ok(runResponseScript(item, { body: [invalid] }).failures.length > 0);
+  }
+  for (const status of ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+    assert.ok(runResponseScript(item, { body: [{ ...row, status }] }).failures.length > 0);
+    assert.deepEqual(runResponseScript(item, { body: [{ ...row, status, offerExpiresAt: null }] }).failures, []);
+  }
+});
+
 test('Postman Sprint 5 cubre las cuatro operaciones y casos negativos de autorización/privacidad', () => {
   const items = sprint5Items();
   assert.ok(items?.length >= 8);

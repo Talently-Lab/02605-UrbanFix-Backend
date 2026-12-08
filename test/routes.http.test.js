@@ -13,7 +13,7 @@ async function setup(t, role = 'CLIENT') {
   const prisma = { user: { findUnique: async () => {
     queries++;
     return { id: userId, role, accountStatus: 'ACTIVE', technician: null };
-  } } };
+  }, findMany: async () => [] } };
   const app = createApp({ prisma, jwtSecret: secret });
   const server = app.listen(0, '127.0.0.1');
   t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
@@ -59,26 +59,25 @@ test('admin deniega CLIENT y TECHNICIAN, ofertas exige rol técnico y aprobació
 test('ADMIN conserva acceso al montaje administrativo y no puede consultar ofertas', async t => {
   const fixture = await setup(t, 'ADMIN');
   for (const [path, status, type] of [
-    ['/api/admin/usuarios', 404, '/problems/not-found'],
+    ['/api/admin/usuarios', 200, undefined],
     ['/api/solicitudes', 403, '/problems/forbidden'],
   ]) {
     const response = await fixture.get(path, `Bearer ${sign()}`);
     assert.equal(response.status, status);
-    assert.equal((await response.json()).type, type);
+    const body = await response.json();
+    if (type) assert.equal(body.type, type);
+    else assert.deepEqual(body, []);
   }
   assert.equal(fixture.queries(), 2);
 });
 
-test('ruta administrativa reservada conserva 404 y ambos listados deniegan ADMIN', async t => {
+test('ADMIN consulta usuarios administrativos y conserva denegación en listados de otros roles', async t => {
   const fixture = await setup(t, 'ADMIN');
   for (const path of ['/api/admin/usuarios', '/api/solicitudes']) {
     const response = await fixture.get(path, `Bearer ${sign()}`);
-    assert.equal(response.status, path === '/api/admin/usuarios' ? 404 : 403);
-    assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
-    assert.deepEqual(await response.json(), path === '/api/admin/usuarios' ? {
-      type: '/problems/not-found', title: 'Recurso no encontrado', status: 404,
-      detail: 'El recurso solicitado no está disponible.',
-    } : {
+    assert.equal(response.status, path === '/api/admin/usuarios' ? 200 : 403);
+    assert.match(response.headers.get('content-type'), path === '/api/admin/usuarios' ? /^application\/json\b/ : /^application\/problem\+json\b/);
+    assert.deepEqual(await response.json(), path === '/api/admin/usuarios' ? [] : {
       type: '/problems/forbidden', title: 'Acceso prohibido', status: 403,
       detail: 'Tu rol no tiene permiso para realizar esta acción.',
     });

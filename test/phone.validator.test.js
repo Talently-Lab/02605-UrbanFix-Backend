@@ -53,7 +53,8 @@ test('la adecuación telefónica conserva exactamente todos los demás campos de
     [require('../prisma/data/golden').createGoldenDataset(), '499e475baefc5259fd1ff227d5db35a5bdfb72282747adfb7782abbdd0c3b64a'],
     [require('../prisma/data/volume').createVolumeDataset('2026-12-07T03:00:00.000Z'), '25c0ac412b8a3dd2fe355c0bb967c4c8de1cfb9529f0bb69af667ea8f8c4487d'],
   ]) {
-    assert.equal(hash({ ...data, user: data.user.map(({ phone, ...user }) => user) }), expected);
+    assert.equal(hash({ ...data, user: data.user.map(({ phone, ...user }) => user),
+      serviceOffer: data.serviceOffer.map(({ acceptedAt, unassignedAt, ...offer }) => offer) }), expected);
   }
 });
 

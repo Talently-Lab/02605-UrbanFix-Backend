@@ -208,6 +208,10 @@ function createVolumeDataset(reference) {
   }
   for (const row of fastAcceptances) row.acceptedAt = iso(Date.parse(row.createdAt) + 2 * HOUR);
   for (const offer of rejectedOffers) offer.status = 'REJECTED';
+  for (const offer of serviceOffer) {
+    offer.acceptedAt = offer.status === 'ACCEPTED' ? requestsById.get(offer.requestId).acceptedAt : null;
+    offer.unassignedAt = null;
+  }
   return { reference, cancellationOrigins, user, technician, technicianSpecialty, technicianNeighborhood, serviceRequest, serviceOffer };
 }
 

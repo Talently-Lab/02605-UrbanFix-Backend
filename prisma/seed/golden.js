@@ -68,30 +68,32 @@ function validateGoldenDataset(data) {
     const completed = request.completedAt === null ? null : date(request.completedAt);
     const cancelled = request.cancelledAt === null ? null : date(request.cancelledAt);
     check(['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].includes(request.status));
-    check((accepted === null) === (request.technicianId === null));
-    check(request.status === 'PENDING' ? accepted === null : request.status === 'CANCELLED' || accepted !== null);
+    check(request.technicianId === null || (accepted !== null && techs.has(request.technicianId)));
+    check(request.status === 'PENDING' ? request.technicianId === null : request.status === 'CANCELLED' ||
+      (accepted !== null && request.technicianId !== null));
     check((request.status === 'COMPLETED') === (completed !== null));
     check((request.status === 'CANCELLED') === (cancelled !== null));
     check((cancelled === null) === (request.cancelledById === null));
-    if (accepted !== null) check(techs.has(request.technicianId) && accepted >= created);
+    if (accepted !== null) check(accepted >= created);
     if (completed !== null) check(accepted !== null && completed >= accepted);
     if (cancelled !== null) {
       check(cancelled > (accepted ?? created));
       check(users.get(request.cancelledById)?.role === 'ADMIN' ||
-        (accepted === null && request.cancelledById === request.clientId));
+        (request.cancelledById === request.clientId && request.technicianId === null &&
+          data.serviceOffer.filter(offer => offer.requestId === request.id && offer.status === 'ACCEPTED')
+            .every(offer => offer.unassignedAt !== null && date(offer.unassignedAt) <= cancelled)));
     }
     check(date(request.updatedAt) >= Math.max(created, accepted ?? created, completed ?? created, cancelled ?? created));
   }
-  const activeAt = (tech, time) => data.serviceRequest.some(request => request.technicianId === tech &&
-    request.acceptedAt && Date.parse(request.acceptedAt) <= time &&
-    time < Date.parse(request.completedAt || request.cancelledAt || '9999-12-31T00:00:00.000Z'));
+  const assignments = data.serviceOffer.filter(offer => offer.status === 'ACCEPTED').map(offer => ({
+    ...offer, endAt: offer.unassignedAt || requests.get(offer.requestId)?.completedAt || requests.get(offer.requestId)?.cancelledAt,
+  }));
   for (const tech of data.technician) {
-    const jobs = data.serviceRequest.filter(row => row.technicianId === tech.id && row.acceptedAt)
+    const jobs = assignments.filter(row => row.technicianId === tech.id)
       .sort((a, b) => Date.parse(a.acceptedAt) - Date.parse(b.acceptedAt));
     for (let i = 1; i < jobs.length; i++) {
       const previous = jobs[i - 1];
-      check(previous.completedAt || previous.cancelledAt);
-      check(Date.parse(previous.completedAt || previous.cancelledAt) <= Date.parse(jobs[i].acceptedAt));
+      check(previous.endAt && Date.parse(previous.endAt) <= Date.parse(jobs[i].acceptedAt));
     }
   }
   for (const offer of data.serviceOffer) {
@@ -103,21 +105,28 @@ function validateGoldenDataset(data) {
     const created = date(offer.createdAt);
     const expires = date(offer.expiresAt, true);
     check(created >= date(request.createdAt) && created > date(users.get(tech.userId).createdAt));
-    check(expires - created === 86400000 && !activeAt(tech.id, created));
+    check(expires - created === 86400000 && !assignments.some(job => job.id !== offer.id && job.technicianId === tech.id &&
+      Date.parse(job.acceptedAt) <= created && created < Date.parse(job.endAt || '9999-12-31T00:00:00.000Z')));
     check(['ACCEPTED', 'PENDING', 'EXPIRED', 'REJECTED', 'CANCELLED', 'RELEASED'].includes(offer.status));
+    check((offer.status === 'ACCEPTED') === (offer.acceptedAt !== null));
+    const accepted = offer.acceptedAt === null ? null : date(offer.acceptedAt);
+    const unassigned = offer.unassignedAt === null ? null : date(offer.unassignedAt);
+    if (accepted !== null) check(accepted >= created && accepted < expires);
+    if (unassigned !== null) check(accepted !== null && unassigned >= accepted);
     if (offer.status === 'ACCEPTED') {
-      check(request.technicianId === tech.id && request.acceptedAt !== null);
-      check(Date.parse(request.acceptedAt) >= created && Date.parse(request.acceptedAt) < expires);
+      check(request.acceptedAt !== null && accepted >= Date.parse(request.acceptedAt));
+      if (unassigned === null) check(request.technicianId === tech.id);
+      else check(!request.completedAt || unassigned <= Date.parse(request.completedAt));
     }
     if (offer.status === 'EXPIRED') check(expires <= r);
     if (offer.status === 'CANCELLED') check(request.cancelledAt && Date.parse(request.cancelledAt) >= created);
     if (offer.status === 'RELEASED') {
-      check(data.serviceRequest.some(row => row.id !== request.id && row.technicianId === tech.id &&
+      check(assignments.some(row => row.requestId !== request.id && row.technicianId === tech.id &&
         row.acceptedAt && created <= Date.parse(row.acceptedAt) && Date.parse(row.acceptedAt) < expires));
     }
     if (offer.status === 'PENDING') {
       check(request.status === 'PENDING');
-      check(!data.serviceRequest.some(row => row.technicianId === tech.id && row.acceptedAt &&
+      check(!assignments.some(row => row.technicianId === tech.id && row.acceptedAt &&
         created <= Date.parse(row.acceptedAt) && Date.parse(row.acceptedAt) < expires));
     }
   }
@@ -126,16 +135,21 @@ function validateGoldenDataset(data) {
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
     check(offers.length > 0 && offers[0].createdAt === request.createdAt);
     check(offers.filter(row => row.status === 'PENDING').length <= 1);
-    check(offers.filter(row => row.status === 'ACCEPTED').length === (request.acceptedAt ? 1 : 0));
+    const accepted = offers.filter(row => row.status === 'ACCEPTED').sort((a, b) => Date.parse(a.acceptedAt) - Date.parse(b.acceptedAt));
+    const assigned = accepted.filter(row => row.unassignedAt === null);
+    check(assigned.length <= 1 && (assigned[0]?.technicianId ?? null) === request.technicianId);
+    check((accepted[0]?.acceptedAt ?? null) === request.acceptedAt);
     for (let i = 1; i < offers.length; i++) {
       const previous = offers[i - 1];
-      check(['REJECTED', 'EXPIRED', 'RELEASED'].includes(previous.status));
+      check(['REJECTED', 'EXPIRED', 'RELEASED'].includes(previous.status) ||
+        (previous.status === 'ACCEPTED' && previous.unassignedAt !== null &&
+          Date.parse(previous.unassignedAt) <= Date.parse(offers[i].createdAt)));
       if (previous.status === 'EXPIRED') check(Date.parse(offers[i].createdAt) >= Date.parse(previous.expiresAt));
       if (['REJECTED', 'EXPIRED'].includes(previous.status)) {
         check(!offers.slice(i).some(row => row.technicianId === previous.technicianId));
       }
       if (previous.status === 'RELEASED') {
-        check(data.serviceRequest.some(row => row.technicianId === previous.technicianId && row.acceptedAt &&
+        check(assignments.some(row => row.technicianId === previous.technicianId && row.acceptedAt &&
           Date.parse(previous.createdAt) <= Date.parse(row.acceptedAt) &&
           Date.parse(row.acceptedAt) <= Date.parse(offers[i].createdAt) &&
           Date.parse(row.acceptedAt) < Date.parse(previous.expiresAt)));

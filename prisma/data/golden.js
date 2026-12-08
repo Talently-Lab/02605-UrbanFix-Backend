@@ -82,6 +82,8 @@ function createGoldenDataset() {
   const serviceOffer = offers.map(([request, tech, created, status], index) => ({
     id: uuid(4, index + 1), requestId: uuid(3, request), technicianId: uuid(2, tech), status,
     createdAt: instant(created), expiresAt: new Date(Date.parse(instant(created)) + 86400000).toISOString(),
+    acceptedAt: status === 'ACCEPTED' ? serviceRequest[request - 1].acceptedAt : null,
+    unassignedAt: null,
   }));
   return { reference: REFERENCE, user, technician, technicianSpecialty, technicianNeighborhood, serviceRequest, serviceOffer };
 }

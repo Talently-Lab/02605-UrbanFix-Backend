@@ -1,4 +1,4 @@
-# Modelo de datos — UrbanFix Solutions (v.2)
+# Modelo de datos — UrbanFix Solutions (v.3)
 
 ## Relaciones
 
@@ -106,11 +106,15 @@ Como regla general, Backend asigna ServiceRequest.technicianId al aceptar una of
 
 D-041. Al suspender al técnico de una solicitud ACCEPTED, la solicitud vuelve a PENDING y technicianId queda nulo. Si está IN_PROGRESS, Admin debe confirmar la cancelación. Esta regla corresponde a la suspensión y es independiente de la liberación de otras ofertas por aceptación de D-029.
 
-Al devolver una solicitud a PENDING por D-041 se conserva acceptedAt como evidencia de aceptación previa. Queda pendiente definir el tratamiento técnico de la oferta aceptada y su compatibilidad con el índice único de ofertas ACCEPTED, preservando el historial.
+ServiceRequest.acceptedAt conserva la primera aceptación histórica y nunca se sobrescribe ni se elimina al volver a PENDING o aceptar otra oferta. ServiceOffer.acceptedAt registra la aceptación de esa oferta específica. ServiceOffer.unassignedAt registra exclusivamente la retirada de la asignación por D-041; no representa finalización, cancelación ordinaria ni liberación de ofertas pendientes.
+
+La oferta retirada conserva ACCEPTED y sus timestamps. Una nueva selección crea otra oferta. ServiceRequest.technicianId identifica la asignación vigente, mientras que las ofertas aceptadas permiten atribuir cada aceptación histórica a su técnico. ACCEPTED, REJECTED y EXPIRED conservan sus resultados históricos. Los dos nuevos campos son internos y no amplían las respuestas de API.
+
+S6-02.A prepara este modelo y su migración; la ejecución y verificación PostgreSQL requieren autorización específica. No implementa la suspensión ni los endpoints de aceptación, rechazo o reselección. La exclusión por retirada de asignación sigue pendiente de confirmación del PM.
 
 D-049. Al suspender al técnico, sus ofertas pendientes y vigentes pasan a RELEASED y las ya vencidas a EXPIRED. Las solicitudes correspondientes quedan PENDING y sin asignación.
 
-D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las IN_PROGRESS, Admin debe confirmar la cancelación. Se conservan el historial y las fechas de aceptación; se aplican las reglas de cierre de ofertas. El mecanismo de confirmación y el resultado cuando Admin no confirma quedan pendientes para D-041 y D-052.
+D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las IN_PROGRESS, Admin debe confirmar la cancelación. Se conservan el historial y las fechas de aceptación; se aplican las reglas de cierre de ofertas. S6-04 define confirmInProgressCancellation como booleano estricto opcional en la petición de suspensión. Si existen IN_PROGRESS y no es true, la transacción devuelve 409 sin modificaciones. Con true, cancelación y suspensión son atómicas. No se agrega un campo persistido ni se cambian timestamps de ofertas aceptadas por una cancelación ordinaria.
 
 D-053. La reactivación restablece el acceso según las condiciones vigentes, sin restaurar solicitudes ni ofertas anteriores.
 
@@ -155,6 +159,8 @@ El Cliente puede tener varias solicitudes activas sin un límite definido para e
 Guardar únicamente el hash de la contraseña en passwordHash. El valor no sale en respuestas.
 
 Guardar street, streetNumber, floor, apartment y directions por separado del barrio. D-043. El técnico asignado accede a la dirección exacta y al teléfono del cliente solo durante ACCEPTED e IN_PROGRESS; quedan excluidos en COMPLETED y CANCELLED. Guardar phone en User, obligatorio en el registro de CLIENT y TECHNICIAN y nulo para ADMIN.
+
+S6-04 autoriza description íntegro en la consulta administrativa, manteniendo excluidos los campos estructurados de dirección y teléfono. El texto libre no se redacta automáticamente y puede contener datos personales introducidos por el cliente; ese riesgo residual está documentado en el contrato. Esta proyección no modifica el modelo almacenado ni las métricas.
 
 El nombre y el teléfono del técnico son visibles para el CLIENT titular únicamente después de que el técnico acepte la solicitud, conforme a RN-015 y RN-032. La búsqueda de técnicos mediante GET /api/tecnicos excluye ambos datos de la respuesta. Esta visibilidad no modifica D-043, que regula el acceso del técnico a los datos del cliente.
 
@@ -212,7 +218,7 @@ Utilizar `prisma migrate deploy` para aplicar migraciones previamente revisadas 
 
 `prisma7.config.ts` configura Prisma. La carga inicial del catálogo se ejecuta mediante `npm run seed -- --mode=catalog`, siguiendo las protecciones y condiciones documentadas en [Seed](./seed.md).
 
-Los índices únicos parciales incorporados en las migraciones SQL protegen las reglas cuando hay operaciones simultáneas. Solo puede haber una oferta PENDING y una ACCEPTED por solicitud, y un solo trabajo activo por técnico.
+Los índices únicos parciales incorporados en las migraciones SQL protegen las reglas cuando hay operaciones simultáneas. Solo puede haber una oferta PENDING y una ACCEPTED no retirada por solicitud, y un solo trabajo activo por técnico. Las aceptaciones históricas retiradas no ocupan el índice de asignación vigente.
 
 Registrar primero como EXPIRED una oferta vencida permite crear otra sin usar la hora actual como condición del índice.
 
@@ -223,7 +229,7 @@ Si dos operaciones simultáneas entran en conflicto, Backend devuelve el error p
 CREATE UNIQUE INDEX "ServiceOffer_one_pending_per_request"
   ON "ServiceOffer" ("requestId") WHERE "status" = 'PENDING';
 CREATE UNIQUE INDEX "ServiceOffer_one_accepted_per_request"
-  ON "ServiceOffer" ("requestId") WHERE "status" = 'ACCEPTED';
+  ON "ServiceOffer" ("requestId") WHERE "status" = 'ACCEPTED' AND "unassignedAt" IS NULL;
 CREATE UNIQUE INDEX "ServiceRequest_one_active_per_technician"
   ON "ServiceRequest" ("technicianId")
   WHERE "technicianId" IS NOT NULL
@@ -235,6 +241,8 @@ ALTER TABLE "User" ADD CONSTRAINT "User_phone_by_role"
   AND length(trim("phone")) > 0)
   OR ("role" = 'ADMIN' AND "phone" IS NULL));
 ```
+
+La migración propuesta `20261205_preserve_offer_acceptance_history` añade únicamente dos columnas nullable timestamptz(3) a ServiceOffer, comprueba la correspondencia inequívoca con la aceptación anterior y completa acceptedAt sin modificar ServiceRequest. unassignedAt permanece nulo. Los CHECK exigen acceptedAt exclusivamente en ACCEPTED, aceptación desde createdAt inclusive hasta expiresAt exclusive, y retirada únicamente tras una aceptación y en un instante igual o posterior. Las restricciones de oferta pendiente, trabajo activo y claves foráneas se conservan. Ver [preparación y rollback local](deployment.md#s6-02a--migración-local-propuesta-no-ejecutada).
 
 El índice de email garantiza unicidad sin distinguir mayúsculas, incluso ante registros simultáneos. Antes de aplicar las migraciones se revisan posibles duplicados, registros incompatibles y el impacto sobre los datos existentes. Su aplicación en cada entorno requiere autorización.
 

@@ -179,7 +179,10 @@ async function setupListing(t, { user = { id: clientId, role: 'CLIENT', accountS
         queries.push({ model, operation, args });
         if (model === 'user') return user;
         if (fail) throw new Error('private-password-sql');
-        return rows.filter(row => row.clientId === args.where.clientId);
+        return rows.filter(row => row.clientId === args.where.clientId).map(row => ({ ...row,
+          offers: row.offers.filter(offer => offer.status === args.select.offers.where.status &&
+            offer.expiresAt > args.select.offers.where.expiresAt.gt).map(offer => ({ expiresAt: offer.expiresAt })),
+        }));
       };
     } });
   } });
@@ -197,7 +200,7 @@ function ownListingRow(overrides = {}) {
     neighborhood: { name: 'Caballito' }, preferredTime: 'ANY', status: 'ACCEPTED',
     technicianId, technician: { user: { name: 'Técnico aceptado', phone: 'private' } },
     createdAt: new Date('2026-11-28T15:00:00.000Z'), acceptedAt: new Date('2026-11-28T16:00:00.000Z'),
-    street: 'private', phone: 'private', passwordHash: 'private', offers: ['private'], ...overrides,
+    street: 'private', phone: 'private', passwordHash: 'private', offers: [], ...overrides,
   };
 }
 
@@ -210,8 +213,34 @@ test('GET mias devuelve exclusivamente solicitudes propias y campos contractuale
     id: requestId, category: 'GAS', description: 'a'.repeat(20), neighborhoodId, neighborhoodName: 'Caballito',
     preferredTime: 'ANY', status: 'ACCEPTED', technicianId, technicianName: 'Técnico aceptado',
     createdAt: '2026-11-28T15:00:00.000Z', acceptedAt: '2026-11-28T16:00:00.000Z',
+    offerExpiresAt: null,
   }]);
   assert.deepEqual(f.queries[1].args.where, { clientId });
+  assert.equal(f.queries.length, 2);
+});
+
+test('GET mias serializa offerExpiresAt en UTC o null sin exponer la oferta ni su destinatario', async t => {
+  const expiresAt = new Date('2100-12-07T15:00:00.123Z');
+  const offer = { id: 'private-offer', technicianId: 'private-recipient', status: 'PENDING', expiresAt };
+  const rows = [
+    ownListingRow({ status: 'PENDING', technicianId: null, technician: null, acceptedAt: null, offers: [offer] }),
+    ownListingRow({ status: 'PENDING', offers: [{ ...offer, expiresAt: new Date(0) }] }),
+    ownListingRow({ status: 'PENDING', offers: [{ ...offer, status: 'RELEASED' }] }),
+    ownListingRow({ status: 'PENDING' }),
+    ...['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].map(status => ownListingRow({ status, offers: [offer] })),
+  ];
+  const f = await setupListing(t, { rows });
+  const response = await f.get();
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.map(row => row.offerExpiresAt), [expiresAt.toISOString(), ...Array(7).fill(null)]);
+  assert.equal(body[0].technicianId, null);
+  assert.equal(body[0].technicianName, null);
+  for (const row of body) {
+    assert.ok(!Object.hasOwn(row, 'offer'));
+    assert.ok(!Object.hasOwn(row, 'offers'));
+  }
+  assert.ok(!JSON.stringify(body).includes('private'));
   assert.equal(f.queries.length, 2);
 });
 

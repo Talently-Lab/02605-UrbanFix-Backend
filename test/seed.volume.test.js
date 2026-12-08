@@ -7,6 +7,32 @@ const csv = readFileSync(join(__dirname, '../prisma/data/Barrios.csv'), 'utf8');
 const make = (reference = D) => require('../prisma/data/volume').createVolumeDataset(reference);
 const validate = data => require('../prisma/seed/volume').validateVolumeDataset(data, csv);
 
+test('Volumen atribuye cada aceptación a su oferta después de la calibración sin inventar retiradas', () => {
+  const data = make();
+  for (const offer of data.serviceOffer) {
+    const request = data.serviceRequest.find(row => row.id === offer.requestId);
+    assert.equal(offer.acceptedAt, offer.status === 'ACCEPTED' ? request.acceptedAt : null);
+    assert.equal(offer.unassignedAt, null);
+  }
+});
+
+test('Volumen rechaza timestamps de oferta incompatibles sin corregir el dataset', () => {
+  for (const mutate of [
+    (a, p) => { a.acceptedAt = null; },
+    (a, p) => { a.acceptedAt = a.expiresAt; },
+    (a, p) => { a.acceptedAt = new Date(Date.parse(a.createdAt) - 1).toISOString(); },
+    (a, p) => { a.unassignedAt = new Date(Date.parse(a.acceptedAt) - 1).toISOString(); },
+    (a, p) => { p.acceptedAt = p.createdAt; },
+    (a, p) => { p.unassignedAt = p.createdAt; },
+  ]) {
+    const data = make();
+    mutate(data.serviceOffer.find(row => row.status === 'ACCEPTED'), data.serviceOffer.find(row => row.status === 'PENDING'));
+    const before = structuredClone(data);
+    assert.throws(() => validate(data), /Volumen inválido/);
+    assert.deepEqual(data, before);
+  }
+});
+
 test('Volumen exige D explícita, lunes 00:00 Buenos Aires, sin fallback al reloj', () => {
   for (const reference of [undefined, '', 'invalid', '2026-12-07', '2026-12-07T00:00:00.000Z',
     '2026-12-08T03:00:00.000Z', '2026-12-07T03:00:01.000Z']) {
@@ -153,6 +179,10 @@ test('calibración conserva todos los campos salvo nueve aceptaciones y diez est
   }
   for (const row of data.serviceRequest) if (requests.has(Number(row.id.slice(-12)))) delete row.acceptedAt;
   for (const row of data.serviceOffer) if (offers.has(Number(row.id.slice(-12)))) delete row.status;
+  for (const row of data.serviceOffer) {
+    delete row.acceptedAt;
+    delete row.unassignedAt;
+  }
   assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(data)).digest('hex'),
     '471e3195f72169a348e8a1c25ae6a069260eb838563fa82c35280ff906f77a35');
 });
@@ -217,6 +247,20 @@ test('Volumen revierte ante fallo en cualquier lote o commit', async () => {
   for (const fail of [...tables, 'commit']) {
     const db = databaseMock({ fail }), before = structuredClone(db.rows());
     await assert.rejects(seed(db, data), /Simulated Volume failure/);
+    assert.deepEqual(db.rows(), before);
+  }
+});
+
+test('Volumen detecta discrepancias de los nuevos timestamps antes de escribir y no convierte registros existentes', async () => {
+  for (const field of ['acceptedAt', 'unassignedAt']) {
+    const db = databaseMock();
+    await seed(db);
+    const offer = db.rows().serviceOffer.find(row => row.status === 'ACCEPTED');
+    offer[field] = field === 'acceptedAt' ? null : offer.acceptedAt;
+    const before = structuredClone(db.rows());
+    db.calls.length = 0;
+    await assert.rejects(seed(db), /discrepancias/);
+    assert.equal(db.calls.some(call => call[0] === 'insert'), false);
     assert.deepEqual(db.rows(), before);
   }
 });
