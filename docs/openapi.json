@@ -3,7 +3,7 @@
   "info": {
     "title": "UrbanFix Backend API",
     "version": "1.0.0",
-    "description": "Operaciones implementadas y verificadas localmente hasta Sprint 5. La disponibilidad remota de las nuevas operaciones está pendiente de confirmación. Aceptación, rechazo, reoferta, moderación y métricas planificadas no se incorporan a esta especificación. Números y ejemplos son ficticios. S6-02.B: reseleccion y rechazo implementados; validacion local. Estado remoto no verificado. La definicion funcional D-041 sigue pendiente de PM. S6-02.C: aceptacion y liberacion atomicas implementadas localmente; estado remoto no verificado."
+    "description": "Especificación de las operaciones implementadas del Backend: autenticación, perfiles, catálogos, búsqueda de técnicos, solicitudes, ofertas dirigidas, aceptación, rechazo, reselección, ciclo de vida y moderación administrativa. No incluye las métricas ni la telemetría planificadas. Números y ejemplos son ficticios. La disponibilidad en QA debe contrastarse con el commit desplegado y el esquema aplicado. Permanece pendiente de definición funcional D-041 la reselección del mismo técnico después de una retirada por suspensión."
   },
   "servers": [
     {

@@ -1865,10 +1865,6 @@ Todas las operaciones pueden devolver HTTP 500 ante una falla inesperada.
 
 ## Puntos pendientes para cerrar el contrato
 
-Las decisiones aprobadas están incorporadas en los contratos y en el manejo de errores. Los siguientes puntos funcionales o de contrato requieren definición y están señalados también en la operación correspondiente.
+Las decisiones aprobadas sobre `description` íntegro para ADMIN y `confirmInProgressCancellation` están incorporadas en las operaciones administrativas y en el manejo de errores. No constituyen decisiones pendientes.
 
-1. Resuelto en S6-04: ADMIN recibe description íntegro, sin redacción automática, y quedan excluidos dirección y teléfono estructurados. Se documenta el riesgo residual de datos personales dentro del texto libre.
-
-2. Resuelto en S6-04: confirmInProgressCancellation booleano opcional; si existen IN_PROGRESS y no es true, 409 sin efectos; con true, cancelación y suspensión atómicas.
-
-3. D-041: PM debe definir si el técnico cuya asignación fue retirada por suspensión puede volver a ser seleccionado para esa misma solicitud después de reactivarse. No extender automáticamente RN-008 a ese caso. La representación histórica ya se resolvió en S6-02.A mediante ServiceRequest.acceptedAt como primera aceptación, ServiceOffer.acceptedAt y ServiceOffer.unassignedAt internos, conservando estados y relaciones; no se agregan campos públicos.
+D-041: PM debe definir si el técnico cuya asignación fue retirada por suspensión puede volver a ser seleccionado para esa misma solicitud después de reactivarse. No extender automáticamente RN-008 a ese caso. La representación histórica ya se resolvió en S6-02.A mediante ServiceRequest.acceptedAt como primera aceptación, ServiceOffer.acceptedAt y ServiceOffer.unassignedAt internos, conservando estados y relaciones; no se agregan campos públicos.

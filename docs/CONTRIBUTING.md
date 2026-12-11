@@ -4,6 +4,8 @@
 
 Establecer criterios comunes para contribuir a los repositorios Frontend y Backend de UrbanFix, facilitando la colaboración, la autonomía de cada developer y la calidad técnica de los cambios.
 
+Esta guía debe estar versionada y mantenerse actualizada en ambos repositorios, Frontend y Backend. Cada developer es responsable de incorporarla en su repositorio y aplicar los criterios acordados.
+
 ## 1. Desarrollo y alcance
 
 - Trabajar en una rama específica para cada tarea o corrección.
@@ -80,6 +82,10 @@ Los cambios funcionales, de alcance o de reglas de negocio deberán cumplir las 
 
 El Tech Lead acompaña las decisiones de arquitectura, revisa los cambios de mayor riesgo dentro de su competencia, ayuda a resolver bloqueos y coordina los aspectos técnicos compartidos.
 
+La revisión técnica adicional entre Frontend y Backend se limita al impacto del cambio en la aplicación del developer revisor. En un PR de Backend, Frontend revisará los contratos API, los datos intercambiados, las respuestas de error y los comportamientos que deba gestionar su aplicación. La revisión interna del servidor permanece bajo responsabilidad de Backend.
+
+El mismo criterio se aplica en sentido inverso: En un PR de Frontend, Backend revisará únicamente los cambios que afecten al servidor o a su integración con la aplicación, como las peticiones, los datos enviados, la autenticación o los reintentos que puedan duplicar operaciones. La revisión interna de la aplicación permanece bajo responsabilidad de Frontend.
+
 ### 3.1. Cambios que requieren revisión adicional
 
 Requieren revisión adicional antes del merge los cambios que afecten alguno de estos aspectos.
@@ -118,7 +124,7 @@ Si una revisión necesaria sigue pendiente, se coordinará su resolución antes 
 
 ### Enlace al PR
 
-[PR #n.º](enlace)
+PR #n.º: enlace
 
 - **Objetivo.** Qué implementa o resuelve el cambio.
 - **Cambios realizados.** Archivos modificados y descripción de los cambios.

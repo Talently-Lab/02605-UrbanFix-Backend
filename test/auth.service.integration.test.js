@@ -81,7 +81,6 @@ test(
         neighborhoodIds: [neighborhoodId],
       };
 
-      // Garantiza que el barrio utilizado no existe.
       const existingNeighborhood = await prisma.neighborhood.findUnique({
         where: { id: neighborhoodId },
         select: { id: true },
@@ -97,8 +96,6 @@ test(
         (error) => error.status === 404 && error.type === '/problems/not-found',
       );
 
-      // El usuario creado dentro de la transacción
-      // no debe permanecer en PostgreSQL.
       const persistedUser = await prisma.user.findUnique({
         where: { email },
         select: { id: true },

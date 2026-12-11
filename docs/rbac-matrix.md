@@ -63,11 +63,13 @@ Los datos visibles son una proyección explícita por rol, incluida la exclusió
 
 El teléfono es obligatorio en el registro de CLIENT y TECHNICIAN; ADMIN lo mantiene nulo. Solo CLIENT puede editarlo. El nombre y el teléfono del técnico son visibles para el cliente titular únicamente después de que el técnico acepte la solicitud, conforme a RN-015 y RN-032. El teléfono técnico no es editable en el MVP. El login entrega JWT de 1 hora; un email con mayúsculas devuelve 400 y uno duplicado en registro devuelve 409. Justificación y contexto. La titularidad protege las solicitudes del cliente. La asignación protege los datos de coordinación del trabajo. La aprobación manual y la disponibilidad protegen la selección y aceptación. Los permisos administrativos permiten la moderación aprobada y limitan los datos visibles.
 
-**Reglas funcionales pendientes:**
+**Decisiones funcionales vigentes:**
 
 S6-04 resolvió el acceso a description: ADMIN recibe el texto íntegro. Se excluyen los campos estructurados de dirección y teléfono, pero existe un riesgo residual de datos personales introducidos en el texto libre. No se aplica redacción automática.
 
 S6-04 resolvió la confirmación de D-041/D-052: body opcional con confirmInProgressCancellation booleano estricto. Con IN_PROGRESS, ausencia o false producen 409 sin efectos; true cancela los trabajos afectados y suspende atómicamente. S6-02.A resolvió la conservación histórica mediante la primera aceptación de ServiceRequest y acceptedAt/unassignedAt internos de ServiceOffer. Solo CLIENT y TECHNICIAN pueden ser suspendidos o reactivados; ADMIN no es administrable por estos endpoints.
+
+**Decisión funcional pendiente:**
 
 Permanece pendiente de PM si el mismo técnico puede volver a seleccionarse después de una retirada D-041. No se incorpora una exclusión nueva ni se certifica ese escenario.
 
