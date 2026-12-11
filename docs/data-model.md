@@ -48,7 +48,7 @@ preferredTime es informativo y utiliza ANY por defecto.
 
 La comuna se utiliza para la agrupación geográfica de métricas y reportes (D-038). El usuario selecciona el barrio, no la comuna. Su incorporación no modifica el contrato de API.
 
-Esquema de Prisma: [Esquema de Prisma](../prisma/schema.prisma).
+Esquema de Prisma: [Esquema de Prisma](https://github.com/Talently-Lab/02605-UrbanFix-Backend/blob/develop/prisma/schema.prisma).
 
 ## Claves y relaciones
 
@@ -110,7 +110,7 @@ ServiceRequest.acceptedAt conserva la primera aceptación histórica y nunca se 
 
 La oferta retirada conserva ACCEPTED y sus timestamps. Una nueva selección crea otra oferta. ServiceRequest.technicianId identifica la asignación vigente, mientras que las ofertas aceptadas permiten atribuir cada aceptación histórica a su técnico. ACCEPTED, REJECTED y EXPIRED conservan sus resultados históricos. Los dos nuevos campos son internos y no amplían las respuestas de API.
 
-S6-02.A prepara este modelo y su migración; la ejecución y verificación PostgreSQL requieren autorización específica. No implementa la suspensión ni los endpoints de aceptación, rechazo o reselección. La exclusión por retirada de asignación sigue pendiente de confirmación del PM.
+El modelo conserva el historial requerido por la suspensión, aceptación, rechazo y reselección implementadas; sus condiciones se describen en el [contrato API](api-contract.md). La aplicación de la migración y su verificación requieren autorización y comprobación del entorno de destino. Sigue pendiente de definición del PM si el mismo técnico puede volver a seleccionarse tras una retirada D-041.
 
 D-049. Al suspender al técnico, sus ofertas pendientes y vigentes pasan a RELEASED y las ya vencidas a EXPIRED. Las solicitudes correspondientes quedan PENDING y sin asignación.
 
@@ -170,7 +170,7 @@ La matrícula se guarda por especialidad.
 
 Admin revisa perfiles manualmente y consulta todas las solicitudes; recibe el barrio y el email de moderación, excluyendo dirección exacta y teléfono (D-032 y D-033).
 
-El acceso de Admin a description y el tratamiento de su texto libre siguen pendientes de definición del PM; no se habilitan en este checkpoint.
+El acceso de ADMIN a `description` está aprobado con las restricciones y el riesgo residual de texto libre descritos en esta sección y en el [contrato API](api-contract.md).
 
 D-042. La reevaluación de perfiles técnicos y el cambio de una decisión de aprobación o rechazo ya emitida quedan fuera del MVP. Se conserva la evaluación inicial de perfiles PENDING.
 
@@ -242,7 +242,7 @@ ALTER TABLE "User" ADD CONSTRAINT "User_phone_by_role"
   OR ("role" = 'ADMIN' AND "phone" IS NULL));
 ```
 
-La migración propuesta `20261205_preserve_offer_acceptance_history` añade únicamente dos columnas nullable timestamptz(3) a ServiceOffer, comprueba la correspondencia inequívoca con la aceptación anterior y completa acceptedAt sin modificar ServiceRequest. unassignedAt permanece nulo. Los CHECK exigen acceptedAt exclusivamente en ACCEPTED, aceptación desde createdAt inclusive hasta expiresAt exclusive, y retirada únicamente tras una aceptación y en un instante igual o posterior. Las restricciones de oferta pendiente, trabajo activo y claves foráneas se conservan. Ver [preparación y rollback local](deployment.md#s6-02a--migración-local-propuesta-no-ejecutada).
+La migración versionada `20261205_preserve_offer_acceptance_history` añade únicamente dos columnas nullable timestamptz(3) a ServiceOffer, comprueba la correspondencia inequívoca con la aceptación anterior y completa acceptedAt sin modificar ServiceRequest. unassignedAt permanece nulo. Los CHECK exigen acceptedAt exclusivamente en ACCEPTED, aceptación desde createdAt inclusive hasta expiresAt exclusive, y retirada únicamente tras una aceptación y en un instante igual o posterior. Las restricciones de oferta pendiente, trabajo activo y claves foráneas se conservan. Su presencia en el repositorio no acredita su aplicación en un entorno: comprobar el historial y los checksums del destino. Ver [preparación y rollback local](deployment.md#preparacion-y-rollback-de-la-migracion-de-historial).
 
 El índice de email garantiza unicidad sin distinguir mayúsculas, incluso ante registros simultáneos. Antes de aplicar las migraciones se revisan posibles duplicados, registros incompatibles y el impacto sobre los datos existentes. Su aplicación en cada entorno requiere autorización.
 
