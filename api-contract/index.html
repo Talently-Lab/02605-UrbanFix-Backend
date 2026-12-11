@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        
+        <link rel="shortcut icon" href="../img/favicon.ico">
+        <title>Contrato de API - UrbanFix Solutions — Documentación técnica</title>
+        <link href="../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../css/fontawesome.min.css" rel="stylesheet">
+        <link href="../css/brands.min.css" rel="stylesheet">
+        <link href="../css/solid.min.css" rel="stylesheet">
+        <link href="../css/v4-font-face.min.css" rel="stylesheet">
+        <link href="../css/base.css" rel="stylesheet">
+        <link id="hljs-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" disabled>
+        <link id="hljs-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css" >
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="..">UrbanFix Solutions — Documentación técnica</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar-collapse" aria-controls="navbar-collapse" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="nav-item">
+                                <a href=".." class="nav-link">Inicio</a>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle active" aria-current="page" role="button" data-bs-toggle="dropdown"  aria-expanded="false">API</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="./" class="dropdown-item active" aria-current="page">Contrato de API</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Datos y permisos</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../data-model/" class="dropdown-item">Modelo de datos</a>
+</li>
+                                    
+<li>
+    <a href="../rbac-matrix/" class="dropdown-item">Matriz RBAC</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Operación</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../deployment/" class="dropdown-item">Despliegue</a>
+</li>
+                                    
+<li>
+    <a href="../seed/" class="dropdown-item">Seeds</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Colaboración</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../CONTRIBUTING/" class="dropdown-item">Guía de contribución</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ms-md-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Buscar
+                            </a>
+                        </li>
+                            <li class="nav-item">
+                                <a rel="prev" href=".." class="nav-link">
+                                    <i class="fa fa-arrow-left"></i> Anterior
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a rel="next" href="../data-model/" class="nav-link">
+                                    Siguiente <i class="fa fa-arrow-right"></i>
+                                </a>
+                            </li>
+                            <li class="nav-item dropdown">
+                              <button id="theme-menu" aria-expanded="false" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Toggle theme" class="nav-link dropdown-toggle">
+                                <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                <span class="d-lg-none ms-2">Toggle theme</span>
+                              </button>
+                              <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="light" aria-pressed="false">
+                                    <i class="fa-solid fa-sun fa-fw"></i>
+                                    <span class="ms-2">Light</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="dark" aria-pressed="true">
+                                    <i class="fa-solid fa-moon fa-fw"></i>
+                                    <span class="ms-2">Dark</span>
+                                    <i class="fa-solid fa-check ms-auto"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="auto" aria-pressed="false">
+                                    <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                    <span class="ms-2">Auto</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                              </ul>
+                            </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <script src="../js/darkmode.js"></script>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-bs-toggle="collapse" data-bs-target="#toc-collapse" title="Tabla de contenidos">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-body-tertiary">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-bs-level="1"><a href="#contrato-de-api-urbanfix-solutions-v2" class="nav-link">Contrato de API — UrbanFix Solutions (v.2)</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-bs-level="2"><a href="#1-inventario-de-endpoints" class="nav-link">1. Inventario de Endpoints</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#2-contratos-individuales" class="nav-link">2. Contratos individuales</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#puntos-pendientes-para-cerrar-el-contrato" class="nav-link">Puntos pendientes para cerrar el contrato</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="contrato-de-api-urbanfix-solutions-v2">Contrato de API — UrbanFix Solutions (v.2)</h1>
+<p>Este contrato utiliza la estructura de operaciones, parámetros, cuerpos y respuestas de OpenAPI, la semántica HTTP de RFC 9110 y el formato de errores de RFC 9457. <a href="https://spec.openapis.org/oas/latest.html">OpenAPI</a>, <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a>, <a href="https://www.rfc-editor.org/rfc/rfc9457.html">RFC 9457</a>.</p>
+<h2 id="1-inventario-de-endpoints">1. Inventario de Endpoints</h2>
+<p>El inventario contempla las operaciones definidas para el MVP, tanto implementadas como planificadas.</p>
+<p>La especificación OpenAPI de las operaciones implementadas se encuentra en <a href="../openapi.json">OpenAPI</a>, accesible mediante <code>/openapi.json</code> y Swagger en <code>/docs/</code>.</p>
+<p>Auth indica quién puede acceder. «No» significa acceso público. Las condiciones específicas de cada rol se detallan en los contratos individuales.</p>
+<table>
+<thead>
+<tr>
+<th>Método</th>
+<th>Ruta</th>
+<th>Descripción</th>
+<th>Auth</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POST</td>
+<td>/api/auth/register</td>
+<td>Registrar una cuenta Cliente o Técnico.</td>
+<td>No</td>
+</tr>
+<tr>
+<td>POST</td>
+<td>/api/auth/login</td>
+<td>Autenticar una cuenta y obtener un JWT.</td>
+<td>No</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/usuarios/me</td>
+<td>Consultar la identidad y el estado de la cuenta propia.</td>
+<td>Cuenta autenticada</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>/api/usuarios/me</td>
+<td>Editar el nombre propio y, solo para CLIENT, el teléfono propio.</td>
+<td>Cuenta autenticada</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/especialidades</td>
+<td>Consultar especialidades y requisitos de matrícula.</td>
+<td>No</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/barrios</td>
+<td>Consultar el catálogo de barrios de CABA.</td>
+<td>No</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/tecnicos</td>
+<td>Buscar técnicos aprobados y disponibles para el servicio y barrio.</td>
+<td>Cliente</td>
+</tr>
+<tr>
+<td>POST</td>
+<td>/api/solicitudes</td>
+<td>Crear una solicitud propia y enviar la oferta al técnico elegido.</td>
+<td>Cliente</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/solicitudes/mias</td>
+<td>Consultar las solicitudes propias.</td>
+<td>Cliente</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/solicitudes</td>
+<td>Consultar las ofertas vigentes dirigidas al técnico.</td>
+<td>Técnico</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/solicitudes/:id</td>
+<td>Consultar una solicitud según titularidad, oferta o asignación.</td>
+<td>Cliente o Técnico</td>
+</tr>
+<tr>
+<td>POST</td>
+<td>/api/solicitudes/:id/ofertas</td>
+<td>Enviar otra oferta para una solicitud propia PENDING, sin oferta vigente.</td>
+<td>Cliente</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>/api/solicitudes/:id/aceptar</td>
+<td>Aceptar una oferta vigente y asignar la solicitud al técnico.</td>
+<td>Técnico</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>/api/solicitudes/:id/rechazar</td>
+<td>Rechazar una oferta vigente dirigida al técnico.</td>
+<td>Técnico</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/tecnico/trabajos</td>
+<td>Consultar los trabajos asignados y su historial.</td>
+<td>Técnico</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>/api/solicitudes/:id/iniciar</td>
+<td>Pasar una solicitud asignada de ACCEPTED a IN_PROGRESS.</td>
+<td>Técnico</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>/api/solicitudes/:id/completar</td>
+<td>Pasar una solicitud asignada de IN_PROGRESS a COMPLETED.</td>
+<td>Técnico</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>/api/solicitudes/:id/cancelar</td>
+<td>Cancelar según rol, titularidad y estado permitido.</td>
+<td>Cliente o Admin</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/admin/usuarios</td>
+<td>Consultar el listado de cuentas para administración.</td>
+<td>Admin</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/admin/solicitudes</td>
+<td>Consultar todas las solicitudes con barrio y sin dirección exacta ni teléfono.</td>
+<td>Admin</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/admin/tecnicos</td>
+<td>Consultar los perfiles técnicos para revisión.</td>
+<td>Admin</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/api/admin/tecnicos/:id</td>
+<td>Consultar un perfil técnico para evaluar su aprobación.</td>
+<td>Admin</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>/api/admin/tecnicos/:id/aprobacion</td>
+<td>Aprobar o rechazar un perfil técnico.</td>
+<td>Admin</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>/api/admin/usuarios/:id/suspender</td>
+<td>Suspender una cuenta Cliente o Técnico.</td>
+<td>Admin</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>/api/admin/usuarios/:id/reactivar</td>
+<td>Reactivar una cuenta Cliente o Técnico suspendida.</td>
+<td>Admin</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-contratos-individuales">2. Contratos individuales</h2>
+<h3 id="bloque-1a-convenciones-de-entrada-y-salida">BLOQUE 1A — CONVENCIONES DE ENTRADA Y SALIDA</h3>
+<p>Todas las rutas comienzan con /api.</p>
+<p>Los bodies utilizan Content-Type application/json. Las respuestas exitosas con contenido utilizan el mismo formato.</p>
+<p>Las rutas protegidas requieren Authorization con el formato <code>Bearer &lt;token&gt;</code>. Backend comprueba la identidad, el estado actual de la cuenta, el rol y las condiciones de cada operación.</p>
+<p>Los campos de entrada admitidos se indican en cada contrato. Backend rechaza los campos adicionales para impedir que el cliente modifique atributos como clientId, accountStatus o estados internos.</p>
+<p>Los UUID se transmiten como strings. Los parámetros :id son obligatorios y deben contener un UUID válido.</p>
+<p>Los campos obligatorios de entrada no admiten null. Los campos opcionales de texto pueden omitirse. Cuando se omiten, se almacenan y devuelven como null. Si se envían explícitamente como null, vacíos o compuestos únicamente por espacios, Backend devuelve HTTP 400. Este criterio incluye floor, apartment, directions y licenseNumber cuando sea opcional.</p>
+<p>Los ejemplos de listas muestran un elemento. Una consulta sin resultados devuelve [].</p>
+<p>Los campos indicados en cada respuesta forman su estructura de salida. Los campos que admiten null siguen presentes aunque no tengan valor.</p>
+<p>Los datos de los ejemplos son ficticios.</p>
+<p><strong>Política de email</strong></p>
+<ul>
+<li>Frontend puede convertir el email a minúsculas antes de enviarlo.</li>
+<li>Backend rechaza con HTTP 400 cualquier email que contenga mayúsculas, tanto en el registro como en el login.</li>
+<li>Un registro con un email existente devuelve HTTP 409.</li>
+<li>La base de datos garantiza la unicidad, incluso ante registros simultáneos.</li>
+</ul>
+<p>Backend valida el valor recibido y lo rechaza si contiene mayúsculas, espacios o un formato de email inválido. La respuesta utiliza /problems/validation-error e identifica email en errors. El servidor conserva el email aceptado tal como fue enviado, en minúsculas.</p>
+<p>La comprobación de duplicados y la búsqueda de la cuenta utilizan una comparación de email sin distinguir mayúsculas y minúsculas. La restricción de unicidad de persistencia aplica el mismo criterio para evitar variantes duplicadas y condiciones de carrera. Antes de implementar esa restricción se verifican posibles duplicados en registros existentes. Cualquier corrección de esos registros requiere autorización específica.</p>
+<p><strong>Prioridad de validación y errores</strong></p>
+<p>En rutas protegidas, Backend comprueba el token y el estado actual de la cuenta, y después verifica el rol y la aprobación requeridos. Una autenticación ausente, inválida o vencida produce HTTP 401. Una cuenta suspendida, un rol sin permiso o una aprobación insuficiente producen HTTP 403.</p>
+<p>Las entradas con UUID mal formado, enum inválido o campos que incumplen su validación producen HTTP 400. Las referencias con UUID válido que no existen y los recursos fuera de la visibilidad del actor producen HTTP 404.</p>
+<p>Una vez comprobada la relación del actor con el recurso, los estados incompatibles producen HTTP 409. Los reintentos exitosos descritos en cada operación devuelven HTTP 200, conservan las fechas originales y evitan repetir efectos secundarios.</p>
+<p>En los reintentos se comprueba primero si el efecto solicitado ya quedó aplicado por el actor autorizado y si el estado actual admite la repetición descrita. La aceptación repetida reconoce el trabajo asignado a ese mismo técnico y conserva la aceptación original.</p>
+<p>Para aceptar o rechazar una oferta, Backend identifica al destinatario mediante el historial antes de comprobar la vigencia. Esto permite devolver HTTP 409 por una oferta vencida, liberada o cancelada, o HTTP 200 por un reintento exitoso. La lectura del detalle antes de aceptar sigue limitada a ofertas vigentes dirigidas al técnico.</p>
+<h3 id="bloque-1b-tipos-y-valores-comunes">BLOQUE 1B — TIPOS Y VALORES COMUNES</h3>
+<p>UUID</p>
+<p>String que identifica una cuenta, perfil técnico, barrio, solicitud u oferta.</p>
+<p>Fecha</p>
+<p>String en ISO 8601, UTC y con milisegundos. Ejemplo 2026-11-18T12:00:00.000Z.</p>
+<p>UserRole</p>
+<p>CLIENT, TECHNICIAN o ADMIN. El registro público admite CLIENT y TECHNICIAN.</p>
+<p>AccountStatus</p>
+<p>Estado de la cuenta. Admite ACTIVE o SUSPENDED. Las cuentas nuevas se crean con ACTIVE.</p>
+<p>TechnicianApprovalStatus</p>
+<p>PENDING, APPROVED o REJECTED.</p>
+<p>ServiceCategory</p>
+<p>ELECTRICITY, PLUMBING, GAS, LOCKSMITH o MASONRY.</p>
+<p>ServiceRequestStatus</p>
+<p>PENDING, ACCEPTED, IN_PROGRESS, COMPLETED o CANCELLED.</p>
+<p>El flujo principal es PENDING (Pendiente) → ACCEPTED (Aceptada) → IN_PROGRESS (En curso) → COMPLETED (Completada). «Finalizada» corresponde al mismo estado COMPLETED. CANCELLED (Cancelada) se alcanza únicamente mediante las cancelaciones permitidas para cada rol.</p>
+<p>PreferredTime</p>
+<p>Preferencia informativa de horario. MORNING significa mañana, AFTERNOON significa tarde y ANY significa «Me da lo mismo». El valor predeterminado es ANY.</p>
+<p>ServiceOfferStatus</p>
+<p>PENDING, ACCEPTED, REJECTED, EXPIRED, RELEASED y CANCELLED.</p>
+<p>RELEASED identifica las ofertas liberadas por D-029 o D-049. CANCELLED identifica las ofertas pendientes y vigentes que se cierran al cancelar su solicitud. REJECTED conserva un rechazo y EXPIRED conserva el vencimiento sin respuesta.</p>
+<h3 id="bloque-1c-reglas-comunes-de-acceso">BLOQUE 1C — REGLAS COMUNES DE ACCESO</h3>
+<p>CLIENT consulta sus propias solicitudes y solo puede cancelarlas cuando están PENDING.</p>
+<p>Cada cliente puede mantener varias solicitudes activas al mismo tiempo, sin límite de cantidad en el MVP.</p>
+<p>El MVP no muestra precios ni tiempos estimados del servicio.</p>
+<p>TECHNICIAN debe tener una cuenta activa y un perfil APPROVED para operar con ofertas y trabajos. Backend comprueba que sea destinatario de la oferta o técnico asignado, según la operación.</p>
+<p>ADMIN consulta todas las solicitudes. Puede cancelarlas en PENDING o ACCEPTED por moderación, y en IN_PROGRESS únicamente en casos excepcionales.</p>
+<p>ADMIN puede suspender y reactivar cuentas CLIENT y TECHNICIAN (D-027). D-051. Una cuenta suspendida no puede iniciar sesión ni acceder a rutas protegidas, incluso con un JWT vigente. Los efectos sobre solicitudes y ofertas se detallan en los bloques 25 y 26.</p>
+<p>La dirección exacta comprende calle, número, piso, departamento e indicaciones. D-043. Se comparte con el técnico asignado únicamente durante ACCEPTED e IN_PROGRESS, junto con el teléfono del cliente. Ambos datos quedan excluidos de sus respuestas en COMPLETED y CANCELLED.</p>
+<p>El teléfono se almacena en User.phone. Es obligatorio en el registro de CLIENT y TECHNICIAN y queda en null para ADMIN. Solo CLIENT puede editarlo; el teléfono técnico no es editable en el MVP. La solicitud accede al teléfono del cliente mediante su relación con User y al del técnico mediante Technician.user. El teléfono técnico es visible para el cliente titular después de aceptar la solicitud.</p>
+<p>ADMIN nunca recibe la dirección exacta ni el teléfono del cliente. El barrio es su único dato de ubicación. Para moderar utiliza el email de la cuenta.</p>
+<p>El JWT tiene una vigencia de 1 hora desde su emisión. expiresIn se expresa en segundos y vale 3600.</p>
+<p><strong>Correspondencia con el embudo de adquisición</strong></p>
+<p>El registro exitoso devuelve HTTP 201 e identifica la cuenta y su role. El login exitoso devuelve HTTP 200, el JWT y el rol de la cuenta. Los errores se distinguen mediante type; Frontend muestra detail y utiliza errors para los campos del formulario.</p>
+<p>User.createdAt y User.role se conservan en el modelo de datos para contar registros por fecha y rol. La captura de eventos del embudo se define en la documentación de telemetría y no introduce campos ni permisos adicionales en estos contratos.</p>
+<p>R1 — lastLogin. UF-S4-043 como lastLogin. Se implementa como lastLoginAt y representa explícitamente una fecha y hora. Se incorpora a las respuestas de registro, login e identidad propia, conforme a los contratos individuales.</p>
+<p>R2 — Cuentas de prueba. Incorpora un identificador para distinguir las cuentas de prueba y excluirlas de las consultas de métricas. El modelo de datos se aplica como isTestUser, cuya denominación deberá mantenerse alineada con la implementación. La exclusión se realiza en las consultas de métricas, sin registrar datos adicionales por cada login.
+La exclusión de cuentas suspendidas de las métricas y el historial de logins quedan para post-MVP. No se incorpora el período de siete días.</p>
+<h3 id="bloque-2-registro-de-cliente">BLOQUE 2 — REGISTRO DE CLIENTE</h3>
+<h4 id="post-apiauthregister"><code>POST /api/auth/register</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>Público. Registra una cuenta CLIENT y devuelve HTTP 201.</p>
+<p><strong>Body JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;Ana Pérez&quot;,
+  &quot;email&quot;: &quot;ana@example.com&quot;,
+  &quot;password&quot;: &quot;EjemploSeguro123!&quot;,
+  &quot;phone&quot;: &quot;+5491164004700&quot;,
+  &quot;role&quot;: &quot;CLIENT&quot;
+}
+</code></pre>
+<p>Todos los campos son obligatorios.</p>
+<p>name es un string no vacío.</p>
+<p>email es un string con formato email, debe enviarse íntegramente en minúsculas y debe ser único según la política de email de las convenciones. Las mayúsculas producen HTTP 400 y un email existente produce HTTP 409.</p>
+<p>password es un string de al menos 8 caracteres.</p>
+<p>phone es un string obligatorio con el número argentino internacional completo: fijo <code>+54</code> seguido de 10 dígitos nacionales (12 dígitos en total) o móvil <code>+549</code> seguido de 10 dígitos nacionales (13 en total), sin contar el signo <code>+</code>. El número nacional se divide en un indicativo oficial ENACOM de 2 a 4 dígitos y un abonado de 6 a 8 dígitos que comienza de 2 a 9. Ejemplos: <code>+541143216543</code> y <code>+5491164004700</code>. Se rechazan otros países, códigos de área desconocidos, espacios, guiones, paréntesis y prefijos nacionales <code>0</code>/<code>15</code>. No hay normalización implícita: Backend guarda y responde el string completo recibido. Frontend es responsable de presentar e incorporar el prefijo correspondiente. La validación compartida comprueba estructura, no existencia ni titularidad de la línea. Fuente del catálogo: <a href="https://www.enacom.gob.ar/indicativos-interurbanos_p143">ENACOM</a>.</p>
+<p>role debe contener CLIENT para esta variante de registro.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000001&quot;,
+  &quot;name&quot;: &quot;Ana Pérez&quot;,
+  &quot;email&quot;: &quot;ana@example.com&quot;,
+  &quot;role&quot;: &quot;CLIENT&quot;,
+  &quot;accountStatus&quot;: &quot;ACTIVE&quot;,
+  &quot;technician&quot;: null,
+  &quot;lastLoginAt&quot;: null,
+  &quot;isTestUser&quot;: false
+}
+</code></pre>
+<p>id es UUID. name y email son strings. role es UserRole y accountStatus es AccountStatus.</p>
+<p>technician es null para CLIENT.</p>
+<p>lastLoginAt es una Fecha o null. En una cuenta recién registrada es null porque todavía no inició sesión.</p>
+<p>isTestUser es un booleano que identifica si la cuenta corresponde a una cuenta de prueba. El valor false representa una cuenta normal.</p>
+<p>Los campos lastLoginAt e isTestUser son de solo lectura en este endpoint. No se admiten en el body del registro público.</p>
+<p>El registro no entrega un token. La contraseña se guarda hasheada y passwordHash queda excluido de las respuestas.</p>
+<p>Un nuevo intento con un email ya registrado devuelve conflicto y no crea otra cuenta.</p>
+<h3 id="bloque-3-registro-de-tecnico">BLOQUE 3 — REGISTRO DE TÉCNICO</h3>
+<h4 id="post-apiauthregister_1"><code>POST /api/auth/register</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>Público. Registra una cuenta TECHNICIAN y su perfil. Devuelve HTTP 201.</p>
+<p><strong>Body JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;Luis Gómez&quot;,
+  &quot;email&quot;: &quot;luis@example.com&quot;,
+  &quot;password&quot;: &quot;EjemploSeguro123!&quot;,
+  &quot;role&quot;: &quot;TECHNICIAN&quot;,
+  &quot;phone&quot;: &quot;+5491122222222&quot;,
+  &quot;specialties&quot;: [
+    {
+      &quot;category&quot;: &quot;ELECTRICITY&quot;,
+      &quot;licenseNumber&quot;: &quot;MAT-0001&quot;
+    }
+  ],
+  &quot;neighborhoodIds&quot;: [&quot;00000000-0000-4000-8000-000000000004&quot;]
+}
+</code></pre>
+<p>name, email, password y role siguen los tipos del registro de Cliente. La política de email en minúsculas y unicidad se aplica también a TECHNICIAN. role debe ser TECHNICIAN. phone es obligatorio y utiliza el mismo formato internacional validado para CLIENT. El teléfono técnico no es editable en el MVP y se comparte con el cliente titular después de aceptar la solicitud.</p>
+<p>specialties es un array obligatorio con al menos una especialidad. category es ServiceCategory. Las categorías no pueden repetirse.</p>
+<p>licenseNumber es un string obligatorio y no vacío para GAS y ELECTRICITY. Para las demás especialidades puede omitirse.</p>
+<p>neighborhoodIds es un array obligatorio con al menos un UUID del catálogo de CABA, sin duplicados.</p>
+<p>Si un <code>neighborhoodId</code> tiene formato UUID válido, pero no existe en el catálogo de barrios de CABA, Backend devuelve HTTP 404. La operación se revierte completamente y no se crea la cuenta ni el perfil técnico.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000002&quot;,
+  &quot;name&quot;: &quot;Luis Gómez&quot;,
+  &quot;email&quot;: &quot;luis@example.com&quot;,
+  &quot;role&quot;: &quot;TECHNICIAN&quot;,
+  &quot;accountStatus&quot;: &quot;ACTIVE&quot;,
+  &quot;technician&quot;: {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+    &quot;approvalStatus&quot;: &quot;PENDING&quot;
+  },
+  &quot;lastLoginAt&quot;: null,
+  &quot;isTestUser&quot;: false
+}
+</code></pre>
+<p>technician es un objeto obligatorio para TECHNICIAN. Su id es UUID y approvalStatus es TechnicianApprovalStatus.</p>
+<p>lastLoginAt es una Fecha o null. En una cuenta recién registrada es null porque todavía no inició sesión.</p>
+<p>isTestUser es un booleano que identifica si la cuenta corresponde a una cuenta de prueba. El valor false representa una cuenta normal.</p>
+<p>Backend registra cuenta, perfil, especialidades y barrios en una misma transacción. La aprobación es manual.</p>
+<p>Un intento con email duplicado no crea perfiles ni relaciones adicionales.</p>
+<p>Los campos lastLoginAt e isTestUser son de solo lectura en este endpoint. No se admiten en el body del registro público.</p>
+<h3 id="bloque-4-login">BLOQUE 4 — LOGIN</h3>
+<h4 id="post-apiauthlogin"><code>POST /api/auth/login</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>Público. Devuelve HTTP 200 cuando las credenciales son válidas y la cuenta está ACTIVE.</p>
+<p><strong>Body JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;email&quot;: &quot;ana@example.com&quot;,
+  &quot;password&quot;: &quot;EjemploSeguro123!&quot;
+}
+</code></pre>
+<p>email y password son strings obligatorios. email debe tener formato email y enviarse íntegramente en minúsculas. Backend devuelve HTTP 400 si contiene mayúsculas y HTTP 401 si las credenciales válidas en formato son incorrectas.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;accessToken&quot;: &quot;JWT_DE_EJEMPLO&quot;,
+  &quot;tokenType&quot;: &quot;Bearer&quot;,
+  &quot;expiresIn&quot;: 3600,
+  &quot;user&quot;: {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000001&quot;,
+    &quot;name&quot;: &quot;Ana Pérez&quot;,
+    &quot;email&quot;: &quot;ana@example.com&quot;,
+    &quot;role&quot;: &quot;CLIENT&quot;,
+    &quot;accountStatus&quot;: &quot;ACTIVE&quot;,
+    &quot;technician&quot;: null,
+    &quot;lastLoginAt&quot;: &quot;2026-11-20T18:00:00.000Z&quot;,
+    &quot;isTestUser&quot;: false
+  }
+}
+</code></pre>
+<p>accessToken es un string que contiene el JWT. tokenType contiene Bearer. expiresIn es un entero de segundos y vale 3600. El JWT vence 1 hora después de su emisión.</p>
+<p>user tiene la estructura de identidad definida en el registro. Para TECHNICIAN incluye su perfil y approvalStatus.</p>
+<p>lastLoginAt es una Fecha o null que representa el inicio de sesión exitoso anterior al login actual. En el primer login devuelve null. En este ejemplo, la cuenta había iniciado sesión previamente el 20 de noviembre de 2026.</p>
+<p>Backend obtiene el valor anterior de lastLoginAt y lo incluye en la respuesta. Después de autenticar correctamente a la cuenta, registra la fecha y hora del login actual para futuras consultas. Un intento fallido no modifica este campo.</p>
+<p>isTestUser es un booleano que identifica si la cuenta corresponde a una cuenta de prueba.</p>
+<p><strong>Sesión y aprobación del perfil</strong></p>
+<p>Los técnicos pendientes o rechazados pueden iniciar sesión para consultar su identidad y estado de aprobación. Las operaciones de ofertas y trabajos requieren APPROVED.</p>
+<p>Después del registro, Frontend llama a este endpoint para iniciar sesión. Un fallo en el login no implica repetir el registro.</p>
+<h3 id="bloque-5-identidad-propia">BLOQUE 5 — IDENTIDAD PROPIA</h3>
+<h4 id="get-apiusuariosme"><code>GET /api/usuarios/me</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>CLIENT, TECHNICIAN o ADMIN con sesión y cuenta activa. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body ni parámetros de query.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000002&quot;,
+  &quot;name&quot;: &quot;Luis Gómez&quot;,
+  &quot;email&quot;: &quot;luis@example.com&quot;,
+  &quot;phone&quot;: &quot;+5491122222222&quot;,
+  &quot;role&quot;: &quot;TECHNICIAN&quot;,
+  &quot;accountStatus&quot;: &quot;ACTIVE&quot;,
+  &quot;technician&quot;: {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+    &quot;approvalStatus&quot;: &quot;PENDING&quot;
+  },
+  &quot;lastLoginAt&quot;: &quot;2026-11-21T18:00:00.000Z&quot;,
+  &quot;isTestUser&quot;: false
+}
+</code></pre>
+<p>id es UUID. name y email son strings. role es UserRole y accountStatus es AccountStatus.</p>
+<p>technician contiene id, de tipo UUID, y approvalStatus, de tipo TechnicianApprovalStatus.</p>
+<p>Para CLIENT y ADMIN, technician es null.</p>
+<p>phone es un string o null y corresponde exclusivamente al usuario autenticado. CLIENT y TECHNICIAN consultan su propio teléfono; para ADMIN es null. Solo CLIENT puede editarlo.</p>
+<p>lastLoginAt es una Fecha o null. Representa la fecha y hora del último login exitoso registrado en la base de datos. Si la cuenta nunca inició sesión, devuelve null.</p>
+<p>isTestUser es un booleano que identifica si la cuenta corresponde a una cuenta de prueba.</p>
+<p>Backend obtiene la identidad del JWT y consulta el estado actual de la cuenta. La respuesta excluye passwordHash.</p>
+<h3 id="bloque-5b-edicion-del-perfil-propio">BLOQUE 5B — EDICIÓN DEL PERFIL PROPIO</h3>
+<h4 id="patch-apiusuariosme"><code>PATCH /api/usuarios/me</code></h4>
+<p><strong>Actor y alcance</strong></p>
+<p>D-040. CLIENT, TECHNICIAN o ADMIN con sesión y cuenta activa pueden editar su propio name. Únicamente CLIENT puede editar su propio phone. La cuenta se identifica desde la sesión.</p>
+<p><strong>Body JSON</strong></p>
+<p>Ejemplo para CLIENT:</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;Ana Pérez&quot;,
+  &quot;phone&quot;: &quot;+5491164004700&quot;
+}
+</code></pre>
+<p>Para TECHNICIAN y ADMIN, el único campo editable es name. El teléfono del técnico se informa obligatoriamente al registrarse y no puede modificarse en el MVP.</p>
+<p>name es un string no vacío, como en el registro. phone conserva el formato internacional del registro de CLIENT. La edición es parcial: los campos omitidos conservan su valor. No se admiten cambios de email, password, role, accountStatus, aprobación, especialidades, barrios ni otros campos mediante esta operación.</p>
+<p><strong>Respuesta exitosa: HTTP 200 OK</strong></p>
+<p>Devuelve los datos públicos actualizados del usuario, con la misma estructura y tipos de GET /api/usuarios/me, incluido phone como string o null. La respuesta excluye passwordHash.</p>
+<p>Ejemplo para CLIENT después de actualizar el nombre y el teléfono:</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000001&quot;,
+  &quot;name&quot;: &quot;Ana Pérez&quot;,
+  &quot;email&quot;: &quot;ana@example.com&quot;,
+  &quot;phone&quot;: &quot;+5491164004700&quot;,
+  &quot;role&quot;: &quot;CLIENT&quot;,
+  &quot;accountStatus&quot;: &quot;ACTIVE&quot;,
+  &quot;technician&quot;: null,
+  &quot;lastLoginAt&quot;: null,
+  &quot;isTestUser&quot;: false
+}
+</code></pre>
+<p>Para TECHNICIAN, la respuesta conserva el teléfono propio sin modificarlo. Para ADMIN, phone permanece null.</p>
+<p><strong>Errores de validación</strong></p>
+<p>Un body vacío, incluido un objeto {}, o sin campos editables para el rol autenticado devuelve HTTP 400 Bad Request. También se rechaza cualquier campo no autorizado, aunque se envíe junto con campos válidos; no se aplica ninguna actualización parcial de esa petición.</p>
+<p>Los errores utilizan Content-Type application/problem+json, RFC 9457 y las convenciones comunes de autenticación y validación. Ejemplo para un body vacío:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/validation-error&quot;,
+  &quot;title&quot;: &quot;Datos inválidos&quot;,
+  &quot;status&quot;: 400,
+  &quot;detail&quot;: &quot;Revisá los campos indicados.&quot;,
+  &quot;errors&quot;: [
+    {
+      &quot;field&quot;: &quot;body&quot;,
+      &quot;detail&quot;: &quot;Informá al menos un campo editable para tu rol.&quot;
+    }
+  ]
+}
+</code></pre>
+<p>Cuando se envían campos no autorizados, errors identifica cada campo rechazado. Por ejemplo, phone no está autorizado para TECHNICIAN ni ADMIN, incluso si la petición también incluye name.</p>
+<h3 id="bloque-6-catalogo-de-especialidades">BLOQUE 6 — CATÁLOGO DE ESPECIALIDADES</h3>
+<h4 id="get-apiespecialidades"><code>GET /api/especialidades</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>Público. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body ni parámetros de query.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">[
+  {
+    &quot;category&quot;: &quot;ELECTRICITY&quot;,
+    &quot;name&quot;: &quot;Electricidad&quot;,
+    &quot;licenseRequired&quot;: true
+  },
+  {
+    &quot;category&quot;: &quot;PLUMBING&quot;,
+    &quot;name&quot;: &quot;Plomería&quot;,
+    &quot;licenseRequired&quot;: false
+  },
+  {
+    &quot;category&quot;: &quot;GAS&quot;,
+    &quot;name&quot;: &quot;Gas&quot;,
+    &quot;licenseRequired&quot;: true
+  },
+  {
+    &quot;category&quot;: &quot;LOCKSMITH&quot;,
+    &quot;name&quot;: &quot;Cerrajería&quot;,
+    &quot;licenseRequired&quot;: false
+  },
+  {
+    &quot;category&quot;: &quot;MASONRY&quot;,
+    &quot;name&quot;: &quot;Albañilería&quot;,
+    &quot;licenseRequired&quot;: false
+  }
+]
+</code></pre>
+<p>Cada elemento contiene category de tipo ServiceCategory, name de tipo string y licenseRequired de tipo boolean.</p>
+<p>licenseRequired es true para GAS y ELECTRICITY.</p>
+<h3 id="bloque-7-catalogo-de-barrios">BLOQUE 7 — CATÁLOGO DE BARRIOS</h3>
+<h4 id="get-apibarrios"><code>GET /api/barrios</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>Público. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body ni parámetros de query.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+    &quot;name&quot;: &quot;Caballito&quot;
+  }
+]
+</code></pre>
+<p>Cada elemento contiene id de tipo UUID y name de tipo string.</p>
+<p>La respuesta contiene los barrios del catálogo habilitado de CABA.</p>
+<p>Los identificadores devueltos se utilizan en el registro técnico, la búsqueda de técnicos y la creación de solicitudes.</p>
+<h3 id="bloque-8-busqueda-de-tecnicos">BLOQUE 8 — BÚSQUEDA DE TÉCNICOS</h3>
+<h4 id="get-apitecnicos"><code>GET /api/tecnicos</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>CLIENT con cuenta activa. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body.</p>
+<p><strong>Parámetros de query</strong></p>
+<p>category es obligatorio y debe ser ServiceCategory.</p>
+<p>neighborhoodId es obligatorio y debe ser un UUID del catálogo.</p>
+<p>requestId es un UUID opcional. Se envía cuando la búsqueda corresponde a una solicitud existente. Backend verifica que pertenezca al cliente y esté PENDING. Además, category y neighborhoodId deben coincidir exactamente con los valores guardados en esa solicitud. Si alguno difiere, devuelve HTTP 400 con type /problems/validation-error e identifica el parámetro afectado en errors.</p>
+<p><strong>Ejemplo de consulta</strong></p>
+<p>/api/tecnicos?category=ELECTRICITY&amp;neighborhoodId=00000000-0000-4000-8000-000000000004</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+    &quot;specialties&quot;: [&quot;ELECTRICITY&quot;],
+    &quot;neighborhoods&quot;: [
+      {
+        &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+        &quot;name&quot;: &quot;Caballito&quot;
+      }
+    ]
+  }
+]
+</code></pre>
+<p>id identifica Technician. specialties es un array de ServiceCategory. neighborhoods es un array de objetos con id UUID y name string.</p>
+<p>La búsqueda no devuelve el nombre ni el teléfono del técnico. Conforme a RN-015 y RN-032, el cliente solo puede acceder a estos datos después de que el técnico acepte la solicitud.</p>
+<p>Solo aparecen técnicos aprobados, con cuenta activa, que coinciden con el servicio y el barrio y no tienen trabajos ACCEPTED o IN_PROGRESS.</p>
+<p>Con requestId, también se excluyen quienes rechazaron esa solicitud o dejaron vencer su oferta (RN-008). D-050. Una oferta RELEASED no impide volver a seleccionar al técnico si cumple los requisitos de elegibilidad y disponibilidad; se mantiene la exclusión por rechazo o vencimiento previo. El horario preferido no interviene en la búsqueda.</p>
+<h3 id="bloque-9a-creacion-de-solicitud">BLOQUE 9A — CREACIÓN DE SOLICITUD</h3>
+<h4 id="post-apisolicitudes"><code>POST /api/solicitudes</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>CLIENT con cuenta activa. Devuelve HTTP 201.</p>
+<p><strong>Encabezado de respuesta</strong></p>
+<p>Location contiene /api/solicitudes/{id}, utilizando el UUID de la solicitud creada.</p>
+<p><strong>Body JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;category&quot;: &quot;ELECTRICITY&quot;,
+  &quot;neighborhoodId&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+  &quot;street&quot;: &quot;Calle de ejemplo&quot;,
+  &quot;streetNumber&quot;: &quot;123&quot;,
+  &quot;floor&quot;: &quot;2&quot;,
+  &quot;apartment&quot;: &quot;B&quot;,
+  &quot;directions&quot;: &quot;Tocar el timbre del departamento.&quot;,
+  &quot;description&quot;: &quot;Necesito revisar un enchufe que dejó de funcionar.&quot;,
+  &quot;preferredTime&quot;: &quot;ANY&quot;,
+  &quot;technicianId&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;
+}
+</code></pre>
+<p><strong>Campos obligatorios</strong></p>
+<p>category debe ser ServiceCategory.</p>
+<p>neighborhoodId debe ser un UUID del catálogo de CABA.</p>
+<p>street y streetNumber son strings no vacíos. streetNumber admite S/N.</p>
+<p>description es un string de 20 a 500 caracteres.</p>
+<p>technicianId es el UUID de un técnico aprobado y disponible que coincida con el servicio y el barrio.</p>
+<p><strong>Campos opcionales</strong></p>
+<p>floor, apartment y directions son strings no vacíos cuando se informan. Si se omiten, quedan en null.</p>
+<p>preferredTime admite MORNING, AFTERNOON o ANY. Si se omite, utiliza ANY.</p>
+<p>clientId se obtiene de la sesión. El teléfono se obtiene de la cuenta del cliente.</p>
+<p><strong>Integración del formulario de Frontend</strong></p>
+<p>El formulario envía street, streetNumber, floor, apartment y directions como los campos separados de este body. Sus agrupaciones visuales «Calle y número» y «Piso y depto» deben conservar los valores necesarios para preparar esa estructura. El envío unificado en addressLine corresponde al borrador anterior. Frontend debe adaptar ese payload a los campos de dirección definidos en esta versión.</p>
+<h3 id="bloque-9b-respuesta-de-creacion">BLOQUE 9B — RESPUESTA DE CREACIÓN</h3>
+<h4 id="post-apisolicitudes_1"><code>POST /api/solicitudes</code></h4>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+  &quot;status&quot;: &quot;PENDING&quot;,
+  &quot;createdAt&quot;: &quot;2026-11-18T12:00:00.000Z&quot;,
+  &quot;offer&quot;: {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000006&quot;,
+    &quot;technicianId&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+    &quot;status&quot;: &quot;PENDING&quot;,
+    &quot;createdAt&quot;: &quot;2026-11-18T12:00:00.000Z&quot;,
+    &quot;expiresAt&quot;: &quot;2026-11-19T12:00:00.000Z&quot;
+  }
+}
+</code></pre>
+<p>id identifica la solicitud. status es ServiceRequestStatus y createdAt es Fecha.</p>
+<p>offer contiene id y technicianId de tipo UUID, status de tipo ServiceOfferStatus y createdAt y expiresAt de tipo Fecha.</p>
+<p>La solicitud y la oferta se crean en una misma transacción. La solicitud queda PENDING y sin técnico asignado hasta que se acepte la oferta.</p>
+<p>La vigencia es de 24 horas corridas desde que la oferta queda disponible para el técnico.</p>
+<p>Cada POST exitoso crea una solicitud nueva. Repetir el mismo body puede crear otra solicitud, porque el MVP permite varias solicitudes activas por cliente, sin límite de cantidad. Esta operación no utiliza una clave de idempotencia.</p>
+<h3 id="bloque-10-solicitudes-del-cliente">BLOQUE 10 — SOLICITUDES DEL CLIENTE</h3>
+<h4 id="get-apisolicitudesmias"><code>GET /api/solicitudes/mias</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>CLIENT con cuenta activa. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body ni parámetros de query.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+    &quot;category&quot;: &quot;ELECTRICITY&quot;,
+    &quot;description&quot;: &quot;Necesito revisar un enchufe que dejó de funcionar.&quot;,
+    &quot;neighborhoodId&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+    &quot;neighborhoodName&quot;: &quot;Caballito&quot;,
+    &quot;preferredTime&quot;: &quot;ANY&quot;,
+    &quot;status&quot;: &quot;ACCEPTED&quot;,
+    &quot;technicianId&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+    &quot;technicianName&quot;: &quot;Luis Gómez&quot;,
+    &quot;createdAt&quot;: &quot;2026-11-18T12:00:00.000Z&quot;,
+    &quot;acceptedAt&quot;: &quot;2026-11-18T13:00:00.000Z&quot;,
+    &quot;offerExpiresAt&quot;: null
+  }
+]
+</code></pre>
+<p>id y neighborhoodId son UUID. category es ServiceCategory, preferredTime es PreferredTime y status es ServiceRequestStatus.</p>
+<p>description, neighborhoodName y technicianName son strings.</p>
+<p>technicianId y technicianName admiten null cuando no hay asignación. acceptedAt admite null mientras no haya una aceptación registrada; se conserva el historial de aceptación si D-041 devuelve la solicitud a PENDING.</p>
+<p>createdAt es Fecha y acceptedAt es Fecha o null.</p>
+<p>Solo devuelve solicitudes del cliente autenticado. Los nombres de barrio y técnico se incluyen en la misma respuesta. Backend carga las relaciones necesarias para el listado sin ejecutar una consulta adicional por cada fila.</p>
+<p>offerExpiresAt está presente en todos los elementos. Es una Fecha ISO 8601 UTC con milisegundos únicamente cuando la solicitud está PENDING y tiene una oferta PENDING con expiresAt estrictamente posterior al instante de consulta; devuelve null en cualquier otro caso, incluido el instante exacto del vencimiento. Backend utiliza un único instante temporal para todo el listado y selecciona únicamente expiresAt como dato adicional de la oferta. No expone su identificador ni la identidad de su destinatario y no modifica estados ni fechas almacenadas durante la consulta.</p>
+<h3 id="bloque-11-ofertas-recibidas">BLOQUE 11 — OFERTAS RECIBIDAS</h3>
+<h4 id="get-apisolicitudes"><code>GET /api/solicitudes</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>TECHNICIAN aprobado y con cuenta activa. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body ni parámetros de query.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+    &quot;category&quot;: &quot;ELECTRICITY&quot;,
+    &quot;description&quot;: &quot;Necesito revisar un enchufe que dejó de funcionar.&quot;,
+    &quot;neighborhoodId&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+    &quot;neighborhoodName&quot;: &quot;Caballito&quot;,
+    &quot;preferredTime&quot;: &quot;ANY&quot;,
+    &quot;status&quot;: &quot;PENDING&quot;,
+    &quot;offer&quot;: {
+      &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000006&quot;,
+      &quot;status&quot;: &quot;PENDING&quot;,
+      &quot;createdAt&quot;: &quot;2026-11-18T12:00:00.000Z&quot;,
+      &quot;expiresAt&quot;: &quot;2026-11-19T12:00:00.000Z&quot;
+    }
+  }
+]
+</code></pre>
+<p>Los identificadores son UUID. category, preferredTime y los estados utilizan sus enums. description y neighborhoodName son strings. Las fechas son Fecha.</p>
+<p>Solo devuelve ofertas dirigidas al técnico, asociadas a solicitudes PENDING y vigentes en el momento de la consulta.</p>
+<p>Una oferta es vigente si su estado es PENDING y la hora actual es anterior a expiresAt. Una oferta vencida queda excluida aunque todavía no se haya persistido EXPIRED.</p>
+<p>La dirección exacta y el teléfono quedan excluidos.</p>
+<h3 id="bloque-12a-detalle-general-de-solicitud">BLOQUE 12A — DETALLE GENERAL DE SOLICITUD</h3>
+<h4 id="get-apisolicitudesid"><code>GET /api/solicitudes/:id</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>CLIENT titular o TECHNICIAN aprobado, destinatario de una oferta vigente o asignado al trabajo. Requiere cuenta activa. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body. :id es el UUID de ServiceRequest.</p>
+<p><strong>Respuesta JSON del cliente titular o del técnico antes de aceptar</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+  &quot;category&quot;: &quot;ELECTRICITY&quot;,
+  &quot;description&quot;: &quot;Necesito revisar un enchufe que dejó de funcionar.&quot;,
+  &quot;neighborhoodId&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+  &quot;neighborhoodName&quot;: &quot;Caballito&quot;,
+  &quot;preferredTime&quot;: &quot;ANY&quot;,
+  &quot;status&quot;: &quot;PENDING&quot;,
+  &quot;technicianId&quot;: null,
+  &quot;technicianName&quot;: null,
+  &quot;createdAt&quot;: &quot;2026-11-18T12:00:00.000Z&quot;,
+  &quot;acceptedAt&quot;: null,
+  &quot;completedAt&quot;: null,
+  &quot;cancelledAt&quot;: null
+}
+</code></pre>
+<p>Los identificadores son UUID. description, neighborhoodName y technicianName son strings. Los estados y categorías utilizan sus enums.</p>
+<p>technicianId y technicianName admiten null.</p>
+<p>createdAt siempre es Fecha. acceptedAt, completedAt y cancelledAt son Fecha o null, según los eventos registrados.</p>
+<p>La respuesta del técnico con oferta vigente queda limitada a la solicitud dirigida a él.</p>
+<p>Para el CLIENT titular, el detalle incorpora technicianPhone, un string obtenido de Technician.user.phone, después de aceptar la solicitud. No se entrega antes de la aceptación. D-043 regula por separado el acceso del técnico a los datos del cliente.</p>
+<h3 id="bloque-12b-detalle-para-el-tecnico-que-acepto">BLOQUE 12B — DETALLE PARA EL TÉCNICO QUE ACEPTÓ</h3>
+<h4 id="get-apisolicitudesid_1"><code>GET /api/solicitudes/:id</code></h4>
+<p><strong>Respuesta JSON para el técnico asignado con solicitud ACCEPTED o IN_PROGRESS</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+  &quot;category&quot;: &quot;ELECTRICITY&quot;,
+  &quot;description&quot;: &quot;Necesito revisar un enchufe que dejó de funcionar.&quot;,
+  &quot;neighborhoodId&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+  &quot;neighborhoodName&quot;: &quot;Caballito&quot;,
+  &quot;preferredTime&quot;: &quot;ANY&quot;,
+  &quot;status&quot;: &quot;ACCEPTED&quot;,
+  &quot;technicianId&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+  &quot;technicianName&quot;: &quot;Luis Gómez&quot;,
+  &quot;createdAt&quot;: &quot;2026-11-18T12:00:00.000Z&quot;,
+  &quot;acceptedAt&quot;: &quot;2026-11-18T13:00:00.000Z&quot;,
+  &quot;completedAt&quot;: null,
+  &quot;cancelledAt&quot;: null,
+  &quot;address&quot;: {
+    &quot;street&quot;: &quot;Calle de ejemplo&quot;,
+    &quot;streetNumber&quot;: &quot;123&quot;,
+    &quot;floor&quot;: &quot;2&quot;,
+    &quot;apartment&quot;: &quot;B&quot;,
+    &quot;directions&quot;: &quot;Tocar el timbre del departamento.&quot;
+  },
+  &quot;clientPhone&quot;: &quot;+5491164004700&quot;
+}
+</code></pre>
+<p>Los campos generales siguen los tipos del bloque anterior.</p>
+<p>address es un objeto. street y streetNumber son strings. floor, apartment y directions son strings o null.</p>
+<p>clientPhone es un string obtenido de la cuenta del cliente.</p>
+<p>La dirección exacta y el teléfono solo se entregan después de comprobar que el técnico autenticado es el asignado y que la solicitud está ACCEPTED o IN_PROGRESS (D-043).</p>
+<p>Este ejemplo documenta la entrega de address y clientPhone durante ACCEPTED e IN_PROGRESS.</p>
+<p>D-043. En COMPLETED y CANCELLED se excluyen address y clientPhone de las respuestas al técnico, incluido el detalle y el historial.</p>
+<h3 id="bloque-13-envio-de-otra-oferta">BLOQUE 13 — ENVÍO DE OTRA OFERTA</h3>
+<h4 id="post-apisolicitudesidofertas"><code>POST /api/solicitudes/:id/ofertas</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>CLIENT titular, con cuenta activa. La solicitud debe estar PENDING, sin asignación y sin otra oferta vigente. Devuelve HTTP 201.</p>
+<p><strong>Body JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;technicianId&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;
+}
+</code></pre>
+<p>technicianId es obligatorio y debe ser UUID. :id identifica ServiceRequest.</p>
+<p>El técnico debe estar aprobado, tener cuenta activa, estar disponible y coincidir con el servicio y el barrio.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000006&quot;,
+  &quot;requestId&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+  &quot;technicianId&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+  &quot;status&quot;: &quot;PENDING&quot;,
+  &quot;createdAt&quot;: &quot;2026-11-18T12:00:00.000Z&quot;,
+  &quot;expiresAt&quot;: &quot;2026-11-19T12:00:00.000Z&quot;
+}
+</code></pre>
+<p>id, requestId y technicianId son UUID. status es ServiceOfferStatus. createdAt y expiresAt son Fecha.</p>
+<p>REJECTED y EXPIRED excluyen al técnico de esa solicitud según RN-008. RELEASED no representa un rechazo ni un vencimiento. D-050. El cliente puede volver a seleccionar al técnico cuya oferta fue liberada si cumple los requisitos de elegibilidad y disponibilidad y no está excluido por rechazo o vencimiento previo.</p>
+<p>La creación se realiza bajo control de concurrencia. Dos envíos simultáneos no pueden generar dos ofertas pendientes para la misma solicitud.</p>
+<p>Un reintento mientras ya existe una oferta vigente devuelve conflicto.</p>
+<p>S6-02.B implementa esta operación. Usa el orden de bloqueos cuentas, técnico, solicitud y ofertas; toma un único instante después de adquirirlos y revalida las condiciones dentro de la transacción. Los vencimientos almacenados se materializan únicamente si la creación de la nueva oferta se confirma. Un conflicto no deja cambios parciales ni modifica el historial de aceptación de la solicitud.</p>
+<p>La decisión sobre volver a seleccionar al mismo técnico cuya asignación fue retirada por D-041 sigue pendiente de PM. No se añade una exclusión por suspensión a RN-008 ni se certifica ese escenario; el flujo administrativo que produce la retirada no forma parte de S6-02.B.</p>
+<h3 id="bloque-14-aceptacion-de-oferta">BLOQUE 14 — ACEPTACIÓN DE OFERTA</h3>
+<h4 id="patch-apisolicitudesidaceptar"><code>PATCH /api/solicitudes/:id/aceptar</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>TECHNICIAN aprobado, con cuenta activa y destinatario de una oferta vigente. Debe estar libre de trabajos ACCEPTED o IN_PROGRESS. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body. :id es el UUID de ServiceRequest.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+  &quot;status&quot;: &quot;ACCEPTED&quot;,
+  &quot;technicianId&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+  &quot;acceptedAt&quot;: &quot;2026-11-18T13:00:00.000Z&quot;,
+  &quot;offer&quot;: {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000006&quot;,
+    &quot;status&quot;: &quot;ACCEPTED&quot;
+  }
+}
+</code></pre>
+<p>Los identificadores son UUID. Los estados utilizan sus enums. acceptedAt es Fecha.</p>
+<p>D-029. La aceptación libera inmediatamente las demás ofertas pendientes y vigentes del técnico, que pasan a RELEASED. Sus solicitudes quedan PENDING y sin técnico asignado. Las ofertas que ya vencieron se registran como EXPIRED.</p>
+<p>La aceptación, asignación y liberación forman una misma transacción.</p>
+<p><strong>Reintentos</strong></p>
+<p>Si la solicitud sigue ACCEPTED y ya pertenece al mismo técnico por esa oferta, devuelve HTTP 200 con la aceptación original. Conserva acceptedAt y no vuelve a liberar ofertas.</p>
+<p>Si cambió a otro estado, el reintento devuelve conflicto.</p>
+<p>El control de concurrencia impide asignar dos técnicos a una solicitud o dos trabajos activos al mismo técnico.</p>
+<p>S6-02.C implementa la aceptación y la liberación en una única transacción. Reutiliza la validación de cuenta y aprobación bajo locks, con orden cuentas → técnico → solicitud → ofertas. Antes de tomar el único instante de referencia, bloquea tanto las ofertas de la solicitud como las demás ofertas PENDING del técnico, ordenadas por ID. La clasificación RELEASED/EXPIRED se realiza después de cualquier espera por esos bloqueos, mediante operaciones agrupadas.</p>
+<p>La respuesta conserva el contrato existente: acceptedAt corresponde a la primera aceptación histórica de ServiceRequest. Solo se completa cuando era null. La aceptación de cada oferta se registra internamente en ServiceOffer.acceptedAt, con unassignedAt nulo para la nueva asignación. El reintento exitoso exige solicitud todavía ACCEPTED, técnico asignado coincidente y oferta ACCEPTED no retirada; no vuelve a asignar, cambiar timestamps ni liberar ofertas. IN_PROGRESS, COMPLETED y CANCELLED devuelven conflicto. Las solicitudes relacionadas con las ofertas liberadas no se actualizan.</p>
+<p>La aceptación sucesiva por otro técnico preserva la oferta aceptada y retirada anterior. Esta compatibilidad técnica no define la reselección del mismo técnico tras D-041, que continúa pendiente de PM.</p>
+<h3 id="bloque-15-rechazo-de-oferta">BLOQUE 15 — RECHAZO DE OFERTA</h3>
+<h4 id="patch-apisolicitudesidrechazar"><code>PATCH /api/solicitudes/:id/rechazar</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>TECHNICIAN aprobado, con cuenta activa y destinatario de una oferta vigente. RN-016 también establece la condición de no tener otro trabajo activo. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body. :id es el UUID de ServiceRequest.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;requestId&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+  &quot;offerId&quot;: &quot;00000000-0000-4000-8000-000000000006&quot;,
+  &quot;status&quot;: &quot;REJECTED&quot;
+}
+</code></pre>
+<p>requestId y offerId son UUID. status es ServiceOfferStatus.</p>
+<p>RN-008. La solicitud queda PENDING y sin técnico asignado. El técnico queda excluido de esa solicitud y puede recibir otras.</p>
+<p>Backend conserva el motivo mediante REJECTED. La falta de respuesta durante 24 horas se registra como EXPIRED.</p>
+<p><strong>Reintentos</strong></p>
+<p>Si esa oferta ya fue rechazada por el mismo técnico, devuelve HTTP 200 con el rechazo registrado. No modifica la solicitud ni las ofertas posteriores.</p>
+<p>Si la oferta fue aceptada, venció, se liberó o se canceló, el rechazo devuelve conflicto.</p>
+<p>S6-02.B implementa esta operación y su reintento. Se conserva el mismo orden de locks y un único instante posterior a los bloqueos. El rechazo nuevo verifica disponibilidad; el reintento reconoce primero el rechazo ya registrado y no repite esa decisión ni altera ofertas posteriores. La operación no modifica la solicitud ni sus fechas, ni los timestamps históricos de las ofertas.</p>
+<h3 id="bloque-16-trabajos-del-tecnico">BLOQUE 16 — TRABAJOS DEL TÉCNICO</h3>
+<h4 id="get-apitecnicotrabajos"><code>GET /api/tecnico/trabajos</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>TECHNICIAN aprobado y con cuenta activa. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body ni parámetros de query.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+    &quot;category&quot;: &quot;ELECTRICITY&quot;,
+    &quot;description&quot;: &quot;Necesito revisar un enchufe que dejó de funcionar.&quot;,
+    &quot;neighborhoodId&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+    &quot;neighborhoodName&quot;: &quot;Caballito&quot;,
+    &quot;preferredTime&quot;: &quot;ANY&quot;,
+    &quot;status&quot;: &quot;ACCEPTED&quot;,
+    &quot;acceptedAt&quot;: &quot;2026-11-18T13:00:00.000Z&quot;,
+    &quot;completedAt&quot;: null,
+    &quot;cancelledAt&quot;: null
+  }
+]
+</code></pre>
+<p>Los identificadores son UUID. category, preferredTime y status utilizan sus enums.</p>
+<p>description y neighborhoodName son strings.</p>
+<p>acceptedAt es Fecha. completedAt y cancelledAt son Fecha o null.</p>
+<p>Solo devuelve solicitudes que fueron asignadas al técnico autenticado. Incluye trabajos activos y su historial de trabajos completados o cancelados después de la aceptación.</p>
+<p>El detalle de cada solicitud se consulta mediante GET /api/solicitudes/:id.</p>
+<p>Implementado en S6-03. La selección usa ServiceRequest.technicianId y los estados ACCEPTED, IN_PROGRESS, COMPLETED y CANCELLED; no convierte las ofertas históricas en asignaciones vigentes ni incluye PENDING después de una retirada D-041. El listado devuelve exclusivamente los campos del ejemplo, sin dirección exacta, contactos, datos del cliente ni ofertas. No realiza escrituras ni consultas por cada elemento.</p>
+<h3 id="bloque-17-inicio-del-trabajo">BLOQUE 17 — INICIO DEL TRABAJO</h3>
+<h4 id="patch-apisolicitudesidiniciar"><code>PATCH /api/solicitudes/:id/iniciar</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>TECHNICIAN asignado, aprobado y con cuenta activa. La solicitud debe estar ACCEPTED. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body. :id es el UUID de ServiceRequest.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+  &quot;status&quot;: &quot;IN_PROGRESS&quot;,
+  &quot;technicianId&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+  &quot;updatedAt&quot;: &quot;2026-11-18T14:00:00.000Z&quot;
+}
+</code></pre>
+<p>id y technicianId son UUID. status es ServiceRequestStatus. updatedAt es Fecha.</p>
+<p>RN-026. Solo el técnico que aceptó puede cambiar la solicitud de ACCEPTED a IN_PROGRESS.</p>
+<p><strong>Reintentos</strong></p>
+<p>Si ya está IN_PROGRESS y pertenece al mismo técnico, devuelve HTTP 200 sin repetir la transición ni modificar updatedAt.</p>
+<p>En otros estados, la operación devuelve conflicto.</p>
+<h3 id="bloque-18-finalizacion-del-trabajo">BLOQUE 18 — FINALIZACIÓN DEL TRABAJO</h3>
+<h4 id="patch-apisolicitudesidcompletar"><code>PATCH /api/solicitudes/:id/completar</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>TECHNICIAN asignado, aprobado y con cuenta activa. La solicitud debe estar IN_PROGRESS. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body. :id es el UUID de ServiceRequest.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+  &quot;status&quot;: &quot;COMPLETED&quot;,
+  &quot;technicianId&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+  &quot;completedAt&quot;: &quot;2026-11-18T16:00:00.000Z&quot;
+}
+</code></pre>
+<p>id y technicianId son UUID. status es ServiceRequestStatus. completedAt es Fecha.</p>
+<p>D-028. Solo el técnico asignado puede completar la solicitud desde IN_PROGRESS.</p>
+<p>La finalización y su fecha se registran en una misma operación. El trabajo deja de contar como activo para la disponibilidad del técnico.</p>
+<p><strong>Reintentos</strong></p>
+<p>Si la solicitud ya está COMPLETED y corresponde al mismo técnico, devuelve HTTP 200 con completedAt original. No repite la finalización.</p>
+<p>S6-03 implementa inicio y finalización reutilizando los bloqueos de cuentas → técnico → solicitud → ofertas y revalidando cuenta activa, aprobación y asignación dentro de la transacción. Captura un único instante después de los locks. Inicio registra updatedAt; finalización registra completedAt y updatedAt. Las dos operaciones conservan acceptedAt, technicianId y el historial de ofertas. No existe un timestamp startedAt en el contrato ni se incorpora uno.</p>
+<p>La asignación exigida por estas operaciones se comprueba antes del estado: un técnico no asignado recibe HTTP 404 aunque sea destinatario de una oferta PENDING consultable. Para un técnico asignado, un estado incompatible devuelve HTTP 409; los reintentos expresamente admitidos conservan sus fechas y no escriben. Las consultas de detalle existentes preservan D-043: dirección y teléfono del cliente únicamente en ACCEPTED e IN_PROGRESS; se excluyen después de completar.</p>
+<h3 id="bloque-19-cancelacion-de-solicitud">BLOQUE 19 — CANCELACIÓN DE SOLICITUD</h3>
+<h4 id="patch-apisolicitudesidcancelar"><code>PATCH /api/solicitudes/:id/cancelar</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>CLIENT titular, únicamente desde PENDING, según D-025.</p>
+<p>ADMIN desde PENDING o ACCEPTED por moderación. Desde IN_PROGRESS, únicamente en casos excepcionales, según D-026.</p>
+<p>Requiere cuenta activa. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body. :id es el UUID de ServiceRequest.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+  &quot;status&quot;: &quot;CANCELLED&quot;,
+  &quot;cancelledAt&quot;: &quot;2026-11-18T12:30:00.000Z&quot;,
+  &quot;cancelledById&quot;: &quot;00000000-0000-4000-8000-000000000001&quot;
+}
+</code></pre>
+<p>id y cancelledById son UUID. status es ServiceRequestStatus. cancelledAt es Fecha.</p>
+<p>Backend obtiene cancelledById de la sesión.</p>
+<p><strong>Cierre de ofertas por cancelación</strong></p>
+<p>Las ofertas pendientes que ya vencieron pasan a EXPIRED. Las pendientes todavía vigentes pasan a CANCELLED. Las aceptaciones anteriores se conservan como historial.</p>
+<p>La cancelación y el cierre de ofertas forman una misma transacción.</p>
+<p><strong>Reintentos</strong></p>
+<p>Si ya fue cancelada por la misma cuenta, devuelve HTTP 200 con la cancelación original.</p>
+<p>Las solicitudes COMPLETED no admiten cancelación. Una carrera entre aceptar y cancelar se resuelve comprobando el estado bajo control de concurrencia.</p>
+<p>S6-03 implementa únicamente la cancelación del CLIENT titular; las cancelaciones administrativas siguen reservadas para S6-04. Bloquea la cuenta del cliente, la solicitud y sus ofertas, sin tomar un lock de técnico porque PENDING no tiene asignación vigente. Revalida titularidad, estado PENDING y technicianId nulo, y utiliza un solo instante posterior a esos bloqueos. En ese instante, expiresAt igual o anterior se clasifica EXPIRED y el resto de ofertas PENDING se clasifica CANCELLED mediante dos operaciones agrupadas. Los demás estados de oferta y sus timestamps no se modifican. Una primera aceptación histórica conservada por D-041 no impide la cancelación válida de la solicitud que volvió a PENDING.</p>
+<h3 id="bloque-20-listado-administrativo-de-usuarios">BLOQUE 20 — LISTADO ADMINISTRATIVO DE USUARIOS</h3>
+<h4 id="get-apiadminusuarios"><code>GET /api/admin/usuarios</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>ADMIN con cuenta activa. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body. Admite únicamente los filtros opcionales role (CLIENT, TECHNICIAN o ADMIN) y accountStatus (ACTIVE o SUSPENDED), combinados mediante AND. Los valores son exactos; campos desconocidos, valores vacíos, enums inválidos o parámetros repetidos devuelven 400.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000001&quot;,
+    &quot;name&quot;: &quot;Ana Pérez&quot;,
+    &quot;email&quot;: &quot;ana@example.com&quot;,
+    &quot;role&quot;: &quot;CLIENT&quot;,
+    &quot;accountStatus&quot;: &quot;ACTIVE&quot;,
+    &quot;createdAt&quot;: &quot;2026-11-18T10:00:00.000Z&quot;
+  }
+]
+</code></pre>
+<p>id es UUID. name y email son strings. role es UserRole. accountStatus es AccountStatus. createdAt es Fecha.</p>
+<p>El permiso de listado general de usuarios corresponde expresamente a ADMIN y debe figurar en la matriz RBAC.</p>
+<p>D-033. Admin utiliza el email de la cuenta para moderación. La respuesta excluye phone y passwordHash.</p>
+<p>Backend selecciona expresamente los campos de salida.</p>
+<h3 id="bloque-21-listado-administrativo-de-solicitudes">BLOQUE 21 — LISTADO ADMINISTRATIVO DE SOLICITUDES</h3>
+<h4 id="get-apiadminsolicitudes"><code>GET /api/admin/solicitudes</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>ADMIN con cuenta activa. Consulta todas las solicitudes según D-032. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body. Admite únicamente status opcional con un estado de ServiceRequestStatus. Un parámetro desconocido, repetido, vacío o con enum inválido devuelve 400.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000005&quot;,
+    &quot;category&quot;: &quot;ELECTRICITY&quot;,
+    &quot;description&quot;: &quot;Necesito revisar un enchufe que dejó de funcionar.&quot;,
+    &quot;neighborhoodId&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+    &quot;neighborhoodName&quot;: &quot;Caballito&quot;,
+    &quot;preferredTime&quot;: &quot;ANY&quot;,
+    &quot;status&quot;: &quot;ACCEPTED&quot;,
+    &quot;clientId&quot;: &quot;00000000-0000-4000-8000-000000000001&quot;,
+    &quot;clientName&quot;: &quot;Ana Pérez&quot;,
+    &quot;clientEmail&quot;: &quot;ana@example.com&quot;,
+    &quot;technicianId&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+    &quot;technicianName&quot;: &quot;Luis Gómez&quot;,
+    &quot;createdAt&quot;: &quot;2026-11-18T12:00:00.000Z&quot;,
+    &quot;acceptedAt&quot;: &quot;2026-11-18T13:00:00.000Z&quot;,
+    &quot;completedAt&quot;: null,
+    &quot;cancelledAt&quot;: null
+  }
+]
+</code></pre>
+<p>Los identificadores son UUID. Los nombres y clientEmail son strings. category, preferredTime y status utilizan sus enums.</p>
+<p>technicianId y technicianName admiten null. createdAt es Fecha. Las demás fechas admiten null.</p>
+<p>D-032 y D-033. La respuesta excluye dirección exacta y teléfono. El barrio es el único dato de ubicación.</p>
+<p>Precisión aprobada en S6-04: la respuesta incluye además description, string íntegro de la solicitud. Se excluyen los campos estructurados de dirección exacta y teléfono; el barrio es la única ubicación estructurada. No se aplica redacción automática. Existe el riesgo residual de que el cliente haya escrito datos personales dentro de description, cuyo contenido íntegro queda expresamente autorizado para ADMIN.</p>
+<h3 id="bloque-22-listado-de-perfiles-tecnicos">BLOQUE 22 — LISTADO DE PERFILES TÉCNICOS</h3>
+<h4 id="get-apiadmintecnicos"><code>GET /api/admin/tecnicos</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>ADMIN con cuenta activa. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body ni parámetros de query.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+    &quot;userId&quot;: &quot;00000000-0000-4000-8000-000000000002&quot;,
+    &quot;name&quot;: &quot;Luis Gómez&quot;,
+    &quot;email&quot;: &quot;luis@example.com&quot;,
+    &quot;accountStatus&quot;: &quot;ACTIVE&quot;,
+    &quot;approvalStatus&quot;: &quot;PENDING&quot;,
+    &quot;specialties&quot;: [
+      {
+        &quot;category&quot;: &quot;ELECTRICITY&quot;,
+        &quot;licenseNumber&quot;: &quot;MAT-0001&quot;
+      }
+    ],
+    &quot;neighborhoods&quot;: [
+      {
+        &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+        &quot;name&quot;: &quot;Caballito&quot;
+      }
+    ]
+  }
+]
+</code></pre>
+<p>id y userId son UUID. name y email son strings. accountStatus y approvalStatus utilizan sus enums.</p>
+<p>specialties es un array de objetos con category de tipo ServiceCategory y licenseNumber de tipo string o null.</p>
+<p>neighborhoods es un array de objetos con id UUID y name string.</p>
+<p>La respuesta contiene los datos necesarios para identificar y revisar los perfiles técnicos.</p>
+<h3 id="bloque-23-detalle-de-perfil-tecnico">BLOQUE 23 — DETALLE DE PERFIL TÉCNICO</h3>
+<h4 id="get-apiadmintecnicosid"><code>GET /api/admin/tecnicos/:id</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>ADMIN con cuenta activa. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body. :id es el UUID de Technician.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+  &quot;userId&quot;: &quot;00000000-0000-4000-8000-000000000002&quot;,
+  &quot;name&quot;: &quot;Luis Gómez&quot;,
+  &quot;email&quot;: &quot;luis@example.com&quot;,
+  &quot;accountStatus&quot;: &quot;ACTIVE&quot;,
+  &quot;approvalStatus&quot;: &quot;PENDING&quot;,
+  &quot;specialties&quot;: [
+    {
+      &quot;category&quot;: &quot;ELECTRICITY&quot;,
+      &quot;licenseNumber&quot;: &quot;MAT-0001&quot;
+    }
+  ],
+  &quot;neighborhoods&quot;: [
+    {
+      &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000004&quot;,
+      &quot;name&quot;: &quot;Caballito&quot;
+    }
+  ]
+}
+</code></pre>
+<p>Los campos siguen los tipos definidos para cada elemento del listado administrativo de técnicos.</p>
+<p>La matrícula corresponde a la especialidad informada. GAS y ELECTRICITY requieren matrícula para aprobar el perfil.</p>
+<p>El estado de aprobación del perfil se mantiene separado del estado de la cuenta.</p>
+<h3 id="bloque-24-aprobacion-o-rechazo-de-perfil">BLOQUE 24 — APROBACIÓN O RECHAZO DE PERFIL</h3>
+<h4 id="patch-apiadmintecnicosidaprobacion"><code>PATCH /api/admin/tecnicos/:id/aprobacion</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>ADMIN con cuenta activa. Realiza la revisión manual del perfil técnico. Devuelve HTTP 200.</p>
+<p><strong>Body JSON para aprobar</strong></p>
+<pre><code class="language-json">{
+  &quot;approvalStatus&quot;: &quot;APPROVED&quot;
+}
+</code></pre>
+<p><strong>Body JSON para rechazar</strong></p>
+<pre><code class="language-json">{
+  &quot;approvalStatus&quot;: &quot;REJECTED&quot;
+}
+</code></pre>
+<p>approvalStatus es obligatorio y solo admite APPROVED o REJECTED. :id es el UUID de Technician.</p>
+<p><strong>Respuesta JSON de aprobación</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000003&quot;,
+  &quot;approvalStatus&quot;: &quot;APPROVED&quot;
+}
+</code></pre>
+<p>id es UUID y approvalStatus es TechnicianApprovalStatus.</p>
+<p>La respuesta de rechazo utiliza la misma estructura y devuelve REJECTED.</p>
+<p>La aprobación requiere los datos y las matrículas exigidas para las especialidades seleccionadas.</p>
+<p><strong>Reintentos</strong></p>
+<p>Repetir el mismo valor devuelve HTTP 200 sin repetir efectos. La evaluación inicial de un perfil PENDING permite registrar APPROVED o REJECTED.</p>
+<p>D-042. La reevaluación de perfiles técnicos y el cambio de una decisión de aprobación o rechazo ya emitida quedan fuera del MVP. Solo se permite la evaluación inicial desde PENDING y el reintento del mismo resultado ya registrado. Una decisión diferente sobre un perfil ya evaluado constituye un conflicto de estado; la regla de reintentos no autoriza reevaluarlo.</p>
+<h3 id="bloque-25-suspension-de-cuenta">BLOQUE 25 — SUSPENSIÓN DE CUENTA</h3>
+<h4 id="patch-apiadminusuariosidsuspender"><code>PATCH /api/admin/usuarios/:id/suspender</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>ADMIN con cuenta activa. Puede suspender cuentas CLIENT y TECHNICIAN, según D-027. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>:id es el UUID de User. El body es opcional y admite exclusivamente confirmInProgressCancellation de tipo booleano estricto:</p>
+<pre><code class="language-json">{
+  &quot;confirmInProgressCancellation&quot;: true
+}
+</code></pre>
+<p>La ausencia de body, un objeto vacío o false no confirman la cancelación. Si existe alguna solicitud IN_PROGRESS afectada, devuelve 409 /problems/invalid-state sin modificar cuenta, solicitudes, ofertas ni timestamps. Con true se cancelan todas las IN_PROGRESS afectadas y se suspende la cuenta en una única transacción. null, strings, números, arrays o campos adicionales devuelven 400; no hay coerción de tipos. Sin solicitudes IN_PROGRESS no se exige confirmación. Solo se administran cuentas CLIENT y TECHNICIAN; una cuenta ADMIN, incluida la propia, no admite suspensión ni reactivación por estos endpoints (403).</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000001&quot;,
+  &quot;role&quot;: &quot;CLIENT&quot;,
+  &quot;accountStatus&quot;: &quot;SUSPENDED&quot;
+}
+</code></pre>
+<p>id es UUID. role es UserRole. accountStatus es AccountStatus.</p>
+<p>D-051. La suspensión bloquea el login y el acceso a las rutas protegidas, incluso con un JWT vigente, mediante la comprobación del estado actual de la cuenta. La aprobación del perfil técnico se conserva por separado.</p>
+<p><strong>Reintentos</strong></p>
+<p>Si la cuenta ya está SUSPENDED, devuelve HTTP 200 sin repetir efectos.</p>
+<p>D-041. Si el técnico tiene una solicitud ACCEPTED, esta vuelve a PENDING y queda sin técnico asignado. Si está IN_PROGRESS, Admin debe confirmar la cancelación, respetando D-026 y RN-027. Esta regla corresponde a la suspensión; no es la liberación de otras ofertas por aceptación de D-029.</p>
+<p>D-049. Al suspender al técnico, las ofertas pendientes y vigentes dirigidas a él pasan a RELEASED; las ya vencidas se registran como EXPIRED. Las solicitudes correspondientes quedan PENDING y sin técnico asignado.</p>
+<p>D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las solicitudes IN_PROGRESS, Admin debe confirmar la cancelación. Se aplican las reglas de cierre de ofertas del bloque 19 y se conserva el historial.</p>
+<p>S6-04 conserva ServiceRequest.acceptedAt como primera aceptación histórica. Al retirar una asignación ACCEPTED por D-041, su ServiceOffer conserva ACCEPTED y acceptedAt, registra unassignedAt y la solicitud vuelve a PENDING sin técnico asignado. No se utiliza unassignedAt para cancelación ordinaria, finalización ni liberación de ofertas pendientes. Las cancelaciones D-052 conservan la asignación y las aceptaciones históricas; solo cierran ofertas PENDING, vigentes como CANCELLED y vencidas como EXPIRED.</p>
+<p>Las escrituras administrativas revalidan ADMIN ACTIVE dentro de la transacción. Se bloquean las cuentas relacionadas en orden por ID, luego técnicos, solicitudes y ofertas en el mismo orden determinista. La suspensión comprueba nuevamente su conjunto de participantes después de bloquear las cuentas: si apareció una cuenta no bloqueada, devuelve 409 sin efectos en vez de adquirir locks fuera del protocolo. Se captura un único instante después de todos los locks y se utilizan actualizaciones agrupadas. Los reintentos válidos no escriben ni vuelven a aplicar los efectos. No se amplían índices, schema ni privilegios de PostgreSQL.</p>
+<p>La reselección del mismo técnico después de una retirada D-041 continúa pendiente de PM. No se agrega una exclusión ni se certifica ese escenario. La suspensión y la reactivación implementadas no resuelven esa decisión.</p>
+<h3 id="bloque-26-reactivacion-de-cuenta">BLOQUE 26 — REACTIVACIÓN DE CUENTA</h3>
+<h4 id="patch-apiadminusuariosidreactivar"><code>PATCH /api/admin/usuarios/:id/reactivar</code></h4>
+<p><strong>Actor y respuesta HTTP</strong></p>
+<p>ADMIN con cuenta activa. Puede reactivar cuentas CLIENT y TECHNICIAN, según D-027. Devuelve HTTP 200.</p>
+<p><strong>Body JSON</strong></p>
+<p>No recibe body. :id es el UUID de User.</p>
+<p><strong>Respuesta JSON</strong></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;00000000-0000-4000-8000-000000000001&quot;,
+  &quot;role&quot;: &quot;CLIENT&quot;,
+  &quot;accountStatus&quot;: &quot;ACTIVE&quot;
+}
+</code></pre>
+<p>id es UUID. role es UserRole. accountStatus es AccountStatus.</p>
+<p>La reactivación restablece el estado ACTIVE de la cuenta.</p>
+<p>Un técnico también necesita approvalStatus APPROVED y cumplir las condiciones de disponibilidad para aceptar ofertas.</p>
+<p><strong>Reintentos</strong></p>
+<p>Si la cuenta ya está ACTIVE, devuelve HTTP 200 sin repetir efectos.</p>
+<p>D-053. La reactivación restablece el acceso según el rol y las condiciones vigentes, pero no restaura solicitudes ni ofertas anteriores.</p>
+<h3 id="manejo-de-errores">Manejo de errores</h3>
+<p>Los mensajes de errores siguen el formato RFC 9457 y los errores de autenticación incorporan el encabezado WWW-Authenticate. RFC 9457, RFC 6750.</p>
+<h4 id="bloque-1-formato-general">BLOQUE 1 — FORMATO GENERAL</h4>
+<p>Los errores utilizan RFC 9457 y el encabezado Content-Type application/problem+json.</p>
+<p>Cada respuesta incluye estos campos obligatorios.</p>
+<p>type es un string con una URI que identifica el problema. Su valor es estable y permite a Frontend distinguir los errores.</p>
+<p>title es un string con un resumen del problema.</p>
+<p>status es un entero que coincide con el código HTTP de la respuesta.</p>
+<p>detail es un string con una explicación comprensible para la persona.</p>
+<p>En errores de validación se incorpora errors, un array con los campos afectados. Cada elemento contiene field y detail, ambos strings.</p>
+<p>En errores HTTP 500 se incorpora traceId, un string UUID generado por el servidor para correlacionar la respuesta con el registro interno de diagnóstico.</p>
+<p>Frontend muestra detail y utiliza type para decidir el comportamiento correspondiente. Los errores de campos se muestran junto al campo indicado en errors. Los textos de los mensajes pueden ajustarse sin cambiar el identificador type.</p>
+<p>Las respuestas excluyen contraseñas, hashes, tokens, consultas SQL y detalles internos del servidor.</p>
+<p>Los errores de recursos privados tampoco incluyen dirección exacta, teléfono ni información que permita consultar datos fuera de los permisos del actor.</p>
+<h4 id="bloque-2-datos-de-entrada-invalidos">BLOQUE 2 — DATOS DE ENTRADA INVÁLIDOS</h4>
+<h5 id="http-400">HTTP 400</h5>
+<p>Se utiliza cuando faltan campos obligatorios, hay tipos incorrectos, valores fuera del catálogo, campos adicionales o datos que incumplen una validación.</p>
+<p>Ejemplo</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/validation-error&quot;,
+  &quot;title&quot;: &quot;Datos inválidos&quot;,
+  &quot;status&quot;: 400,
+  &quot;detail&quot;: &quot;Revisá los campos indicados.&quot;,
+  &quot;errors&quot;: [
+    {
+      &quot;field&quot;: &quot;description&quot;,
+      &quot;detail&quot;: &quot;La descripción debe tener entre 20 y 500 caracteres.&quot;
+    },
+    {
+      &quot;field&quot;: &quot;neighborhoodId&quot;,
+      &quot;detail&quot;: &quot;Seleccioná un barrio del catálogo de CABA.&quot;
+    }
+  ]
+}
+</code></pre>
+<p>field identifica el campo de entrada afectado, ya sea del body, de los parámetros de query o de la ruta. Para campos anidados se utiliza una ruta como specialties[0].licenseNumber.</p>
+<p>Backend devuelve los errores de validación detectados sin incluir los valores rechazados.</p>
+<p>Si el body contiene JSON mal formado, devuelve HTTP 400 con type /problems/invalid-json y detail «El cuerpo de la petición debe contener JSON válido». En ese caso, errors se omite.</p>
+<p><strong>Email con mayúsculas en registro o login</strong></p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/validation-error&quot;,
+  &quot;title&quot;: &quot;Datos inválidos&quot;,
+  &quot;status&quot;: 400,
+  &quot;detail&quot;: &quot;Revisá el campo email.&quot;,
+  &quot;errors&quot;: [
+    {
+      &quot;field&quot;: &quot;email&quot;,
+      &quot;detail&quot;: &quot;El email debe enviarse únicamente en minúsculas.&quot;
+    }
+  ]
+}
+</code></pre>
+<p>Frontend muestra errors en el campo correspondiente. Puede convertir el email a minúsculas antes de enviarlo. Un registro con un email existente conserva HTTP 409 y /problems/email-already-registered.</p>
+<h5 id="http-413">HTTP 413</h5>
+<p>Cuando el parser rechaza un body por superar el tamaño máximo permitido, devuelve Content-Type application/problem+json:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/payload-too-large&quot;,
+  &quot;title&quot;: &quot;Solicitud demasiado grande&quot;,
+  &quot;status&quot;: 413,
+  &quot;detail&quot;: &quot;El cuerpo de la solicitud supera el tamaño máximo permitido.&quot;
+}
+</code></pre>
+<h5 id="http-415">HTTP 415</h5>
+<p>Cuando el parser rechaza un formato, charset o codificación no soportados, devuelve Content-Type application/problem+json:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/unsupported-media-type&quot;,
+  &quot;title&quot;: &quot;Formato no soportado&quot;,
+  &quot;status&quot;: 415,
+  &quot;detail&quot;: &quot;El formato o la codificación de la solicitud no están soportados.&quot;
+}
+</code></pre>
+<h4 id="bloque-3-autenticacion">BLOQUE 3 — AUTENTICACIÓN</h4>
+<h5 id="http-401">HTTP 401</h5>
+<p>Se utiliza cuando falta autenticación válida.</p>
+<p>Toda respuesta HTTP 401 incluye el encabezado WWW-Authenticate con el valor Bearer realm="urbanfix".</p>
+<ul>
+<li>Credenciales incorrectas en el login</li>
+</ul>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/invalid-credentials&quot;,
+  &quot;title&quot;: &quot;Credenciales incorrectas&quot;,
+  &quot;status&quot;: 401,
+  &quot;detail&quot;: &quot;El email o la contraseña son incorrectos.&quot;
+}
+</code></pre>
+<p>El mismo mensaje se utiliza tanto para un email inexistente como para una contraseña incorrecta.</p>
+<ul>
+<li>Token ausente en una ruta protegida</li>
+</ul>
+<p>Este caso corresponde exclusivamente a la ausencia del encabezado Authorization. Devuelve HTTP 401 con type /problems/authentication-required y WWW-Authenticate: Bearer realm="urbanfix".</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/authentication-required&quot;,
+  &quot;title&quot;: &quot;Autenticación requerida&quot;,
+  &quot;status&quot;: 401,
+  &quot;detail&quot;: &quot;Iniciá sesión para continuar.&quot;
+}
+</code></pre>
+<ul>
+<li>Token inválido</li>
+</ul>
+<p>Si Authorization está presente pero vacío o contiene solo espacios, si contiene Bearer sin token, o si el token está malformado o tiene una firma inválida, devuelve HTTP 401 con type /problems/invalid-token. Un JWT correctamente firmado pero vencido devuelve HTTP 401 con type /problems/token-expired, según el bloque 4.</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/invalid-token&quot;,
+  &quot;title&quot;: &quot;Sesión inválida&quot;,
+  &quot;status&quot;: 401,
+  &quot;detail&quot;: &quot;La sesión no es válida. Iniciá sesión nuevamente.&quot;
+}
+</code></pre>
+<p>Para tokens inválidos o vencidos, WWW-Authenticate incluye además error="invalid_token".</p>
+<h4 id="bloque-4-vencimiento-del-jwt">BLOQUE 4 — VENCIMIENTO DEL JWT</h4>
+<p>El JWT tiene una vigencia de 1 hora desde su emisión. El login devuelve expiresIn con el valor 3600, expresado en segundos.</p>
+<p>Backend comprueba la firma, las condiciones de validez y la fecha de expiración en cada petición protegida.</p>
+<p>Si un JWT válido ha vencido, devuelve HTTP 401.</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/token-expired&quot;,
+  &quot;title&quot;: &quot;Sesión vencida&quot;,
+  &quot;status&quot;: 401,
+  &quot;detail&quot;: &quot;Tu sesión venció. Iniciá sesión nuevamente para continuar.&quot;
+}
+</code></pre>
+<p>El encabezado de respuesta es WWW-Authenticate con el valor Bearer realm="urbanfix", error="invalid_token".</p>
+<p>Frontend elimina el token vencido y solicita un nuevo login. Se conserva temporalmente el contenido del formulario para que la persona pueda continuar después de autenticarse. La contraseña no se conserva.</p>
+<p>La recuperación del formulario debe respetar la identidad de la cuenta que vuelve a iniciar sesión.</p>
+<p>El servidor rechaza la operación protegida antes de ejecutarla cuando el token está vencido.</p>
+<p>Frontend evita reenviar automáticamente operaciones de escritura después del login. Primero verifica si la operación anterior llegó a completarse, especialmente cuando hubo una pérdida de conexión.</p>
+<p>Las 24 horas de vigencia de las ofertas se calculan de forma independiente de la duración del JWT.</p>
+<h4 id="bloque-5-acceso-prohibido">BLOQUE 5 — ACCESO PROHIBIDO</h4>
+<h5 id="http-403">HTTP 403</h5>
+<p>Se utiliza cuando la cuenta está autenticada, pero su estado, rol o aprobación impiden la acción.</p>
+<ul>
+<li>Cuenta suspendida</li>
+</ul>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/account-suspended&quot;,
+  &quot;title&quot;: &quot;Cuenta suspendida&quot;,
+  &quot;status&quot;: 403,
+  &quot;detail&quot;: &quot;Tu cuenta está suspendida. Contactá al equipo de UrbanFix.&quot;
+}
+</code></pre>
+<p>En el login, este error se devuelve después de comprobar que las credenciales son correctas.</p>
+<p>En las rutas protegidas, Backend consulta el estado actual de la cuenta. Una cuenta suspendida queda bloqueada aunque su JWT todavía no haya vencido.</p>
+<ul>
+<li>Rol sin permiso</li>
+</ul>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/forbidden&quot;,
+  &quot;title&quot;: &quot;Acceso prohibido&quot;,
+  &quot;status&quot;: 403,
+  &quot;detail&quot;: &quot;Tu rol no tiene permiso para realizar esta acción.&quot;
+}
+</code></pre>
+<ul>
+<li>Perfil técnico sin aprobación</li>
+</ul>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/technician-not-approved&quot;,
+  &quot;title&quot;: &quot;Aprobación requerida&quot;,
+  &quot;status&quot;: 403,
+  &quot;detail&quot;: &quot;Tu perfil técnico debe estar aprobado para realizar esta acción.&quot;
+}
+</code></pre>
+<p>Un HTTP 403 no provoca un nuevo login automático. Frontend muestra el mensaje correspondiente.</p>
+<h4 id="bloque-6-recurso-no-encontrado">BLOQUE 6 — RECURSO NO ENCONTRADO</h4>
+<h5 id="http-404">HTTP 404</h5>
+<p>Se utiliza cuando el recurso no existe o está fuera de la visibilidad de la cuenta autenticada.</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/not-found&quot;,
+  &quot;title&quot;: &quot;Recurso no encontrado&quot;,
+  &quot;status&quot;: 404,
+  &quot;detail&quot;: &quot;El recurso solicitado no está disponible.&quot;
+}
+</code></pre>
+<p>Se utiliza el mismo formato para evitar revelar la existencia de solicitudes o perfiles privados.</p>
+<p>Ejemplos de aplicación</p>
+<p>Un cliente intenta consultar una solicitud ajena.</p>
+<p>Un técnico intenta consultar una solicitud para la que no tiene una oferta vigente ni está asignado.</p>
+<p>Un identificador válido no corresponde a ningún recurso existente.</p>
+<p>Un identificador con formato UUID incorrecto devuelve HTTP 400.</p>
+<h4 id="bloque-7-conflictos-de-la-operacion">BLOQUE 7 — CONFLICTOS DE LA OPERACIÓN</h4>
+<h5 id="http-409">HTTP 409</h5>
+<p>Se utiliza cuando los datos tienen un formato válido, pero el estado actual impide ejecutar la operación.</p>
+<p>Email duplicado</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/email-already-registered&quot;,
+  &quot;title&quot;: &quot;Email registrado&quot;,
+  &quot;status&quot;: 409,
+  &quot;detail&quot;: &quot;Ya existe una cuenta registrada con ese email.&quot;
+}
+</code></pre>
+<p>Oferta fuera de vigencia</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/offer-not-available&quot;,
+  &quot;title&quot;: &quot;Oferta no disponible&quot;,
+  &quot;status&quot;: 409,
+  &quot;detail&quot;: &quot;La oferta ya no está disponible para esta operación.&quot;
+}
+</code></pre>
+<p>Este error aplica cuando una oferta venció, se liberó o se canceló, o cuando ya recibió una decisión incompatible con la acción solicitada.</p>
+<p>Técnico sin disponibilidad</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/technician-unavailable&quot;,
+  &quot;title&quot;: &quot;Técnico no disponible&quot;,
+  &quot;status&quot;: 409,
+  &quot;detail&quot;: &quot;El técnico ya tiene un trabajo activo.&quot;
+}
+</code></pre>
+<p>Estado de solicitud incompatible</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/invalid-state&quot;,
+  &quot;title&quot;: &quot;Estado incompatible&quot;,
+  &quot;status&quot;: 409,
+  &quot;detail&quot;: &quot;El estado actual de la solicitud no permite realizar esta acción.&quot;
+}
+</code></pre>
+<p>Un reintento que cumple las condiciones de repetición exitosa definidas en su contrato devuelve HTTP 200 y conserva las fechas originales.</p>
+<p>Los conflictos por operaciones simultáneas no deben dejar asignaciones u ofertas parcialmente actualizadas.</p>
+<h4 id="bloque-8-otros-conflictos-de-ofertas">BLOQUE 8 — OTROS CONFLICTOS DE OFERTAS</h4>
+<h5 id="http-409_1">HTTP 409</h5>
+<p>Oferta ya vigente para la solicitud</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/active-offer-exists&quot;,
+  &quot;title&quot;: &quot;Oferta vigente&quot;,
+  &quot;status&quot;: 409,
+  &quot;detail&quot;: &quot;La solicitud ya tiene una oferta vigente.&quot;
+}
+</code></pre>
+<p>Técnico excluido de esa solicitud</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/technician-excluded&quot;,
+  &quot;title&quot;: &quot;Selección no permitida&quot;,
+  &quot;status&quot;: 409,
+  &quot;detail&quot;: &quot;Ese técnico ya rechazó esta solicitud o dejó vencer su oferta. Elegí otro técnico.&quot;
+}
+</code></pre>
+<p>Selección que dejó de cumplir los requisitos</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/technician-not-eligible&quot;,
+  &quot;title&quot;: &quot;Técnico no elegible&quot;,
+  &quot;status&quot;: 409,
+  &quot;detail&quot;: &quot;El técnico seleccionado ya no cumple los requisitos para recibir esta solicitud.&quot;
+}
+</code></pre>
+<p>Backend vuelve a comprobar la aprobación, el estado de la cuenta, la especialidad, el barrio y la disponibilidad al crear o enviar una oferta.</p>
+<p>La consulta previa de técnicos no garantiza que su situación se mantenga hasta el envío.</p>
+<h4 id="bloque-9-error-interno">BLOQUE 9 — ERROR INTERNO</h4>
+<h5 id="http-500">HTTP 500</h5>
+<p>Se utiliza cuando una falla inesperada impide completar la operación.</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;/problems/internal-error&quot;,
+  &quot;title&quot;: &quot;Error interno&quot;,
+  &quot;status&quot;: 500,
+  &quot;detail&quot;: &quot;No pudimos completar la operación. Intentá nuevamente más tarde.&quot;,
+  &quot;traceId&quot;: &quot;00000000-0000-4000-8000-000000000007&quot;
+}
+</code></pre>
+<p>traceId es un UUID generado por el servidor y compartido con el registro interno de esa petición. Permite identificar el incidente al investigar una falla o recibir un reporte.</p>
+<p><strong>Diagnóstico interno de Backend</strong></p>
+<p>Backend registra el incidente como JSON estructurado mediante una lista explícita de campos permitidos.</p>
+<ul>
+<li>timestamp, fecha y hora UTC del incidente.</li>
+<li>level, con el valor ERROR, y event, con una clasificación controlada como API_INTERNAL_ERROR.</li>
+<li>traceId, con el mismo identificador de la respuesta.</li>
+<li>method y route, usando el método HTTP y la plantilla de ruta, por ejemplo /api/solicitudes/:id. Se excluyen los valores de parámetros y query.</li>
+<li>status, con el valor 500, y durationMs, con la duración de la petición.</li>
+<li>errorName, con una categoría de error controlada por la aplicación.</li>
+<li>stackFrames, con los marcos de stack sanitizados cuando estén disponibles. Cada marco contiene función, archivo relativo al proyecto o al paquete, línea y columna. Se excluyen rutas absolutas, argumentos y la primera línea del stack cuando contiene el mensaje original.</li>
+<li>prismaCode, cuando Prisma proporciona un código estructurado reconocido para la versión instalada. Se utiliza null cuando no está disponible.</li>
+<li>modelName y operation, cuando se conocen desde el código de la aplicación y forman parte de una lista permitida.</li>
+</ul>
+<p>Los mensajes originales de error, error.stack, causas anidadas y objetos meta o details de Prisma requieren extracción selectiva de los campos permitidos antes de cualquier registro. Los errores esperados, como un email duplicado, se traducen al HTTP y al tipo de problema definidos por el contrato. Un error de Prisma no implica por sí mismo HTTP 500.</p>
+<p><strong>Sanitización y acceso a los logs</strong></p>
+<p>La sanitización elimina secretos y datos personales, controla caracteres de salto de línea y delimitadores, y limita la longitud y profundidad de los datos registrados. El logger serializa los campos como JSON.</p>
+<p>Los registros excluyen contraseñas, hashes, JWT, cookies, encabezados de autenticación, cadenas de conexión, SQL, valores de consultas, direcciones exactas, teléfonos, emails, bodies completos y rutas absolutas del sistema. El contexto útil se obtiene mediante categorías controladas y traceId.</p>
+<p>Los logs de diagnóstico se consultan mediante acceso restringido al profesional autorizado. La respuesta al cliente conserva el mensaje genérico y traceId en todos los entornos. Las fallas del logger se manejan sin exponer información interna ni provocar un ciclo de errores.</p>
+<p>Estas recomendaciones siguen el registro por campos, la sanitización y la protección de datos de <a href="https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html">OWASP Logging</a>. Los códigos se interpretan conforme a la <a href="https://www.prisma.io/docs/orm/reference/error-reference">referencia de errores de Prisma</a> correspondiente a la versión utilizada.</p>
+<p>Frontend conserva el formulario cuando corresponde y permite que la persona vuelva a intentarlo.</p>
+<p>Antes de repetir una creación, comprueba el resultado de la operación anterior para evitar duplicados.</p>
+<p>Las operaciones que afectan varios registros deben conservar su consistencia mediante transacciones.</p>
+<h4 id="bloque-10-aplicacion-por-operacion">BLOQUE 10 — APLICACIÓN POR OPERACIÓN</h4>
+<h5 id="registro">Registro</h5>
+<p>400 por datos inválidos y 409 por email duplicado.</p>
+<h5 id="login">Login</h5>
+<p>400 por datos inválidos, 401 por credenciales incorrectas y 403 por cuenta suspendida con credenciales válidas.</p>
+<h5 id="rutas-protegidas">Rutas protegidas</h5>
+<p>401 por token ausente, inválido o vencido. 403 por cuenta suspendida o por permisos insuficientes.</p>
+<h5 id="consulta-de-recursos-individuales">Consulta de recursos individuales</h5>
+<p>404 cuando el recurso no existe o queda fuera de la visibilidad del actor.</p>
+<h5 id="creacion-de-solicitudes-y-ofertas">Creación de solicitudes y ofertas</h5>
+<p>400 por datos inválidos, 404 por referencias inexistentes y 409 por conflictos de selección, disponibilidad, exclusión o estado.</p>
+<h5 id="aceptacion-y-rechazo-de-ofertas">Aceptación y rechazo de ofertas</h5>
+<p>404 cuando la solicitud no existe o el técnico carece de relación con ella. Backend reconoce al destinatario de una oferta previa mediante su historial. Devuelve 409 cuando esa oferta o el estado ya no permiten la operación, y 200 cuando corresponde un reintento exitoso. La lectura del detalle antes de aceptar requiere una oferta vigente.</p>
+<h5 id="inicio-finalizacion-y-cancelacion">Inicio, finalización y cancelación</h5>
+<p>404 por recurso inexistente o fuera de la visibilidad del actor. 403 por rol sin permiso. 409 por estado incompatible.</p>
+<h5 id="administracion-de-perfiles-y-cuentas">Administración de perfiles y cuentas</h5>
+<p>400 por datos inválidos, 403 por rol sin permiso y 404 por recurso inexistente.</p>
+<p>Todas las operaciones pueden devolver HTTP 500 ante una falla inesperada.</p>
+<h2 id="puntos-pendientes-para-cerrar-el-contrato">Puntos pendientes para cerrar el contrato</h2>
+<p>Las decisiones aprobadas sobre <code>description</code> íntegro para ADMIN y <code>confirmInProgressCancellation</code> están incorporadas en las operaciones administrativas y en el manejo de errores. No constituyen decisiones pendientes.</p>
+<p>D-041: PM debe definir si el técnico cuya asignación fue retirada por suspensión puede volver a ser seleccionado para esa misma solicitud después de reactivarse. No extender automáticamente RN-008 a ese caso. La representación histórica ya se resolvió en S6-02.A mediante ServiceRequest.acceptedAt como primera aceptación, ServiceOffer.acceptedAt y ServiceOffer.unassignedAt internos, conservando estados y relaciones; no se agregan campos públicos.</p></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentación construida con <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../js/bootstrap.bundle.min.js"></script>
+        <script>
+            var base_url = "..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../js/base.js"></script>
+        <script src="../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Buscar</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Desde aquí puede buscar estos documentos. Ingrese sus términos de búsqueda a continuación.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Buscando..." id="mkdocs-search-query" title="Escriba el término de búsqueda aquí">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No se encontraron resultados"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Atajos de teclado</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Teclas</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Abrir esta ayuda</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Página siguiente</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Página anterior</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Buscar</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>

@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        
+        <link rel="shortcut icon" href="../img/favicon.ico">
+        <title>Matriz RBAC - UrbanFix Solutions — Documentación técnica</title>
+        <link href="../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../css/fontawesome.min.css" rel="stylesheet">
+        <link href="../css/brands.min.css" rel="stylesheet">
+        <link href="../css/solid.min.css" rel="stylesheet">
+        <link href="../css/v4-font-face.min.css" rel="stylesheet">
+        <link href="../css/base.css" rel="stylesheet">
+        <link id="hljs-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" disabled>
+        <link id="hljs-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css" >
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="..">UrbanFix Solutions — Documentación técnica</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar-collapse" aria-controls="navbar-collapse" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="nav-item">
+                                <a href=".." class="nav-link">Inicio</a>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">API</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../api-contract/" class="dropdown-item">Contrato de API</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle active" aria-current="page" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Datos y permisos</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../data-model/" class="dropdown-item">Modelo de datos</a>
+</li>
+                                    
+<li>
+    <a href="./" class="dropdown-item active" aria-current="page">Matriz RBAC</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Operación</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../deployment/" class="dropdown-item">Despliegue</a>
+</li>
+                                    
+<li>
+    <a href="../seed/" class="dropdown-item">Seeds</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Colaboración</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../CONTRIBUTING/" class="dropdown-item">Guía de contribución</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ms-md-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Buscar
+                            </a>
+                        </li>
+                            <li class="nav-item">
+                                <a rel="prev" href="../data-model/" class="nav-link">
+                                    <i class="fa fa-arrow-left"></i> Anterior
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a rel="next" href="../deployment/" class="nav-link">
+                                    Siguiente <i class="fa fa-arrow-right"></i>
+                                </a>
+                            </li>
+                            <li class="nav-item dropdown">
+                              <button id="theme-menu" aria-expanded="false" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Toggle theme" class="nav-link dropdown-toggle">
+                                <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                <span class="d-lg-none ms-2">Toggle theme</span>
+                              </button>
+                              <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="light" aria-pressed="false">
+                                    <i class="fa-solid fa-sun fa-fw"></i>
+                                    <span class="ms-2">Light</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="dark" aria-pressed="true">
+                                    <i class="fa-solid fa-moon fa-fw"></i>
+                                    <span class="ms-2">Dark</span>
+                                    <i class="fa-solid fa-check ms-auto"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="auto" aria-pressed="false">
+                                    <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                    <span class="ms-2">Auto</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                              </ul>
+                            </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <script src="../js/darkmode.js"></script>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-bs-toggle="collapse" data-bs-target="#toc-collapse" title="Tabla de contenidos">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-body-tertiary">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-bs-level="1"><a href="#matriz-rbac-urbanfix-solutions-v3" class="nav-link">Matriz RBAC — UrbanFix Solutions (v.3)</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-bs-level="2"><a href="#matriz-de-roles-y-permisos" class="nav-link">Matriz de roles y permisos</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#controles-y-correspondencia-con-el-contrato" class="nav-link">Controles y correspondencia con el contrato</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#correspondencia-con-el-embudo-de-adquisicion" class="nav-link">Correspondencia con el embudo de adquisición</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="matriz-rbac-urbanfix-solutions-v3">Matriz RBAC — UrbanFix Solutions (v.3)</h1>
+<h2 id="matriz-de-roles-y-permisos">Matriz de roles y permisos</h2>
+<p>Permisos mínimos del MVP según RN-016. Cada Sí requiere cuenta activa y las condiciones indicadas. Los catálogos y el registro tienen el acceso público documentado.</p>
+<table>
+<thead>
+<tr>
+<th>Acción o recurso</th>
+<th style="text-align: center;">Cliente</th>
+<th style="text-align: center;">Técnico</th>
+<th style="text-align: center;">Admin</th>
+<th>Condición</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Registrarse públicamente (C)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td>Alta pública CLIENT o TECHNICIAN; Admin se crea fuera del registro.</td>
+</tr>
+<tr>
+<td>Iniciar sesión y consultar identidad (R)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">Sí</td>
+<td>Cuenta ACTIVE. Perfil técnico pendiente puede consultar su aprobación. D-051: una cuenta suspendida no puede iniciar sesión ni acceder a rutas protegidas, incluso con JWT vigente.</td>
+</tr>
+<tr>
+<td>Editar nombre propio (U)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">Sí</td>
+<td>D-040. PATCH /api/usuarios/me; únicamente la cuenta propia.</td>
+</tr>
+<tr>
+<td>Editar teléfono propio (U)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td>D-040. El teléfono técnico se exige al registrarse y no es editable en el MVP.</td>
+</tr>
+<tr>
+<td>Ver teléfono del técnico (R)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td>Cliente titular, únicamente después de que el técnico acepte la solicitud (RN-015 y RN-032).</td>
+</tr>
+<tr>
+<td>Consultar catálogos (R)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">Sí</td>
+<td>Especialidades y barrios de CABA. Acceso público.</td>
+</tr>
+<tr>
+<td>Crear solicitud y oferta inicial (C)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td>Solicitud propia; técnico aprobado y disponible; servicio y barrio coinciden.</td>
+</tr>
+<tr>
+<td>Consultar solicitudes propias (R)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td>Solo el cliente titular.</td>
+</tr>
+<tr>
+<td>Buscar y elegir técnico (R/C)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td>Aprobado y disponible. Con requestId, filtros coinciden con la solicitud propia. La búsqueda no devuelve el nombre ni el teléfono del técnico (RN-015 y RN-032).</td>
+</tr>
+<tr>
+<td>Elegir otro técnico (C)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td>Solicitud propia PENDING, sin asignación ni oferta vigente. Aplicar RN-008 y D-050: RELEASED permite reselección si el técnico sigue siendo elegible y disponible, sin levantar exclusiones por rechazo o vencimiento previo.</td>
+</tr>
+<tr>
+<td>Consultar oferta o trabajo (R)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td>Aprobado; destinatario de oferta vigente o técnico asignado.</td>
+</tr>
+<tr>
+<td>Aceptar oferta (U)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td>Destinatario aprobado; oferta vigente y sin otro trabajo activo. D-029.</td>
+</tr>
+<tr>
+<td>Rechazar oferta (U)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td>Destinatario aprobado; oferta vigente y sin trabajo activo, según RN-016.</td>
+</tr>
+<tr>
+<td>Ver dirección exacta y teléfono del cliente (R)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td>D-043. Solo el técnico asignado durante ACCEPTED e IN_PROGRESS.</td>
+</tr>
+<tr>
+<td>Iniciar trabajo (U)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td>Solo asignado; ACCEPTED → IN_PROGRESS (RN-026).</td>
+</tr>
+<tr>
+<td>Completar trabajo (U)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td>Solo asignado; IN_PROGRESS → COMPLETED (D-028).</td>
+</tr>
+<tr>
+<td>Cancelar solicitud propia (U)</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td>Cliente titular; únicamente PENDING (D-025).</td>
+</tr>
+<tr>
+<td>Cancelar por moderación (U)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td>PENDING o ACCEPTED (D-026).</td>
+</tr>
+<tr>
+<td>Cancelar solicitud en curso (U)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td>IN_PROGRESS, solo en casos excepcionales (D-026 y RN-027).</td>
+</tr>
+<tr>
+<td>Consultar todas las solicitudes (R)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td>Barrio como única ubicación estructurada; sin campos estructurados de dirección ni teléfono (D-032/033). S6-04 autoriza description íntegro, sin redacción automática.</td>
+</tr>
+<tr>
+<td>Listar usuarios (R)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td>Email para moderación. Excluir teléfono del cliente y passwordHash.</td>
+</tr>
+<tr>
+<td>Revisar y aprobar perfiles (R/U)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td>Evaluación inicial manual de PENDING. Reevaluación fuera del MVP (D-042).</td>
+</tr>
+<tr>
+<td>Suspender cuentas (U)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td>CLIENT y TECHNICIAN (D-027); efectos según D-041, D-049, D-051 y D-052.</td>
+</tr>
+<tr>
+<td>Reactivar cuentas (U)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td>Cuentas CLIENT y TECHNICIAN suspendidas (D-027). D-053: restablece el acceso según las condiciones vigentes, sin restaurar solicitudes ni ofertas.</td>
+</tr>
+</tbody>
+</table>
+<p>C = Crear · R = Leer · U = Actualizar · D = Eliminar.</p>
+<p>D-029.</p>
+<p>Al aceptar una oferta, se liberan inmediatamente las demás ofertas pendientes y vigentes del técnico. Sus solicitudes quedan PENDING, sin técnico asignado. Las ofertas liberadas se registran como RELEASED y las ya vencidas como EXPIRED.</p>
+<p>RN-008. Si el técnico rechaza una solicitud o pasan 24 horas sin respuesta, queda excluido de esa solicitud, pero puede recibir otras. La solicitud vuelve a estar disponible sin técnico asignado. El motivo se conserva por separado mediante REJECTED o EXPIRED. D-050. RELEASED permite volver a seleccionar al técnico si es elegible y está disponible, siempre que no exista exclusión previa por rechazo o vencimiento.</p>
+<p>D-041. Al suspender un técnico con solicitud ACCEPTED, esta vuelve a PENDING sin técnico asignado. Si está IN_PROGRESS, Admin debe confirmar la cancelación. Esta regla de suspensión es independiente de D-029.</p>
+<p>D-049. Al suspender un técnico, sus ofertas pendientes y vigentes pasan a RELEASED y las ya vencidas a EXPIRED. Las solicitudes correspondientes quedan PENDING y sin asignación.</p>
+<p>D-052. Al suspender un cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las IN_PROGRESS, Admin debe confirmar la cancelación. Se conserva el historial.</p>
+<p>D-053. La reactivación no restaura solicitudes ni ofertas anteriores.</p>
+<p>D-043. En COMPLETED y CANCELLED, el técnico ya no recibe la dirección exacta ni el teléfono del cliente.</p>
+<h2 id="controles-y-correspondencia-con-el-contrato">Controles y correspondencia con el contrato</h2>
+<p>El servidor comprueba rol, cuenta activa, titularidad, destinatario, asignación, aprobación y estado en cada operación.</p>
+<p>D-051. El estado actual de la cuenta se comprueba en cada petición protegida, incluso con un JWT emitido antes de la suspensión.</p>
+<p>User.role mantiene el rol y User.accountStatus permite aplicar suspensiones. Los permisos se definen en una configuración versionada y se prueban con casos concedidos y denegados.</p>
+<p>El contrato incluye 25 operaciones al incorporar PATCH /api/usuarios/me. Las filas de esta matriz agrupan operaciones con condiciones equivalentes.</p>
+<p>Los datos visibles son una proyección explícita por rol, incluida la exclusión de dirección exacta y teléfono para Admin. Registro de técnico incluye especialidades, matrículas y barrios en una operación.</p>
+<p>El teléfono es obligatorio en el registro de CLIENT y TECHNICIAN; ADMIN lo mantiene nulo. Solo CLIENT puede editarlo. El nombre y el teléfono del técnico son visibles para el cliente titular únicamente después de que el técnico acepte la solicitud, conforme a RN-015 y RN-032. El teléfono técnico no es editable en el MVP. El login entrega JWT de 1 hora; un email con mayúsculas devuelve 400 y uno duplicado en registro devuelve 409. Justificación y contexto. La titularidad protege las solicitudes del cliente. La asignación protege los datos de coordinación del trabajo. La aprobación manual y la disponibilidad protegen la selección y aceptación. Los permisos administrativos permiten la moderación aprobada y limitan los datos visibles.</p>
+<p><strong>Decisiones funcionales vigentes:</strong></p>
+<p>S6-04 resolvió el acceso a description: ADMIN recibe el texto íntegro. Se excluyen los campos estructurados de dirección y teléfono, pero existe un riesgo residual de datos personales introducidos en el texto libre. No se aplica redacción automática.</p>
+<p>S6-04 resolvió la confirmación de D-041/D-052: body opcional con confirmInProgressCancellation booleano estricto. Con IN_PROGRESS, ausencia o false producen 409 sin efectos; true cancela los trabajos afectados y suspende atómicamente. S6-02.A resolvió la conservación histórica mediante la primera aceptación de ServiceRequest y acceptedAt/unassignedAt internos de ServiceOffer. Solo CLIENT y TECHNICIAN pueden ser suspendidos o reactivados; ADMIN no es administrable por estos endpoints.</p>
+<p><strong>Decisión funcional pendiente:</strong></p>
+<p>Permanece pendiente de PM si el mismo técnico puede volver a seleccionarse después de una retirada D-041. No se incorpora una exclusión nueva ni se certifica ese escenario.</p>
+<h2 id="correspondencia-con-el-embudo-de-adquisicion">Correspondencia con el embudo de adquisición</h2>
+<p>El embudo utiliza los permisos de registro público de CLIENT y TECHNICIAN, login de cuentas activas y consulta de la identidad y del estado de aprobación propios. Estas acciones ya están reflejadas en la matriz.</p>
+<p>Una cuenta técnica activa puede iniciar sesión y consultar su estado de aprobación.</p>
+<p>El acceso a ofertas y trabajos requiere perfil APPROVED y las demás condiciones indicadas para cada acción.</p>
+<p>R1 — Último login. Identifica explícitamente una fecha y hora. Este dato no introduce permisos nuevos ni modifica las acciones permitidas a cada rol.</p>
+<p>R2 — Cuentas de prueba. Identifica las cuentas de prueba para excluirlas de las consultas de métricas. Esta decisión no incorpora permisos nuevos a la matriz RBAC ni amplía la visibilidad de los datos por rol.</p>
+<p>La identificación y el tratamiento de las cuentas de prueba se documentan en el modelo de datos y en las consultas de métricas.</p>
+<p>La exclusión de cuentas suspendidas de las métricas y el registro histórico de logins quedan fuera del MVP. No se incorpora el período de siete días.</p></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentación construida con <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../js/bootstrap.bundle.min.js"></script>
+        <script>
+            var base_url = "..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../js/base.js"></script>
+        <script src="../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Buscar</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Desde aquí puede buscar estos documentos. Ingrese sus términos de búsqueda a continuación.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Buscando..." id="mkdocs-search-query" title="Escriba el término de búsqueda aquí">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No se encontraron resultados"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Atajos de teclado</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Teclas</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Abrir esta ayuda</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Página siguiente</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Página anterior</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Buscar</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>

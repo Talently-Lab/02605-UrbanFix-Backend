@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        
+        <link rel="shortcut icon" href="../img/favicon.ico">
+        <title>Despliegue - UrbanFix Solutions — Documentación técnica</title>
+        <link href="../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../css/fontawesome.min.css" rel="stylesheet">
+        <link href="../css/brands.min.css" rel="stylesheet">
+        <link href="../css/solid.min.css" rel="stylesheet">
+        <link href="../css/v4-font-face.min.css" rel="stylesheet">
+        <link href="../css/base.css" rel="stylesheet">
+        <link id="hljs-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" disabled>
+        <link id="hljs-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css" >
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="..">UrbanFix Solutions — Documentación técnica</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar-collapse" aria-controls="navbar-collapse" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="nav-item">
+                                <a href=".." class="nav-link">Inicio</a>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">API</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../api-contract/" class="dropdown-item">Contrato de API</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Datos y permisos</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../data-model/" class="dropdown-item">Modelo de datos</a>
+</li>
+                                    
+<li>
+    <a href="../rbac-matrix/" class="dropdown-item">Matriz RBAC</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle active" aria-current="page" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Operación</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="./" class="dropdown-item active" aria-current="page">Despliegue</a>
+</li>
+                                    
+<li>
+    <a href="../seed/" class="dropdown-item">Seeds</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Colaboración</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../CONTRIBUTING/" class="dropdown-item">Guía de contribución</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ms-md-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Buscar
+                            </a>
+                        </li>
+                            <li class="nav-item">
+                                <a rel="prev" href="../rbac-matrix/" class="nav-link">
+                                    <i class="fa fa-arrow-left"></i> Anterior
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a rel="next" href="../seed/" class="nav-link">
+                                    Siguiente <i class="fa fa-arrow-right"></i>
+                                </a>
+                            </li>
+                            <li class="nav-item dropdown">
+                              <button id="theme-menu" aria-expanded="false" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Toggle theme" class="nav-link dropdown-toggle">
+                                <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                <span class="d-lg-none ms-2">Toggle theme</span>
+                              </button>
+                              <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="light" aria-pressed="false">
+                                    <i class="fa-solid fa-sun fa-fw"></i>
+                                    <span class="ms-2">Light</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="dark" aria-pressed="true">
+                                    <i class="fa-solid fa-moon fa-fw"></i>
+                                    <span class="ms-2">Dark</span>
+                                    <i class="fa-solid fa-check ms-auto"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="auto" aria-pressed="false">
+                                    <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                    <span class="ms-2">Auto</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                              </ul>
+                            </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <script src="../js/darkmode.js"></script>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-bs-toggle="collapse" data-bs-target="#toc-collapse" title="Tabla de contenidos">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-body-tertiary">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-bs-level="1"><a href="#deployment-entornos-de-referencia-y-qa" class="nav-link">Deployment — entornos de referencia y QA</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-bs-level="2"><a href="#entornos-y-alcance" class="nav-link">Entornos y alcance</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#migraciones-y-seeds-explicitos" class="nav-link">Migraciones y seeds explícitos</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#accesos-individuales-de-qa-y-data-analytics" class="nav-link">Accesos individuales de QA y Data Analytics</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#render" class="nav-link">Render</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#configuracion-y-uso-de-postman" class="nav-link">Configuración y uso de Postman</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#cuentas-y-estado-inicial-de-qa" class="nav-link">Cuentas y estado inicial de QA</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#restauracion-excepcional" class="nav-link">Restauración excepcional</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#pruebas-con-jwt-vencido" class="nav-link">Pruebas con JWT vencido</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#entorno-local-persistente-de-integracion" class="nav-link">Entorno local persistente de integración</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#mantenimiento-del-esquema" class="nav-link">Mantenimiento del esquema</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#verificacion-del-deployment" class="nav-link">Verificación del deployment</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#referencias-tecnicas" class="nav-link">Referencias técnicas</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="deployment-entornos-de-referencia-y-qa">Deployment — entornos de referencia y QA</h1>
+<h2 id="entornos-y-alcance">Entornos y alcance</h2>
+<p>UrbanFix dispone de entornos independientes para Data Analytics (DA) y Quality Assurance (QA), destinados a la validación de métricas y a las pruebas funcionales de la aplicación.</p>
+<table>
+<thead>
+<tr>
+<th>Rama Neon</th>
+<th>Contenido</th>
+<th>Acceso y uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>golden</code></td>
+<td>Catálogo oficial + Golden: 17 usuarios, 18 solicitudes</td>
+<td>Referencia reservada para DA; consultas SQL de solo lectura</td>
+</tr>
+<tr>
+<td><code>preproduction</code></td>
+<td>Catálogo oficial + Volume: 62 usuarios, 200 solicitudes</td>
+<td>Referencia Volume reservada para DA; consultas SQL de solo lectura</td>
+</tr>
+<tr>
+<td><code>qa</code></td>
+<td>Copia independiente de Volume, más cuatro cuentas específicas de QA</td>
+<td>Pruebas funcionales de QA y del equipo mediante la API de Render</td>
+</tr>
+<tr>
+<td><code>production</code></td>
+<td>Fuera del alcance</td>
+<td>Ninguna operación</td>
+</tr>
+</tbody>
+</table>
+<p>Verificar el commit de <code>develop</code> utilizado por Render y la versión del esquema de cada destino antes de cualquier mantenimiento autorizado.</p>
+<p>No intervenir en <code>production</code> ni en otros entornos, bases, contenedores o volúmenes ajenos a la operación autorizada.</p>
+<p>No almacenar URLs de conexión privadas ni credenciales en la documentación, OpenAPI, Postman o Git.</p>
+<h3 id="verificacion-del-destino">Verificación del destino</h3>
+<p>Antes de cualquier escritura, comprobar desde el plano de control de Neon el proyecto <code>02605-urbanfix</code>, la rama y su endpoint.</p>
+<p>Una consulta <code>current_database()</code> por sí sola no distingue ramas Neon que comparten nombre de base. Confirmar mediante SQL de solo lectura la base, el esquema, el usuario efectivo, las tablas, los registros y el historial/checksums de migraciones.</p>
+<p>No asumir que una rama es nueva o está vacía: Neon puede contener datos heredados del punto de creación. Detenerse ante datos inesperados, conflictos o migraciones divergentes.</p>
+<p>Para ejecutar seeds en Neon, preparar una autorización efímera por destino con los campos <code>project</code>, <code>branch</code>, <code>host</code>, <code>database</code> y <code>user</code>.</p>
+<p><code>host</code> debe ser el endpoint exacto verificado, sin protocolo ni puerto. Esta autorización identifica el destino previamente comprobado; no consulta ni autentica contra el plano de control de Neon por sí misma.</p>
+<h2 id="migraciones-y-seeds-explicitos">Migraciones y seeds explícitos</h2>
+<p>Los seeds de referencia están destinados exclusivamente a Golden en <code>golden</code> y Volume en <code>preproduction</code>.</p>
+<p>No se habilitan seeds en <code>qa</code> ni se utilizan como mecanismo de restauración o sincronización de ese entorno. La copia independiente de QA no modifica los fixtures originales.</p>
+<h3 id="migraciones">Migraciones</h3>
+<p>Solo después de verificar el destino y obtener autorización específica, ejecutar el CLI local instalado, sin <code>npx</code> que pueda descargar otra versión:</p>
+<pre><code class="language-powershell">pnpm exec prisma migrate status --config=prisma7.config.ts
+pnpm exec prisma migrate deploy --config=prisma7.config.ts
+pnpm exec prisma migrate status --config=prisma7.config.ts
+</code></pre>
+<p><code>migrate deploy</code> escribe el esquema y <code>_prisma_migrations</code>. Ejecutarlo en un proceso hijo separado que reciba exclusivamente <code>DATABASE_URL</code> del destino autorizado y <code>DOTENV_CONFIG_PATH</code> apuntando a <code>os.devNull</code>, además de las variables del sistema necesarias.</p>
+<p>La configuración Prisma lee <code>DATABASE_URL</code>; las guardas del seed no protegen el CLI de migraciones. Verificar su URL efectiva de manera independiente antes de invocarlo.</p>
+<p>Aplicar únicamente las migraciones versionadas y aprobadas del repositorio. Comprobar nombres, finalización y checksums SHA-256 contra los archivos correspondientes.</p>
+<h3 id="carga-de-datos-de-referencia">Carga de datos de referencia</h3>
+<p>Una vez preparado el esquema, cargar el catálogo oficial y exclusivamente el dataset correspondiente al destino autorizado:</p>
+<pre><code class="language-powershell">pnpm exec prisma db seed --config=prisma7.config.ts -- --mode=catalog
+
+# Elegir exclusivamente uno, según la rama verificada:
+pnpm exec prisma db seed --config=prisma7.config.ts -- --mode=golden
+pnpm exec prisma db seed --config=prisma7.config.ts -- --mode=volume
+</code></pre>
+<p>Para el proceso hijo del seed, proporcionar exclusivamente el entorno mínimo necesario del sistema y las siguientes variables:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>URBANFIX_SEED_DATABASE_URL</code></td>
+<td>Conexión dedicada del destino exacto, con TLS <code>sslmode=verify-full</code></td>
+</tr>
+<tr>
+<td><code>DATABASE_URL</code></td>
+<td>Solo si se usa el CLI Prisma; debe ser idéntica a la conexión dedicada</td>
+</tr>
+<tr>
+<td><code>URBANFIX_SEED_ALLOW_NEON=1</code></td>
+<td>Opt-in de ejecución remota</td>
+</tr>
+<tr>
+<td><code>URBANFIX_SEED_NEON_AUTHORIZATION</code></td>
+<td>JSON efímero de autorización del destino, sin contraseña</td>
+</tr>
+<tr>
+<td><code>URBANFIX_SEED_REFERENCE_TIME=2026-12-07T03:00:00.000Z</code></td>
+<td>Obligatoria para Volume; no sustituir por el reloj actual</td>
+</tr>
+<tr>
+<td><code>DOTENV_CONFIG_PATH</code></td>
+<td><code>os.devNull</code>, para impedir la lectura accidental de <code>.env</code> por el CLI</td>
+</tr>
+<tr>
+<td><code>URBANFIX_RUN_DB_TESTS=0</code>, <code>URBANFIX_RUN_SEED_DB_TESTS=0</code>, <code>URBANFIX_RUN_S5_DB_TESTS=0</code></td>
+<td>Mantener deshabilitadas las tres familias de pruebas de integración</td>
+</tr>
+</tbody>
+</table>
+<p>Golden utiliza su referencia fija <code>2026-12-07T15:00:00.000Z</code>. Las referencias permiten reproducir los indicadores aprobados; no representan datos actuales.</p>
+<p>El seed rechaza <code>NODE_ENV=production</code>. Utilizar un proceso de mantenimiento separado del proceso Render.</p>
+<p>Las URLs solo admiten los parámetros TLS autorizados, sin parámetros que cambien el host, el esquema o las opciones de sesión. <code>channel_binding=require</code> es opcional si la conexión y el driver lo soportan. No desactivar la validación del certificado.</p>
+<h3 id="seguridad-de-ejecucion">Seguridad de ejecución</h3>
+<p>Mantener las credenciales y la autorización en memoria. No incluirlas en comandos, logs, historial, archivos temporales ni documentación.</p>
+<p>Utilizar procesos hijos con entornos mínimos y descartar las referencias a credenciales mediante <code>finally</code>. Si se utilizan variables temporales de proceso, retirarlas también en <code>finally</code>.</p>
+<p>No proporcionar conexiones mediante argumentos de línea de comandos ni reutilizar el entorno de mantenimiento para iniciar la API o ejecutar la suite de tests.</p>
+<p>El runner no aplica migraciones ni prepara catálogos automáticamente en los modos ficticios. Primero se ejecuta <code>catalog</code> y después el dataset correspondiente.</p>
+<p>La identidad de la base, el esquema y el usuario se comprueba dentro de cada transacción antes de leer o escribir datos.</p>
+<p>La carga utiliza operaciones por lotes y transacciones <code>Serializable</code>, rechaza discrepancias y no realiza actualizaciones, borrados ni reintentos automáticos.</p>
+<h3 id="verificacion-de-los-datos">Verificación de los datos</h3>
+<p>Comprobar la persistencia mediante una conexión independiente de solo lectura:</p>
+<table>
+<thead>
+<tr>
+<th>Dataset</th>
+<th>Contenido esperado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Catálogo</td>
+<td>48 barrios y 15 comunas</td>
+</tr>
+<tr>
+<td>Golden</td>
+<td>17 usuarios, 9 perfiles técnicos, 18 solicitudes y 20 ofertas</td>
+</tr>
+<tr>
+<td>Volume</td>
+<td>62 usuarios, 15 perfiles técnicos, 200 solicitudes y 240 ofertas</td>
+</tr>
+</tbody>
+</table>
+<p>Verificar las métricas con las referencias aprobadas de <a href="../seed/">seed</a>, la integridad de las relaciones y la ausencia de IDs y emails pertenecientes al otro dataset.</p>
+<p>La repetición inmediata del runner correspondiente debe insertar cero registros.</p>
+<p>Las pruebas de integración que requieren bases vacías, incluyendo pruebas de rollback y concurrencia, deben ejecutarse exclusivamente en entornos aislados destinados a ese propósito.</p>
+<p>Realizar la comprobación de idempotencia antes de entregar acceso a la API. Login modifica <code>lastLoginAt</code>; registro y PATCH también cambian el contenido.</p>
+<p>Después de estas interacciones, los seeds deterministas pueden rechazar discrepancias. No utilizarlos como mecanismo de sincronización ni corregir registros automáticamente.</p>
+<h2 id="accesos-individuales-de-qa-y-data-analytics">Accesos individuales de QA y Data Analytics</h2>
+<p>Backend administra el servicio y realiza únicamente el mantenimiento autorizado, con credenciales de aplicación y mantenimiento separadas.</p>
+<p>QA accede funcionalmente a la API de <code>qa</code> mediante sus cuentas de prueba. DA consulta las referencias <code>golden</code> y <code>preproduction</code> mediante accesos SQL individuales de lectura.</p>
+<p>Cualquier acceso SQL adicional de QA requiere autorización y alcance explícitos. No compartir credenciales propietarias ni de Render.</p>
+<h3 id="permisos-sql">Permisos SQL</h3>
+<p>Crear, previa autorización, un rol SQL de lectura por persona y rama necesaria, sin membresía <code>neon_superuser</code>, propiedad, <code>CREATEDB</code>, <code>CREATEROLE</code> ni privilegios de escritura.</p>
+<p>Utilizar roles creados mediante SQL con concesiones explícitas. Revisar los privilegios heredados y de <code>PUBLIC</code> antes de considerar que el acceso es de solo lectura.</p>
+<p>Conceder:</p>
+<ul>
+<li><code>CONNECT</code> a la base.</li>
+<li><code>USAGE</code> al esquema.</li>
+<li><code>SELECT</code> únicamente a las tablas y columnas aprobadas.</li>
+</ul>
+<p>Para <code>User</code>, excluir <code>passwordHash</code> mediante permisos por columna o una vista restringida. No conceder a ese rol <code>SELECT ON ALL TABLES</code>.</p>
+<p><code>default_transaction_read_only=on</code> constituye una defensa adicional y no sustituye los permisos.</p>
+<p>Verificar los permisos efectivos antes de entregar cada acceso mediante funciones de privilegios y catálogos PostgreSQL de solo lectura, incluyendo membresías, permisos de columna, creación en esquemas y funciones ejecutables.</p>
+<p>No ejecutar escrituras destructivas para demostrar las restricciones.</p>
+<p>DBeaver utiliza una conexión individual TLS a la rama exacta, preferentemente directa para trabajo SQL interactivo.</p>
+<p>Las credenciales SQL y de infraestructura deben entregarse exclusivamente por un canal privado. No incluirlas en documentación, exportaciones de Postman o Git.</p>
+<h2 id="render">Render</h2>
+<p>El Backend de QA se despliega como un Web Service Node desde el repositorio Backend y la rama <code>develop</code>.</p>
+<p>Las versiones de Node y pnpm deben ser compatibles con el lockfile del proyecto.</p>
+<h3 id="configuracion-del-servicio">Configuración del servicio</h3>
+<table>
+<thead>
+<tr>
+<th>Parámetro</th>
+<th>Configuración</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Branch</td>
+<td><code>develop</code></td>
+</tr>
+<tr>
+<td>Start Command</td>
+<td><code>pnpm start</code></td>
+</tr>
+<tr>
+<td>Pre-Deploy Command</td>
+<td>Vacío</td>
+</tr>
+<tr>
+<td>Auto-Deploy</td>
+<td>Desactivado</td>
+</tr>
+<tr>
+<td>Health Check Path</td>
+<td><code>/</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Build Command:</strong></p>
+<pre><code class="language-text">pnpm install --frozen-lockfile --ignore-scripts &amp;&amp; pnpm exec prisma generate --config=prisma7.config.ts
+</code></pre>
+<p>El Build Command instala las dependencias fijadas y genera Prisma Client. No aplica migraciones ni ejecuta seeds.</p>
+<p>El deployment se realiza manualmente mediante <strong>Manual Deploy → Deploy latest commit</strong>, después de integrar los cambios en <code>develop</code> y obtener la autorización correspondiente.</p>
+<h3 id="variables-de-entorno">Variables de entorno</h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Finalidad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DATABASE_URL</code></td>
+<td>Conexión exclusiva a la rama <code>qa</code> de Neon</td>
+</tr>
+<tr>
+<td><code>JWT_SECRET</code></td>
+<td>Secreto aleatorio para la firma de JWT</td>
+</tr>
+<tr>
+<td><code>FRONTEND_URL</code></td>
+<td>Orígenes de Frontend autorizados</td>
+</tr>
+<tr>
+<td><code>PORT</code></td>
+<td>Puerto proporcionado por Render</td>
+</tr>
+</tbody>
+</table>
+<p>No incorporar las variables de autorización del seed al servicio Render.</p>
+<p>Utilizar un rol de aplicación con los permisos necesarios, separado del rol de mantenimiento y de los roles SQL de lectura.</p>
+<p>El proceso escucha en <code>0.0.0.0</code> y utiliza <code>PORT</code> de Render. En local conserva el puerto 3000 por defecto.</p>
+<h3 id="urls-de-qa">URLs de QA</h3>
+<table>
+<thead>
+<tr>
+<th>Recurso</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API</td>
+<td><a href="https://urbanfix-api-test.onrender.com">https://urbanfix-api-test.onrender.com</a></td>
+</tr>
+<tr>
+<td>Swagger</td>
+<td><a href="https://urbanfix-api-test.onrender.com/docs/">https://urbanfix-api-test.onrender.com/docs/</a></td>
+</tr>
+<tr>
+<td>OpenAPI</td>
+<td><a href="https://urbanfix-api-test.onrender.com/openapi.json">https://urbanfix-api-test.onrender.com/openapi.json</a></td>
+</tr>
+</tbody>
+</table>
+<p>Los recursos de Swagger se sirven desde la dependencia local. El validador externo está deshabilitado y la autorización no se persiste en el navegador.</p>
+<p>No incluir credenciales reales en los ejemplos. Cerrar la sesión o pestaña y retirar los tokens después de las pruebas.</p>
+<h2 id="configuracion-y-uso-de-postman">Configuración y uso de Postman</h2>
+<p>Importar la <a href="../postman/UrbanFix.postman_collection.json">colección</a> y la <a href="../postman/UrbanFix.postman_environment.json">plantilla de entorno</a>, denominada «UrbanFix QA - completar localmente».</p>
+<p>Completar localmente las siguientes variables:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>baseUrl</code></td>
+<td><code>https://urbanfix-api-test.onrender.com</code></td>
+</tr>
+<tr>
+<td><code>approvedBaseUrl</code></td>
+<td><code>https://urbanfix-api-test.onrender.com</code></td>
+</tr>
+<tr>
+<td><code>target</code></td>
+<td><code>qa</code></td>
+</tr>
+<tr>
+<td><code>allowWrites</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>allowRegistration</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>allowRequestCreation</code></td>
+<td><code>false</code></td>
+</tr>
+</tbody>
+</table>
+<p>Las URLs deben configurarse sin barra final. No utilizar Golden ni Volume original para pruebas funcionales.</p>
+<p>La guarda omite requests sin destino aprobado y omite POST/PATCH mientras <code>allowWrites</code> no sea <code>true</code>.</p>
+<p>Utilizar una versión de Postman compatible con <code>pm.execution.skipRequest()</code>.</p>
+<p>Las guardas no sustituyen la comprobación de que el deployment apunta a la rama correcta.</p>
+<h3 id="ejecucion-de-requests">Ejecución de requests</h3>
+<p>Comenzar por las consultas públicas y continuar con login y perfil de cada rol, utilizando el valor correcto de <code>expectedRole</code>.</p>
+<p>Login escribe <code>lastLoginAt</code>, incluso cuando solo se pretende consultar el perfil.</p>
+<p>Los registros requieren adicionalmente <code>allowRegistration=true</code>, emails ficticios nuevos y un UUID de barrio válido del catálogo para TECHNICIAN.</p>
+<p>La creación de solicitudes requiere adicionalmente <code>allowRequestCreation=true</code>.</p>
+<p>Las altas no se limpian automáticamente. Las pruebas PATCH deben utilizar exclusivamente cuentas designadas de QA y mantener un registro de los cambios realizados.</p>
+<p>Después de probar un payload mixto inválido, consultar el perfil para comprobar la conservación de los valores anteriores.</p>
+<p>No ejecutar toda la colección como si fuera una suite con rollback.</p>
+<p>Las cuentas creadas mediante registro público no reciben automáticamente <code>isTestUser=true</code> y pueden afectar las métricas del entorno QA. Coordinar estas altas y su interpretación con DA y QA, sin modificar automáticamente los registros ni las definiciones de métricas.</p>
+<p>Mantener email, password y token en valores locales privados. Los secretos de la plantilla están vacíos.</p>
+<p>El login captura el Bearer únicamente tras una respuesta correcta. No exportar el entorno rellenado ni compartir tokens.</p>
+<p>Para probar distintos roles, utilizar la cuenta y el token correspondientes. ADMIN no se registra mediante la API pública.</p>
+<h3 id="cors">CORS</h3>
+<p>Los orígenes permitidos se configuran mediante <code>FRONTEND_URL</code>.</p>
+<p>La autenticación utiliza Bearer tokens, sin cookies ni <code>Access-Control-Allow-Credentials</code>.</p>
+<p>Postman no aplica las restricciones CORS del navegador. La validación de la integración con Frontend debe realizarse también desde un navegador.</p>
+<h2 id="cuentas-y-estado-inicial-de-qa">Cuentas y estado inicial de QA</h2>
+<p>El entorno QA dispone de una copia independiente de Volume, con tres cuentas de prueba originales del dataset y cuatro cuentas adicionales destinadas a las pruebas funcionales.</p>
+<p>El baseline inicial corresponde a <code>2026-12-03T23:34:55.160687Z</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Entidad</th>
+<th style="text-align: right;">Cantidad inicial</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Usuarios</td>
+<td style="text-align: right;">66</td>
+</tr>
+<tr>
+<td>Técnicos</td>
+<td style="text-align: right;">17</td>
+</tr>
+<tr>
+<td>Solicitudes</td>
+<td style="text-align: right;">200</td>
+</tr>
+<tr>
+<td>Ofertas</td>
+<td style="text-align: right;">240</td>
+</tr>
+<tr>
+<td>Cuentas de prueba</td>
+<td style="text-align: right;">7</td>
+</tr>
+</tbody>
+</table>
+<p>Este baseline constituye una referencia del estado inicial, no un inventario actualizado de QA. Es independiente de la fecha analítica de referencia de Volume, <code>2026-12-07T03:00:00.000Z</code>.</p>
+<p>Todas las cuentas siguientes tienen <code>isTestUser=true</code>. Los estados corresponden al baseline inicial y pueden cambiar durante las pruebas.</p>
+<table>
+<thead>
+<tr>
+<th>Email</th>
+<th>Role</th>
+<th>AccountStatus</th>
+<th>ApprovalStatus</th>
+<th>Finalidad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>urbanfix.volume.c44@example.com</code></td>
+<td>CLIENT</td>
+<td>ACTIVE</td>
+<td>—</td>
+<td>Pruebas funcionales de cliente</td>
+</tr>
+<tr>
+<td><code>urbanfix.volume.c45@example.com</code></td>
+<td>CLIENT</td>
+<td>ACTIVE</td>
+<td>—</td>
+<td>Pruebas de suspensión</td>
+</tr>
+<tr>
+<td><code>urbanfix.volume.t11@example.com</code></td>
+<td>TECHNICIAN</td>
+<td>ACTIVE</td>
+<td>APPROVED</td>
+<td>Flujos de técnico aprobado, sujetos a su disponibilidad</td>
+</tr>
+<tr>
+<td><code>urbanfix.qa.a1@example.com</code></td>
+<td>ADMIN</td>
+<td>ACTIVE</td>
+<td>—</td>
+<td>Autenticación y permisos de ADMIN</td>
+</tr>
+<tr>
+<td><code>urbanfix.qa.t1@example.com</code></td>
+<td>TECHNICIAN</td>
+<td>ACTIVE</td>
+<td>PENDING</td>
+<td>Restricciones de técnico pendiente de aprobación</td>
+</tr>
+<tr>
+<td><code>urbanfix.qa.t2@example.com</code></td>
+<td>TECHNICIAN</td>
+<td>ACTIVE</td>
+<td>REJECTED</td>
+<td>Restricciones de técnico rechazado</td>
+</tr>
+<tr>
+<td><code>urbanfix.qa.c1@example.com</code></td>
+<td>CLIENT</td>
+<td>SUSPENDED</td>
+<td>—</td>
+<td>Restricción de acceso por suspensión</td>
+</tr>
+</tbody>
+</table>
+<p>Las cuentas ficticias de QA están destinadas a las pruebas funcionales del equipo. Sus credenciales pueden compartirse internamente entre los integrantes autorizados.</p>
+<p>No incluir credenciales privadas, hashes ni tokens en documentación o exportaciones. Las contraseñas ficticias y públicas de los fixtures Golden y Volume constituyen una excepción limitada a los entornos de prueba designados.</p>
+<p>La cuenta Volume T11 forma parte del dataset Volume y tiene solicitudes y ofertas preexistentes. Aunque su cuenta esté <code>ACTIVE</code> y su perfil <code>APPROVED</code>, esto no garantiza su disponibilidad para recibir o aceptar nuevas solicitudes. Por ejemplo, si tiene un trabajo en estado <code>ACCEPTED</code> o <code>IN_PROGRESS</code>, las reglas de negocio impiden que acepte otra solicitud.</p>
+<p>Durante las pruebas funcionales, estas restricciones de disponibilidad deben considerarse un comportamiento esperado del sistema y no un bug, siempre que respeten las reglas de negocio aprobadas.</p>
+<p>Los teléfonos sintéticos no acreditan líneas existentes o reservadas. No utilizarlos para llamadas o SMS.</p>
+<p>Las cuentas de prueba y los datos ficticios pertenecen exclusivamente a los entornos designados.</p>
+<h2 id="restauracion-excepcional">Restauración excepcional</h2>
+<p>El baseline inicial de QA no constituye un respaldo permanente.</p>
+<p>Se contempla una única restauración excepcional, solamente si QA la solicita, previa coordinación con Backend y DA y autorización específica.</p>
+<p>Antes de realizarla, comprobar la ventana efectiva de recuperación disponible en Neon y la disponibilidad del punto de restauración correspondiente.</p>
+<p>No se garantiza que el timestamp del baseline sea recuperable ni que exista una recuperación permanente.</p>
+<p>No ejecutar restauraciones, seeds, resets ni limpiezas automáticas como parte de las pruebas.</p>
+<h2 id="pruebas-con-jwt-vencido">Pruebas con JWT vencido</h2>
+<p>La duración del JWT es de <strong>3600 segundos</strong>.</p>
+<p>Para comprobar el comportamiento de la API ante un token vencido:</p>
+<ol>
+<li>Obtener un JWT mediante login normal con una cuenta <code>ACTIVE</code> de QA.</li>
+<li>Conservarlo sin cambios en una variable local privada de Postman, evitando que otro login sobrescriba su valor.</li>
+<li>Esperar su expiración natural, más de 3600 segundos desde la emisión.</li>
+<li>Enviar el mismo token mediante <code>Authorization: Bearer &lt;token&gt;</code> a <code>GET /api/usuarios/me</code>, sin renovar la sesión.</li>
+</ol>
+<p>El secreto de firma del servicio debe conservarse durante la espera.</p>
+<p>Respuesta esperada:</p>
+<table>
+<thead>
+<tr>
+<th>Elemento</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HTTP Status</td>
+<td><code>401</code></td>
+</tr>
+<tr>
+<td>Type</td>
+<td><code>/problems/token-expired</code></td>
+</tr>
+<tr>
+<td>Content-Type</td>
+<td><code>application/problem+json</code></td>
+</tr>
+<tr>
+<td>WWW-Authenticate</td>
+<td><code>Bearer realm="urbanfix", error="invalid_token"</code></td>
+</tr>
+</tbody>
+</table>
+<p>Para ejecutar el login en Postman se necesita <code>allowWrites=true</code> porque actualiza <code>lastLoginAt</code>. Volver a deshabilitarlo después.</p>
+<p>No alterar <code>exp</code>, acortar la duración global, compartir el token ni introducir endpoints de prueba.</p>
+<h2 id="entorno-local-persistente-de-integracion">Entorno local persistente de integración</h2>
+<p>Este entorno es independiente de Neon, Render, QA y las bases locales conservadas para autenticación y datasets de referencia. Debe conservarse hasta el cierre del Sprint 8; eliminar el contenedor o el volumen requiere autorización específica. No crear bases adicionales ni aplicar migraciones pendientes sin autorización. El volumen conserva los datos al detener el contenedor, pero no sustituye un backup.</p>
+<h3 id="identidad-y-aislamiento">Identidad y aislamiento</h3>
+<p>La siguiente configuración identifica el entorno previsto. Su estado efectivo debe comprobarse antes de cada operación.</p>
+<table>
+<thead>
+<tr>
+<th>Recurso</th>
+<th>Configuración</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Contexto Docker</td>
+<td><code>desktop-linux</code>, daemon local mediante named pipe</td>
+</tr>
+<tr>
+<td>Contenedor</td>
+<td><code>urbanfix-integration-postgres</code></td>
+</tr>
+<tr>
+<td>Volumen</td>
+<td><code>urbanfix-integration-pgdata</code>, montado en <code>/var/lib/postgresql</code></td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>18.6, imagen <code>sha256:edb0c08dc33befd0262ab3b5cf1c4f3f8cfd8b09e88c05b45adee29d6761ddb6</code></td>
+</tr>
+<tr>
+<td>Publicación</td>
+<td>Exclusivamente <code>127.0.0.1:55435</code> hacia <code>5432/tcp</code></td>
+</tr>
+<tr>
+<td>Recursos y ciclo de vida</td>
+<td>1 CPU, 512 MiB, <code>AutoRemove=false</code>, <code>restart=no</code></td>
+</tr>
+<tr>
+<td>Base</td>
+<td><code>urbanfix_s5_integration_test</code>, schema <code>public</code></td>
+</tr>
+</tbody>
+</table>
+<p>Comprobar el daemon local, la identidad del contenedor, la imagen, el volumen, el directorio de datos y la publicación. Si el contenedor está detenido y corresponde reutilizarlo, iniciar el mismo recurso sin recrearlo:</p>
+<pre><code class="language-powershell">docker --context desktop-linux start urbanfix-integration-postgres
+</code></pre>
+<h3 id="cuentas-y-gestion-de-credenciales">Cuentas y gestión de credenciales</h3>
+<table>
+<thead>
+<tr>
+<th>Cuenta</th>
+<th>Uso y permisos</th>
+<th>Variable conservada en el contenedor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>urbanfix_integration_maintenance</code></td>
+<td>Propietaria de la base, schema, tablas y enums. LOGIN y CREATEDB; sin SUPERUSER, CREATEROLE, REPLICATION ni BYPASSRLS. Crear otra base requiere autorización específica.</td>
+<td><code>POSTGRES_PASSWORD</code></td>
+</tr>
+<tr>
+<td><code>urbanfix_s5_integration</code></td>
+<td>LOGIN, CONNECT, USAGE del schema y SELECT/INSERT/UPDATE/DELETE en las siete tablas funcionales. Solo SELECT en <code>_prisma_migrations</code>. Sin CREATE, TEMP, TRUNCATE, REFERENCES ni TRIGGER.</td>
+<td><code>URBANFIX_S5_INTEGRATION_PASSWORD</code></td>
+</tr>
+<tr>
+<td><code>urbanfix_integration_owner</code></td>
+<td>Bootstrap original, OID 10. Conserva SUPERUSER obligatorio para ese rol en PostgreSQL 18, pero tiene NOLOGIN y contraseña nula.</td>
+<td>Ninguna contraseña utilizable</td>
+</tr>
+</tbody>
+</table>
+<p><code>POSTGRES_USER</code> conserva el nombre histórico del bootstrap; no identifica la cuenta de mantenimiento. <code>POSTGRES_PASSWORD</code> corresponde a <code>urbanfix_integration_maintenance</code>. Ambas cuentas operativas carecen de membresías y no pueden asumir el bootstrap. Verificar que no existan grants de <code>PUBLIC</code> sobre la base, el schema <code>public</code> o sus tablas.</p>
+<p>Las credenciales se recuperan únicamente en memoria desde los metadatos del contenedor. Quien accede a Docker puede leer esos secretos. No imprimir <code>docker inspect</code> completo ni sus valores de entorno, copiar conexiones a <code>.env</code>, guardarlas en archivos temporales o pasarlas como argumentos. Utilizar procesos hijos con una lista mínima de variables, contexto Docker explícito y <code>DOTENV_CONFIG_PATH</code> dirigido a <code>os.devNull</code>; retirar las referencias a secretos al terminar.</p>
+<p>La cuenta de mantenimiento no puede crear roles, conceder privilegios administrativos del clúster, asumir el bootstrap ni cerrar sesiones de otras cuentas sin permisos adicionales. No hay un login superusuario operativo. Una recuperación administrativa excepcional requiere un procedimiento y autorización específicos; no reactivar el bootstrap, recrear recursos ni cambiar la autenticación automáticamente.</p>
+<h3 id="preparacion-de-pruebas-postgresql">Preparación de pruebas PostgreSQL</h3>
+<p>Las pruebas de <code>test/sprint5.integration.test.js</code> incluyen operaciones HTTP reales, escrituras y limpieza de fixtures. No forman parte de una verificación de solo lectura.</p>
+<p>Antes de cada campaña autorizada:</p>
+<ol>
+<li>Verificar el destino efectivo, los roles y permisos, la ausencia de membresías hacia bootstrap y el historial/checksums de las migraciones. Comparar las propiedades del entorno con la configuración prevista.</li>
+<li>Confirmar ausencia de tráfico ajeno y las precondiciones de datos del test. Las siete tablas funcionales deben estar vacías cuando la suite lo exige. Ante fixtures residuales o discrepancias, detenerse; no ejecutar resets, seeds ni limpieza automática fuera del test autorizado.</li>
+<li>Confirmar que Prisma Client sea compatible con el schema de destino. La integración que utiliza <code>ServiceOffer.acceptedAt</code> y <code>ServiceOffer.unassignedAt</code> requiere la migración de historial aplicada.</li>
+<li>Preparar el proceso hijo con las variables mínimas del sistema, dotenv deshabilitado y la conexión dedicada al rol de integración en <code>URBANFIX_S5_DATABASE_URL</code>. Habilitar <code>URBANFIX_RUN_S5_DB_TESTS=1</code> y mantener <code>URBANFIX_RUN_DB_TESTS=0</code> y <code>URBANFIX_RUN_SEED_DB_TESTS=0</code>. No heredar conexiones alternativas, variables <code>PG*</code>, <code>NODE_OPTIONS</code> o <code>NODE_PATH</code>.</li>
+<li>Revisar los nombres y el alcance de los casos seleccionados en el código vigente. Conservar el test padre, las precondiciones, la preparación y la limpieza. No reutilizar filtros de ejecuciones anteriores ni lanzar la suite completa contra un destino persistente sin revisar sus efectos.</li>
+<li>Limitar la limpieza a los identificadores de los fixtures creados por la campaña. Los fallos controlados y la comparación de snapshots deben comprobar que las transacciones no dejan cambios parciales.</li>
+<li>Cerrar las conexiones y retirar credenciales y referencias temporales mediante <code>finally</code>. Una conexión independiente de solo lectura debe comprobar al finalizar los datos esperados, las migraciones/checksums, las restricciones, los índices, los propietarios, los permisos, <code>PUBLIC</code> y la ausencia de conexiones o fixtures residuales.</li>
+</ol>
+<p>No utilizar las referencias Golden/Volume conservadas para campañas que requieren bases vacías. Los escenarios de reasignación son fixtures independientes; no deben obtenerse alterando los datasets de referencia.</p>
+<h3 id="mantenimiento-del-entorno-de-integracion">Mantenimiento del entorno de integración</h3>
+<p>Para migraciones previamente autorizadas, proporcionar únicamente la conexión local de <code>urbanfix_integration_maintenance</code> como <code>DATABASE_URL</code> a un proceso hijo aislado, con dotenv deshabilitado. No utilizar la conexión del rol de integración para mantenimiento.</p>
+<p>Usar el CLI local de Prisma; en un coordinador Node puede localizarse mediante <code>require.resolve('prisma/build/index.js')</code>. Ejecutar <code>migrate status --config=prisma7.config.ts</code> y, solo cuando corresponda al alcance autorizado, <code>migrate deploy --config=prisma7.config.ts</code>. Verificar después nombres, finalización, checksums SHA-256 y correspondencia con el schema. La guarda del test no protege el CLI de migraciones.</p>
+<p>Revisar y conceder expresamente los permisos necesarios sobre objetos nuevos después de una migración autorizada. No existen grants automáticos para tablas futuras. No anticipar cambios de esquema ajenos a la revisión autorizada.</p>
+<h2 id="mantenimiento-del-esquema">Mantenimiento del esquema</h2>
+<p>Mantener alineado el esquema de <code>golden</code>, <code>preproduction</code> y <code>qa</code>.</p>
+<p>Antes de cada migración:</p>
+<ul>
+<li>Evaluar el impacto sobre los datos existentes, los fixtures y las métricas de DA.</li>
+<li>Evaluar la necesidad de respaldo y las posibilidades de recuperación.</li>
+<li>Coordinar el orden de actualización de los entornos.</li>
+<li>Verificar el destino efectivo.</li>
+<li>Obtener autorización específica para cada rama.</li>
+<li>Comprobar el historial y los checksums de las migraciones.</li>
+</ul>
+<p>Las guardas de seeds no protegen las migraciones.</p>
+<p>La actualización del esquema no autoriza reejecutar seeds, modificar los datasets originales ni restablecer QA.</p>
+<h3 id="preparacion-y-rollback-de-la-migracion-de-historial">Preparación y rollback de la migración de historial</h3>
+<p>La migración <a href="https://github.com/Talently-Lab/02605-UrbanFix-Backend/blob/develop/prisma/migrations/20261205_preserve_offer_acceptance_history/migration.sql">20261205_preserve_offer_acceptance_history</a> incorpora <code>ServiceOffer.acceptedAt</code> y <code>ServiceOffer.unassignedAt</code>. La semántica de primera aceptación y retirada se describe en el <a href="../data-model/">modelo de datos</a>. Verificar el historial del destino antes de aplicar cualquier cambio; no reaplicar una migración ya completada.</p>
+<h4 id="preparacion-y-aplicacion">Preparación y aplicación</h4>
+<ol>
+<li>Verificar identidad, estado del schema, historial/checksums, roles efectivos y permisos. Preparar un respaldo de estructura, datos e historial, validar que pueda leerse y registrar su checksum en el seguimiento operativo, sin publicar datos ni credenciales.</li>
+<li>Reservar una ventana sin tráfico de aplicación. La migración bloquea <code>ServiceRequest</code> y <code>ServiceOffer</code> en modo <code>ACCESS EXCLUSIVE</code> y reconstruye un índice. <code>lock_timeout</code> de 5 segundos limita la espera por el bloqueo, no la duración total.</li>
+<li>Comprobar las precondiciones del backfill. La primera aceptación de cada solicitud debe corresponder inequívocamente a una oferta aceptada del mismo técnico y a un instante dentro de su vigencia. El preflight rechaza ausencia o ambigüedad de la oferta, técnico incompatible, fechas fuera de rango y estados históricos incompatibles; no repara registros automáticamente.</li>
+<li>Mientras el destino conserve el schema anterior, utilizar SQL con <code>pg</code> para las comprobaciones previas que no puedan realizarse con el Prisma Client actualizado. No solicitar columnas nuevas antes de crearlas. Utilizar el cliente compatible con el nuevo schema después de la migración.</li>
+<li>Aplicar el archivo versionado mediante el CLI local de Prisma y la conexión de mantenimiento explícita en un proceso aislado. No editar el SQL, fabricar duplicados históricos, ejecutar seeds ni modificar datos para forzar el cumplimiento de las precondiciones.</li>
+<li>Verificar el historial y los checksums, las columnas, las restricciones, el índice actualizado y la correspondencia con el schema. Confirmar los permisos efectivos sobre las columnas nuevas y conservar las demás restricciones e índices.</li>
+</ol>
+<p>El SQL utiliza <code>BEGIN/COMMIT</code> explícitos. Después del preflight añade las dos columnas y completa <code>ServiceOffer.acceptedAt</code> de las ofertas ACCEPTED desde la primera aceptación de su solicitud. <code>unassignedAt</code> permanece nulo. No modifica IDs, relaciones, estados ni timestamps anteriores, no calcula retiradas y no utiliza <code>updatedAt</code> para reconstruir hechos.</p>
+<p>Los CHECK exigen aceptación exclusivamente en ACCEPTED, un instante desde <code>createdAt</code> inclusive hasta <code>expiresAt</code> exclusive y una retirada igual o posterior a la aceptación. El índice parcial permite una sola aceptación no retirada por solicitud; se conservan los índices de oferta PENDING por solicitud y trabajo activo por técnico.</p>
+<h4 id="fallos-y-recuperacion">Fallos y recuperación</h4>
+<p>Ante un fallo, conservar el entorno y analizar el estado de la transacción y de <code>_prisma_migrations</code>. Prisma puede registrar una migración fallida: no ejecutar <code>migrate resolve</code>, reaplicar ni reparar automáticamente.</p>
+<p>Después de un COMMIT exitoso no existe rollback automático. El índice anterior solo puede recuperarse si los datos no contienen varias ofertas ACCEPTED por solicitud; eliminar las columnas perdería historia de aceptación y retirada. Una recuperación requiere autorización específica, evaluar los datos creados después de la migración y validar el respaldo. No borrar historia para permitir volver al modelo anterior.</p>
+<p>Las regresiones SQL requieren un destino local aislado compatible con sus guardas y sus propias precondiciones. No ejecutar esas suites sobre los datasets originales conservados ni ampliar las guardas para facilitar una ejecución.</p>
+<h4 id="golden-volume-y-data-analytics">Golden, Volume y Data Analytics</h4>
+<p>Conservar los resultados y aserciones de Golden/Volume, incluidas ambas variantes de moderación. Las nuevas columnas representan hechos ya existentes en los generadores y los <code>unassignedAt</code> de referencia son nulos. Los seeds conservan la carga por lotes y el rechazo de discrepancias, sin actualizar registros existentes.</p>
+<p>Para atribuir la activación del técnico, utilizar <code>ServiceOffer.technicianId</code> y <code>ServiceOffer.acceptedAt</code>, manteniendo <code>EXISTS</code>, filtros, cohortes y operadores temporales. La disponibilidad histórica utiliza los intervalos de cada oferta aceptada y su <code>unassignedAt</code>.</p>
+<p><code>ServiceRequest.acceptedAt</code> conserva la primera aceptación y continúa siendo la fuente para aceptación, liquidez, mediana, P90 y match rate. Técnicos activos conserva aceptaciones y rechazos y su ventana sobre <code>ServiceOffer.createdAt</code>; no filtrar el historial por <code>unassignedAt</code> nulo. Estas consideraciones no modifican fórmulas ni incorporan métricas o endpoints analíticos.</p>
+<h2 id="verificacion-del-deployment">Verificación del deployment</h2>
+<p>Después de cada despliegue, comprobar:</p>
+<ul>
+<li>Commit desplegado de <code>develop</code>.</li>
+<li>Finalización correcta del build y arranque del servicio.</li>
+<li>Compatibilidad de la versión del esquema con el código desplegado.</li>
+<li>Disponibilidad HTTP mediante <code>GET /</code>.</li>
+<li>Acceso a PostgreSQL mediante <code>GET /api/barrios</code>.</li>
+<li>Autenticación y acceso al perfil correspondiente.</li>
+<li>Funcionamiento de los endpoints afectados por los cambios.</li>
+<li>Permisos, respuestas HTTP, manejo de errores y protección de datos.</li>
+<li>Disponibilidad de Swagger y OpenAPI.</li>
+<li>Integración con Frontend y configuración CORS, cuando corresponda.</li>
+</ul>
+<p>Un HTTP <code>200</code> en <code>/</code> comprueba la disponibilidad HTTP del servicio, pero no acredita por sí solo la conexión a PostgreSQL.</p>
+<p>Las verificaciones que requieren escrituras deben realizarse exclusivamente sobre el entorno QA, con las cuentas designadas y la autorización correspondiente.</p>
+<p>Registrar los resultados y las verificaciones pendientes en los registros de seguimiento del proyecto, sin incluir secretos.</p>
+<h3 id="validacion-funcional-y-concurrencia">Validación funcional y concurrencia</h3>
+<p>Contrastar las respuestas con el <a href="../api-contract/">contrato API</a>, la <a href="../rbac-matrix/">matriz RBAC</a> y el <a href="../data-model/">modelo de datos</a>. La aceptación, el rechazo, la reselección y el ciclo de vida utilizan transacciones <code>ReadCommitted</code> y bloqueos explícitos; no confundirlos con las transacciones <code>Serializable</code> del runner de seeds.</p>
+<p>Verificar especialmente:</p>
+<ul>
+<li>Orden de bloqueos de cuentas, técnicos, solicitudes y ofertas, con ordenación por ID cuando hay varios participantes. El instante de operación se captura una sola vez después de adquirir los locks y los permisos y estados se revalidan dentro de la transacción.</li>
+<li>En moderación, descubrimiento actualizado de participantes después de bloquear cuentas. Un participante nuevo que exigiría adquirir locks fuera del orden global produce 409 sin efectos; no se reintenta automáticamente.</li>
+<li>Atomicidad, idempotencia, conservación del historial y respuestas ante conflictos de aceptación, reselección y ciclo de vida, conforme al <a href="../api-contract/">contrato API</a> y a las restricciones del <a href="../data-model/#integridad-y-concurrencia">modelo de datos</a>.</li>
+<li>Moderación, cancelación administrativa, confirmaciones y proyecciones de datos según el <a href="../api-contract/">contrato API</a> y la <a href="../rbac-matrix/">matriz RBAC</a>. Incluir los filtros y parámetros inválidos definidos para cada operación.</li>
+<li>Login concurrente con suspensión: la actualización de <code>lastLoginAt</code> exige cuenta ACTIVE; si la cuenta deja de estar activa, no se entrega JWT. Se mantiene la expiración de 3600 segundos y la comprobación de cuenta en cada petición protegida.</li>
+</ul>
+<p>La posibilidad de reseleccionar al mismo técnico después de una retirada D-041 continúa pendiente de definición funcional. No inferir su aprobación a partir de una campaña de pruebas ni extender automáticamente las exclusiones de RN-008.</p>
+<h2 id="referencias-tecnicas">Referencias técnicas</h2>
+<ul>
+<li><a href="https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/seeding">Prisma 7 — Seeding</a></li>
+<li><a href="https://render.com/docs/web-services">Render — Web Services</a></li>
+<li><a href="https://neon.com/docs/manage/roles">Neon — Roles</a></li>
+<li><a href="https://learning.postman.com/docs/tests-and-scripts/write-scripts/postman-sandbox-reference/pm-execution/">Postman — Script execution</a></li>
+</ul></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentación construida con <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../js/bootstrap.bundle.min.js"></script>
+        <script>
+            var base_url = "..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../js/base.js"></script>
+        <script src="../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Buscar</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Desde aquí puede buscar estos documentos. Ingrese sus términos de búsqueda a continuación.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Buscando..." id="mkdocs-search-query" title="Escriba el término de búsqueda aquí">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No se encontraron resultados"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Atajos de teclado</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Teclas</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Abrir esta ayuda</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Página siguiente</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Página anterior</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Buscar</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>

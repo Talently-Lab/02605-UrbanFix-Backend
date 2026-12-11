@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        
+        <link rel="shortcut icon" href="../img/favicon.ico">
+        <title>Seeds - UrbanFix Solutions — Documentación técnica</title>
+        <link href="../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../css/fontawesome.min.css" rel="stylesheet">
+        <link href="../css/brands.min.css" rel="stylesheet">
+        <link href="../css/solid.min.css" rel="stylesheet">
+        <link href="../css/v4-font-face.min.css" rel="stylesheet">
+        <link href="../css/base.css" rel="stylesheet">
+        <link id="hljs-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" disabled>
+        <link id="hljs-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css" >
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="..">UrbanFix Solutions — Documentación técnica</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar-collapse" aria-controls="navbar-collapse" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="nav-item">
+                                <a href=".." class="nav-link">Inicio</a>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">API</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../api-contract/" class="dropdown-item">Contrato de API</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Datos y permisos</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../data-model/" class="dropdown-item">Modelo de datos</a>
+</li>
+                                    
+<li>
+    <a href="../rbac-matrix/" class="dropdown-item">Matriz RBAC</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle active" aria-current="page" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Operación</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../deployment/" class="dropdown-item">Despliegue</a>
+</li>
+                                    
+<li>
+    <a href="./" class="dropdown-item active" aria-current="page">Seeds</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Colaboración</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../CONTRIBUTING/" class="dropdown-item">Guía de contribución</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ms-md-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Buscar
+                            </a>
+                        </li>
+                            <li class="nav-item">
+                                <a rel="prev" href="../deployment/" class="nav-link">
+                                    <i class="fa fa-arrow-left"></i> Anterior
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a rel="next" href="../CONTRIBUTING/" class="nav-link">
+                                    Siguiente <i class="fa fa-arrow-right"></i>
+                                </a>
+                            </li>
+                            <li class="nav-item dropdown">
+                              <button id="theme-menu" aria-expanded="false" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Toggle theme" class="nav-link dropdown-toggle">
+                                <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                <span class="d-lg-none ms-2">Toggle theme</span>
+                              </button>
+                              <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="light" aria-pressed="false">
+                                    <i class="fa-solid fa-sun fa-fw"></i>
+                                    <span class="ms-2">Light</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="dark" aria-pressed="true">
+                                    <i class="fa-solid fa-moon fa-fw"></i>
+                                    <span class="ms-2">Dark</span>
+                                    <i class="fa-solid fa-check ms-auto"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="auto" aria-pressed="false">
+                                    <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                    <span class="ms-2">Auto</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                              </ul>
+                            </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <script src="../js/darkmode.js"></script>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-bs-toggle="collapse" data-bs-target="#toc-collapse" title="Tabla de contenidos">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-body-tertiary">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-bs-level="1"><a href="#catalogo-oficial-de-barrios-golden-y-volumen" class="nav-link">Catálogo oficial de barrios, Golden y Volumen</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-bs-level="2"><a href="#fuente-y-validacion" class="nav-link">Fuente y validación</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#destino-y-ejecucion" class="nav-link">Destino y ejecución</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#preservacion-transaccion-y-discrepancias" class="nav-link">Preservación, transacción y discrepancias</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#pruebas-sin-conexion-a-bases" class="nav-link">Pruebas sin conexión a bases</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#integracion-postgresql" class="nav-link">Integración PostgreSQL</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#golden" class="nav-link">Golden</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#dataset-volumen" class="nav-link">Dataset Volumen</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#recursos-locales-de-referencia-y-preservacion" class="nav-link">Recursos locales de referencia y preservación</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#compatibilidad-y-preservacion-de-fixtures" class="nav-link">Compatibilidad y preservación de fixtures</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#copia-independiente-para-qa" class="nav-link">Copia independiente para QA</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="catalogo-oficial-de-barrios-golden-y-volumen">Catálogo oficial de barrios, Golden y Volumen</h1>
+<p>El modo <code>catalog</code> carga datos oficiales de referencia y es independiente de los datasets ficticios Golden y Volume. Ningún seed se ejecuta al importar sus módulos, iniciar la API o ejecutar migraciones.</p>
+<p>Los fixtures y las guardas versionadas definen los datos y destinos admitidos. Antes de cada operación debe verificarse el entorno efectivo; la documentación de una validación histórica no acredita su estado actual. Las bases locales de referencia conservadas contienen una versión anterior de los teléfonos: consultar <a href="#compatibilidad-y-preservacion-de-fixtures">compatibilidad y preservación de fixtures</a> antes de considerar una carga.</p>
+<h2 id="fuente-y-validacion">Fuente y validación</h2>
+<p>El CSV es un archivo de referencia proporcionado por el DA. Está versionado en <code>prisma/data/Barrios.csv</code>, conservando su nombre y contenido originales. Contiene datos oficiales de referencia, separados de los datasets ficticios.</p>
+<p>SHA-256 de los bytes originales: <code>6c482b90dd3e81f6fb2b13b43f845b661291e9911ee888202167ed8d9f5bfa0e</code>.</p>
+<p>Antes de construir el cliente Prisma se comprueban las columnas <code>id_barrio, Barrio, id_comuna</code>, los 48 registros, IDs únicos del 1 al 48, nombres únicos, campos completos y comunas entre 1 y 15. Una huella SHA-256 del contenido canónico verifica también los nombres y sus correspondencias con el archivo aprobado; no alcanza con tener 48 nombres distintos. La huella admite LF o CRLF y los espacios alrededor de los campos. El lector está limitado al formato simple del archivo original, sin campos entrecomillados ni comas internas.</p>
+<p><code>Barrio</code> se mapea a <code>Neighborhood.name</code> e <code>id_comuna</code> a <code>Neighborhood.comuna</code> como entero obligatorio. <code>id_barrio</code> se valida como parte de la fuente, pero no se persiste. Los UUID nuevos los genera Prisma. Una modificación del catálogo requiere revisar la fuente y su huella; no se actualizan automáticamente.</p>
+<h2 id="destino-y-ejecucion">Destino y ejecución</h2>
+<p>El runner exige exactamente <code>--mode=catalog</code>, <code>--mode=golden</code> o <code>--mode=volume</code>. Rechaza argumentos adicionales y el modo all. No lee <code>.env</code>, no importa <code>src/lib/prisma.js</code> y no usa <code>DATABASE_URL</code> como alternativa. Golden y Volumen solo admiten sus respectivos destinos locales o Neon expresamente autorizados, sin cruces entre datasets ni escrituras ficticias sobre los destinos conservados del catálogo.</p>
+<p>Para una ejecución local, la variable dedicada <code>URBANFIX_SEED_DATABASE_URL</code> debe identificar exactamente uno de estos destinos PostgreSQL. La lista explícita está en <code>prisma/seed/target.js</code>; no se permiten combinaciones cruzadas de sus puertos y bases.</p>
+<table>
+<thead>
+<tr>
+<th>Host</th>
+<th>Puerto</th>
+<th>Base</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>127.0.0.1</code></td>
+<td><code>55432</code></td>
+<td><code>urbanfix_s3_test</code></td>
+<td>Destino previo del runner; contiene fixtures de autenticación y queda excluido de esta integración.</td>
+</tr>
+<tr>
+<td><code>127.0.0.1</code></td>
+<td><code>55433</code></td>
+<td><code>urbanfix_seed_test</code></td>
+<td>Integración de catálogo: integridad, rollback y persistencia.</td>
+</tr>
+<tr>
+<td><code>127.0.0.1</code></td>
+<td><code>55433</code></td>
+<td><code>urbanfix_seed_concurrency_test</code></td>
+<td>Integración de catálogo: cargas concurrentes.</td>
+</tr>
+<tr>
+<td><code>127.0.0.1</code></td>
+<td><code>55434</code></td>
+<td><code>urbanfix_seed_cp21_test</code></td>
+<td>Integración de catálogo y comunas: integridad, discrepancias, rollback y persistencia.</td>
+</tr>
+<tr>
+<td><code>127.0.0.1</code></td>
+<td><code>55434</code></td>
+<td><code>urbanfix_seed_cp21_concurrency_test</code></td>
+<td>Integración de catálogo y comunas: cargas concurrentes.</td>
+</tr>
+<tr>
+<td><code>127.0.0.1</code></td>
+<td><code>55434</code></td>
+<td><code>urbanfix_seed_cp3_golden_test</code></td>
+<td>Referencia Golden conservada; no repetir integración sobre esta base poblada.</td>
+</tr>
+<tr>
+<td><code>127.0.0.1</code></td>
+<td><code>55434</code></td>
+<td><code>urbanfix_seed_cp4_volume_test</code></td>
+<td>Referencia Volume conservada; no repetir integración sobre esta base poblada.</td>
+</tr>
+</tbody>
+</table>
+<p>Para los destinos locales se permiten los protocolos <code>postgresql</code> y <code>postgres</code> y credenciales locales de prueba. No se admiten otros hosts locales, puertos, bases, parámetros de conexión, fragmentos, rutas alternativas ni espacios. Los destinos remotos se limitan a <a href="#prisma-7-y-destinos">Neon con autorización efímera explícita</a>. <code>NODE_ENV=production</code> también se rechaza, pero no es la única protección. Mantener un destino en esta lista no autoriza ejecutar comandos sobre él.</p>
+<p>La validación del modo, destino y CSV ocurre antes de cargar Prisma y construir el cliente. Dentro de la transacción, antes de consultar el catálogo, se verifican la base, el esquema <code>public</code> y el usuario efectivo contra el destino ya validado.</p>
+<p>La base debe estar preparada previamente con las migraciones existentes. El runner no crea bases, contenedores ni tablas y no aplica migraciones. Las integraciones de tests permanecen limitadas a las bases locales admitidas; la autorización Neon del runner no amplía sus destinos. No se deben configurar túneles o redirecciones hacia servicios externos en el puerto permitido: las guardas validan la dirección y la identidad declarada de la base, no la infraestructura detrás del puerto.</p>
+<p>Solo después de autorizar la ejecución sobre esa base aislada, configurar <code>URBANFIX_SEED_DATABASE_URL</code> mediante el mecanismo local autorizado, sin registrar su valor ni agregar credenciales a Git. Para ejecutar desde la raíz del repositorio:</p>
+<pre><code class="language-powershell">npm.cmd run seed -- --mode=catalog
+</code></pre>
+<p>Este comando escribe exclusivamente los barrios faltantes en el destino autorizado. No debe ejecutarse durante una investigación de solo lectura.</p>
+<h2 id="preservacion-transaccion-y-discrepancias">Preservación, transacción y discrepancias</h2>
+<p>La carga utiliza una transacción <code>Serializable</code>, con espera máxima de 5 segundos y duración máxima de 10 segundos. Ejecuta una comprobación de identidad, una lectura de todos los barrios existentes con selección de <code>id</code>, <code>name</code> y <code>comuna</code> y, solo si faltan barrios, un único <code>createMany</code> con sus nombres y comunas. No hay consultas por fila ni operaciones de actualización o borrado.</p>
+<p>Los nombres y las comunas existentes deben coincidir exactamente con el catálogo oficial. Si hay nombres ajenos, variantes o comunas incorrectas, se aborta antes de insertar; no se renombra, normaliza, corrige, fusiona ni elimina nada. La salida informa <code>CATALOG_DISCREPANCY</code> y <code>unexpectedCount</code>, sin volcar valores de la base. Su análisis y cualquier corrección requieren una investigación y autorización separadas.</p>
+<p>La carga completa y la carga parcial conservan los UUID y las relaciones existentes. La segunda ejecución no inserta ni modifica registros. No se usa <code>skipDuplicates</code> para ocultar conflictos. Si una ejecución concurrente o un error de base hace fallar la transacción, esta se revierte y el proceso termina con código 1; no hay reintentos automáticos.</p>
+<p>La salida de éxito contiene únicamente <code>mode</code>, <code>existing</code>, <code>inserted</code> y <code>total</code>. Los errores públicos utilizan <code>SEED_FAILED</code>, una razón fija y, para discrepancias, su cantidad. No se imprimen conexiones, credenciales, errores internos, SQL ni stacks. El cliente se desconecta al terminar la operación, incluso cuando falla la transacción.</p>
+<h2 id="pruebas-sin-conexion-a-bases">Pruebas sin conexión a bases</h2>
+<p>Los tests usan <code>node:test</code>, mocks del cliente y ejecución del entrypoint en un contexto aislado con Prisma y filesystem simulados. Cubren validación del CSV, correspondencias barrio-comuna, destinos, orden de inicialización, lotes, identidad, relaciones, idempotencia, detección de discrepancias, rollback simulado y sanitización de errores.</p>
+<p>Para ejecutar la suite segura, preparar un proceso hijo con una lista mínima de variables del sistema, sin conexiones heredadas, variables <code>PG*</code>, <code>NODE_OPTIONS</code>, <code>NODE_PATH</code>, autorizaciones Neon ni overrides de dotenv. Dirigir <code>DOTENV_CONFIG_PATH</code> a <code>os.devNull</code>, sin leer <code>.env</code>. No reutilizar una terminal preparada para migraciones o seeds. Dentro de ese proceso aislado, deshabilitar expresamente las tres familias de integración antes de ejecutar:</p>
+<pre><code class="language-powershell">$env:URBANFIX_RUN_DB_TESTS = '0'
+$env:URBANFIX_RUN_SEED_DB_TESTS = '0'
+$env:URBANFIX_RUN_S5_DB_TESTS = '0'
+npm.cmd test
+</code></pre>
+<p>Con esas precondiciones, estos comandos no habilitan conexiones a bases; los casos PostgreSQL quedan omitidos. La suite existente también verifica HTTP en loopback con dependencias simuladas. No inicia el servidor de la aplicación contra una base.</p>
+<h2 id="integracion-postgresql">Integración PostgreSQL</h2>
+<p><code>test/seed.integration.test.js</code> está deshabilitado por defecto y solo se habilita con <code>URBANFIX_RUN_SEED_DB_TESTS=1</code>. Antes de cargar Prisma o construir clientes, <code>validateSeedIntegrationOptions</code> exige ambas conexiones dedicadas y admite exclusivamente las siguientes parejas:</p>
+<table>
+<thead>
+<tr>
+<th>Entorno</th>
+<th><code>URBANFIX_SEED_DATABASE_URL</code></th>
+<th><code>URBANFIX_SEED_CONCURRENCY_DATABASE_URL</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Catálogo</td>
+<td><code>127.0.0.1:55433/urbanfix_seed_test</code></td>
+<td><code>127.0.0.1:55433/urbanfix_seed_concurrency_test</code></td>
+</tr>
+<tr>
+<td>Catálogo y comunas</td>
+<td><code>127.0.0.1:55434/urbanfix_seed_cp21_test</code></td>
+<td><code>127.0.0.1:55434/urbanfix_seed_cp21_concurrency_test</code></td>
+</tr>
+</tbody>
+</table>
+<p>La integración rechaza <code>urbanfix_s3_test</code>, las combinaciones cruzadas entre entornos, el intercambio de bases y el uso de una misma base para ambos propósitos. No utiliza <code>DATABASE_URL</code> ni carga <code>.env</code>.</p>
+<p>Requiere las migraciones de la revisión utilizada aplicadas y verificadas en el destino y Prisma Client sincronizado con el esquema vigente. Ambas bases deben estar inicialmente vacías de registros de negocio. La suite comprueba explícitamente la ausencia de barrios y usuarios; durante la preparación del entorno se verifica además que las siete tablas de negocio estén vacías.</p>
+<p>Si encuentra fixtures, falla sin limpiarlos. No ejecutar otras cargas o suites en paralelo sobre estas bases.</p>
+<p>No ejecutar la suite sobre bases conservadas ni reutilizar sus datos. Las parejas corresponden a listas explícitas de la guarda, no a una comprobación de disponibilidad: si el puerto o el recurso está ocupado, detenerse sin reemplazarlo ni ampliar los destinos permitidos.</p>
+<p>La suite comprueba:</p>
+<ol>
+<li>
+<p>Integridad referencial, discrepancias de nombres y comunas, y rollback después de un INSERT: mantienen las comprobaciones complementarias con transacciones revertidas.</p>
+</li>
+<li>
+<p>Concurrencia: dos clientes ejecutan <code>seedCatalog</code> simultáneamente, con transacciones independientes. Debe confirmarse al menos una carga y el catálogo final debe contener exactamente las 48 correspondencias oficiales barrio-comuna con UUID únicos. Puede que ambas cargas confirmen; también se admite un conflicto <code>P2034</code> o un <code>P2002</code> que identifique específicamente la unicidad de <code>Neighborhood.name</code>. Cualquier otro error se propaga. No se reintenta ninguna carga ni se exige que el scheduler produzca un conflicto en todas las ejecuciones.</p>
+</li>
+<li>
+<p>Persistencia: se confirman primero un barrio y sus fixtures relacionados. La primera carga confirma los 47 barrios restantes. Otro cliente lee los registros ya confirmados. La segunda carga usa otra transacción efectiva y debe insertar cero filas. Se comparan todos los registros de usuarios, perfiles, especialidades, coberturas, solicitudes, ofertas y barrios, incluidos UUID y fechas.</p>
+</li>
+</ol>
+<p>Los dos últimos casos conservan sus commits para inspección. Por eso usan bases distintas: la prueba concurrente necesita comenzar vacía sin borrar lo confirmado por persistencia. Para repetir la suite se requiere un entorno desechable nuevo; no hay <code>deleteMany</code>, <code>TRUNCATE</code>, reset ni limpieza automática de filas.</p>
+<h3 id="preparacion-y-verificacion-de-un-entorno-desechable">Preparación y verificación de un entorno desechable</h3>
+<p>La preparación y las pruebas PostgreSQL requieren autorización específica; no forman parte de la suite segura. Utilizar un entorno nuevo y vacío compatible con las guardas. No recrear las bases históricas, reemplazar contenedores existentes ni ejecutar integraciones que requieren bases vacías sobre las referencias conservadas.</p>
+<ol>
+<li>Comprobar Docker local en modo Linux, contexto y endpoint efectivos, imagen local, recursos y disponibilidad del nombre y puerto. No cambiar contextos automáticamente ni usar un daemon TCP remoto. Una imagen ausente requiere autorizar su descarga por separado.</li>
+<li>Confirmar la pareja exacta de bases y puertos admitida por <code>validateSeedIntegrationOptions</code>. Registrar la identidad de la imagen y del contenedor y las propiedades de aislamiento. La preparación temporal usa la imagen local <code>postgres:18</code>, loopback, 1 CPU, 512 MiB y <code>tmpfs</code> de 256 MiB, sin directorios del host ni volúmenes persistentes.</li>
+<li>En PostgreSQL 18, montar <code>/var/lib/postgresql</code> y fijar <code>PGDATA=/var/lib/postgresql/18/docker</code>; el layout anterior <code>/var/lib/postgresql/data</code> no corresponde a esta imagen. Comprobar el montaje efectivo con <code>findmnt</code> o <code>/proc/self/mountinfo</code>, y la coincidencia de <code>PGDATA</code> con <code>SHOW data_directory</code>. Una entrada ausente en <code>.Mounts</code> no demuestra por sí sola que falle un montaje <code>tmpfs</code>.</li>
+<li>Generar una contraseña local aleatoria en memoria, sin imprimirla, persistirla ni reutilizar credenciales reales. Suministrarla al proceso hijo mediante <code>POSTGRES_PASSWORD</code>, con <code>--env POSTGRES_PASSWORD</code> literal, sin expandirla en argumentos. El acceso administrativo a Docker permite leer la configuración de inicialización: tratarlo como acceso a las credenciales.</li>
+<li>Comprobar aislamiento y disponibilidad con <code>pg_isready</code> antes de continuar. Crear solo las bases autorizadas con su propietario y plantilla verificados. Ante cualquier discrepancia, detenerse; no adaptar rutas, reutilizar recursos ni reintentar automáticamente.</li>
+<li>Capturar snapshots de solo lectura de datos, estructura e historial de los recursos que deban conservarse antes de escribir, mantenerlos en memoria y compararlos al finalizar. No exponer datos ni credenciales. Las siete tablas de negocio deben estar vacías cuando la suite lo exige: <code>User</code>, <code>Technician</code>, <code>TechnicianSpecialty</code>, <code>Neighborhood</code>, <code>TechnicianNeighborhood</code>, <code>ServiceRequest</code> y <code>ServiceOffer</code>.</li>
+<li>Cerrar conexiones y retirar referencias a credenciales, snapshots y variables temporales mediante <code>finally</code>, incluso ante errores de preparación. La limpieza del proceso no autoriza detener contenedores ni eliminar bases.</li>
+</ol>
+<p>Los recursos temporales con <code>--rm</code> y <code>tmpfs</code> pierden sus datos al detenerse. No utilizarlos para referencias que deban persistir. Las cinco bases históricas de catálogo y autenticación ya no están disponibles y sus snapshots de datos, estructura e historial no pueden reconstruirse ni compararse; esto no acredita su preservación actual.</p>
+<h3 id="migraciones-y-ejecucion-aislada">Migraciones y ejecución aislada</h3>
+<p>Usar el CLI local de Prisma, sin <code>npx</code>, instalaciones ni descargas implícitas. Verificar que el CLI y el motor local estén disponibles y sean compatibles. La configuración importa <code>dotenv/config</code>: proporcionar <code>DATABASE_URL</code> no impide por sí solo leer <code>.env</code>. El proceso hijo debe recibir únicamente su conexión explícita y una lista mínima de variables del sistema, con <code>DOTENV_CONFIG_PATH</code> dirigido a <code>os.devNull</code>, salida informativa deshabilitada y sin heredar otras conexiones, proxies, variables <code>PG*</code>, <code>NODE_OPTIONS</code> o <code>NODE_PATH</code>. No leer ni sobrescribir la conexión de la terminal principal.</p>
+<p>Validar previamente las conexiones con las guardas existentes; estas no protegen el CLI de migraciones ni acreditan la infraestructura detrás de un puerto. No configurar túneles o redirecciones a servicios externos. Aplicar únicamente las migraciones autorizadas mediante <code>migrate deploy --config=prisma7.config.ts</code>, seguido de <code>migrate status --config=prisma7.config.ts</code>, de forma independiente para cada base; no aplicar archivos SQL directamente. Consultar <a href="../deployment/#preparacion-y-rollback-de-la-migracion-de-historial">preparación y rollback de la migración de historial</a>.</p>
+<p>El despliegue no es atómico entre bases ni entre todas las migraciones. Ante un fallo, conservar el entorno e investigar, sin <code>migrate reset</code>, <code>migrate resolve</code> ni reintentos automáticos. Verificar los nombres y checksums de las migraciones de la revisión utilizada contra <code>_prisma_migrations</code>: finalización, ausencia de rollback y pasos aplicados; detectar filas adicionales o fallidas. No sustituye una auditoría de drift. Prisma Client debe estar previamente generado y sincronizado con <code>schema.prisma</code>, incluidas <code>Neighborhood.comuna</code> y las columnas de historial de ofertas. La presencia de archivos versionados no demuestra su aplicación en el destino.</p>
+<p>Antes de la integración, comprobar las precondiciones de tablas vacías; no cargar un seed previo ni limpiar registros para satisfacerlas. Preparar un proceso hijo con entorno mínimo y las dos conexiones dedicadas validadas, <code>URBANFIX_RUN_SEED_DB_TESTS=1</code>, <code>URBANFIX_RUN_DB_TESTS=0</code> y <code>URBANFIX_RUN_S5_DB_TESTS=0</code>. Mantener npm offline, sin update notifier, logs persistidos, audit ni fund durante una campaña aislada.</p>
+<pre><code class="language-text">npm.cmd run test:seed:integration
+</code></pre>
+<p>Este comando conecta y escribe, incluidos commits efectivos. En Windows se utiliza <code>npm.cmd</code> sin modificar la política de ejecución de PowerShell. El descarte de un entorno desechable requiere autorización específica posterior y comprobación de identidad; no debe afectar recursos conservados ni ejecutarse si se necesitan sus resultados o investigar un fallo.</p>
+<h2 id="golden">Golden</h2>
+<h3 id="contrato-y-datos">Contrato y datos</h3>
+<p>Fuente funcional: <code>UrbanFix_-_Escenarios_de_datos_ficticios_para_mtricas_y_Data_QA_Seed_v1.md</code> del DA, contrastada con la matriz de reglas aprobadas, el catálogo v0.5, las decisiones posteriores y QA V3. La matriz y las decisiones confirmadas tienen prioridad sobre propuestas o texto desactualizado de los demás documentos.</p>
+<p><code>prisma/data/golden.js</code> define 17 usuarios (A1, C1–C7 y T1–T9), 9 perfiles técnicos, 13 especialidades, 19 coberturas, 18 solicitudes (G01–G18) y 20 ofertas (O01–O20). Los UUID son explícitos y estables. Los sufijos numéricos de los UUID de solicitudes y ofertas corresponden a sus códigos G/O. El total insertable es 96 registros en seis tablas; el catálogo de 48 barrios permanece independiente.</p>
+<p>La referencia fija es <code>R = 2026-12-07T15:00:00.000Z</code>. Golden usa fechas absolutas UTC con milisegundos, incluido <code>updatedAt</code>, sin depender del reloj de ejecución. Las fechas futuras respecto de R están prohibidas para hechos ocurridos; <code>expiresAt</code> es un plazo y puede ser posterior: O14 vence el 08/12 a las 10:00 UTC. Las consultas de comprobación usan R en lugar de NOW(); no se modifica el reloj de la aplicación. Volume utiliza una referencia temporal explícita independiente, descrita en su sección.</p>
+<p>C7 y T9 tienen <code>isTestUser=true</code>; los otros 15 usuarios simulan tráfico real y tienen <code>false</code>. G18/O20 se persisten, pero se excluyen de los resultados analíticos de datos limpios, que conservan las 17 solicitudes y 19 ofertas originales. ADMIN mantiene teléfono nulo; CLIENT y TECHNICIAN tienen teléfono obligatorio. La indicación antigua de teléfono nulo para TECHNICIAN en Seed v1 y QA V3 no se aplica.</p>
+<p>Los emails ficticios usan exclusivamente <code>urbanfix.golden.&lt;código&gt;@example.com</code>, sin ocupar los emails reservados en los casos QA. Las contraseñas son únicamente de prueba local: <code>UrbanFixGolden2026!</code>, almacenada como hash bcrypt de costo 10 reproducible, sin contraseñas en claro en las tablas ni en las salidas. <code>lastLoginAt</code> queda nulo. Las direcciones, teléfonos y matrículas son ficticios. T6–T8 reciben una cobertura auxiliar en Palermo para completar sus perfiles; sus estados no operativos se conservan, sin cambiar los resultados DA.</p>
+<h3 id="resultados-de-referencia-y-diferencias-documentales">Resultados de referencia y diferencias documentales</h3>
+<p>Se conservan las dos variantes explícitas de moderación de Seed v1, sin aprobar una definición de indicador por implementar el seed:</p>
+<table>
+<thead>
+<tr>
+<th>Comprobación</th>
+<th>Con exclusión de moderación</th>
+<th>Sin exclusión</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cohorte madura</td>
+<td>13</td>
+<td>14</td>
+</tr>
+<tr>
+<td>KPI 1</td>
+<td>76,92 %</td>
+<td>71,43 %</td>
+</tr>
+<tr>
+<td>Liquidez 2 h</td>
+<td>30,77 %</td>
+<td>28,57 %</td>
+</tr>
+<tr>
+<td>Liquidez 24 h</td>
+<td>69,23 %</td>
+<td>64,29 %</td>
+</tr>
+</tbody>
+</table>
+<p>En la variante con exclusión, las aceptaciones son 10/13 y las aceptaciones hasta 2 h y 24 h son 4/13 y 9/13. Sin exclusión, son 10/14, 4/14 y 9/14, respectivamente.</p>
+<p>La mediana es 150,5 minutos y el P90, 1451,1 minutos. La demanda reciente es 15, los técnicos activos del resultado DA son 5 y el ratio es 3,00. La tabla DA de respuesta de ofertas se conserva como 10 ACCEPTED de 13 ofertas elegibles, 76,92 %. Los tests verifican también los desgloses de demanda por categoría, barrio, horario y estado de Semana 5, sin agregar consultas productivas ni modificar indicadores.</p>
+<p>Seed v1 presenta una contradicción en KPI 3: su tabla de resultados cuenta a T4 por el rechazo O06 y espera cinco técnicos; una nota final indica contar solo aceptaciones. Los documentos aportados de Métricas Core y Arquitectura son v2, aunque Seed v1 referencia v3. Se preserva expresamente el resultado Golden de cinco técnicos y no se adopta la consulta antigua ni se resuelve la definición productiva. G16 permanece en el dataset para verificar ambas variantes de moderación.</p>
+<p>F01–F12 de Semana 5 son una propuesta de telemetría con captura pendiente, fuera de este seed transaccional. No se agregan AnalyticsEvent, respondedAt, startedAt ni escenarios de suspensión con trabajos activos.</p>
+<h3 id="carga-y-seguridad">Carga y seguridad</h3>
+<p>El destino local Golden es <code>127.0.0.1:55434/urbanfix_seed_cp3_golden_test</code>, con protocolos <code>postgresql</code> o <code>postgres</code> y conexión dedicada en <code>URBANFIX_SEED_DATABASE_URL</code>. También se admite allí <code>--mode=catalog</code> exclusivamente para preparar el catálogo independiente. Las integraciones de tests conservan exclusivamente sus destinos locales. El runner normal admite además <a href="#prisma-7-y-destinos">Neon con autorización efímera</a> para la rama <code>golden</code>; rechaza otros destinos, cruces y producción y no utiliza <code>DATABASE_URL</code> como fallback. La guarda no autoriza reejecutar cargas sobre referencias conservadas.</p>
+<p>Antes de construir Prisma se validan modo, destino, CSV y dataset. La validación Golden comprueba cantidades, identidades, referencias, roles, teléfonos, matrículas, cobertura, estados y coherencia temporal. Comprueba que no haya trabajos superpuestos ni ofertas emitidas durante un trabajo activo y conserva el caso PENDING ya vencido O11. La ausencia de startedAt impide reconstruir el instante de inicio de trabajos; no se inventa ese hecho.</p>
+<p><code>prisma/seed/golden.js</code> utiliza una transacción <code>Serializable</code> con espera máxima de 5 segundos y duración máxima de 10 segundos. Verifica la identidad exacta de la base y el esquema public, lee y verifica los 48 barrios oficiales, y resuelve sus UUID existentes. Después realiza una lectura por cada una de las seis tablas y prepara todos los lotes antes de escribir. Inserta usuarios, técnicos, especialidades, coberturas, solicitudes y ofertas, en ese orden, con hasta un <code>createMany</code> por tabla. No hay consultas por registro, actualizaciones, borrados, <code>skipDuplicates</code> ni reintentos automáticos.</p>
+<p>Una carga parcial compatible inserta solo los faltantes. Los registros ya presentes deben coincidir en todos los campos persistidos; una colisión de UUID, email sin distinguir mayúsculas, perfil técnico o clave compuesta aborta sin modificar datos. No se adopta una identidad diferente por coincidir el email. Los registros ajenos se conservan. Una segunda carga informa <code>existing=96</code>, <code>inserted=0</code>, <code>total=96</code>, sin ejecutar INSERT. La salida contiene solo modo y cantidades; los fallos usan el error público sanitizado del runner.</p>
+<p>Solo después de autorizar y verificar el entorno aislado correspondiente:</p>
+<pre><code class="language-text">npm.cmd run seed -- --mode=golden
+</code></pre>
+<p>Este comando no crea infraestructura, aplica migraciones ni carga el catálogo automáticamente. No ejecutar datasets ficticios en producción.</p>
+<h3 id="verificacion">Verificación</h3>
+<p>Los tests con <code>node:test</code> y mocks cubren el contrato DA, sus resultados con R fijo, guardas, lotes, cargas parciales, colisiones, preservación de identidades y datos ajenos, idempotencia y rollback simulado ante fallos en cada tabla o en el commit. Esa cobertura no sustituye una ejecución PostgreSQL.</p>
+<p>La integración PostgreSQL está en <code>test/seed.golden.integration.test.js</code>. Su comando específico es:</p>
+<pre><code class="language-text">npm.cmd run test:seed:golden:integration
+</code></pre>
+<p>Requiere <code>URBANFIX_RUN_SEED_DB_TESTS=1</code>, la conexión dedicada al destino Golden, las migraciones de la revisión utilizada aplicadas y verificadas, Prisma Client sincronizado, catálogo oficial completo y las seis tablas ficticias inicialmente vacías. Valida la guarda antes de construir clientes. Comprueba rollback real, conservación de un usuario ajeno, rechazo de colisiones, concurrencia, persistencia con commits independientes, comparación completa de registros y comprobaciones SQL de cohortes y percentiles. El clasificador admite <code>P2034</code> por serialización. También admite <code>P2002</code> únicamente para el modelo <code>User</code>, cuando <code>target</code> identifica solo <code>id</code> o <code>email</code>, o el adaptador informa <code>UniqueConstraintViolation</code> sobre <code>User_pkey</code> o <code>User_email_key</code>. Exige metadatos reconocidos y coherentes; rechaza modelos distintos, restricciones desconocidas, metadatos ausentes o contradictorios y otros códigos. El diagnóstico emite solo código y restricción normalizados, sin mensajes, stack ni datos recibidos. No hay reintentos.</p>
+<h2 id="dataset-volumen">Dataset Volumen</h2>
+<h3 id="referencia-y-contrato-reproducible">Referencia y contrato reproducible</h3>
+<p>La fuente es la sección Dataset 2 de Seed v1 del DA, con las reglas aprobadas y las decisiones posteriores. La coherencia referencial y temporal, disponibilidad histórica, especialidades, matrículas, cobertura y autorizaciones son obligatorias. Los porcentajes del DA son objetivos orientativos; no se alteran reglas ni definiciones de indicadores para alcanzarlos.</p>
+<p><code>prisma/data/volume.js</code> genera 62 usuarios (45 CLIENT, 15 TECHNICIAN y 2 ADMIN), 15 perfiles, 43 especialidades, 135 coberturas, 200 solicitudes y 240 ofertas. Son 695 registros persistibles en seis tablas; los 48 barrios oficiales son una precondición independiente. Los técnicos incluyen 11 APPROVED/ACTIVE, 2 PENDING/ACTIVE, 1 REJECTED/ACTIVE y 1 APPROVED/SUSPENDED sin ofertas ni trabajos. Hay siete clientes sin solicitudes y 38 con actividad, incluidos los dos clientes de prueba.</p>
+<p>La variable dedicada <code>URBANFIX_SEED_REFERENCE_TIME</code> es obligatoria para Volumen. Debe ser un instante ISO UTC canónico con milisegundos que corresponda a lunes 00:00 de Buenos Aires (03:00 UTC), por ejemplo <code>2026-12-07T03:00:00.000Z</code>. No se toma NOW(), Date.now() ni una referencia implícita. Esta alineación permite cinco semanas completas: 25, 35, 45, 55 y 40 solicitudes, desde D−35 días hasta D−1 hora, con cortes de lunes en Argentina. Los usuarios se crean entre D−42 y D−1 días.</p>
+<p>La misma D produce exactamente los mismos UUID, relaciones, fechas, hashes y distribuciones. Cambiar D una semana desplaza las fechas siete días y conserva las identidades; no autoriza reanclar filas existentes: la carga detecta las diferencias y aborta. Una nueva referencia necesita una base nueva autorizada. Se usa un mezclado determinista con semilla fija y una agenda conservadora por técnico. Si no hay capacidad, se desplaza la creación dentro del horario permitido y de la misma semana; las ofertas abiertas reservan capacidad hasta su resolución o vencimiento. T10 participa en los ocho escenarios controlados de liberación por D-029 y luego vuelve al conjunto de asignación general. No hay reintentos de transacciones.</p>
+<p>Una calibración final determinista adelanta exactamente nueve aceptaciones de solicitudes maduras limpias COMPLETED, con una sola oferta inicial, a createdAt + 2 h. Se contabiliza el límite mediante &lt;= 2 h, conforme a DA. Conserva las finalizaciones y updatedAt. También define diez rechazos en solicitudes PENDING sin reoferta que antes representaban vencimientos. Las fechas de creación y expiresAt permanecen intactas, con vigencia de 24 h; el ajuste se realiza sobre el fixture antes de persistir, sin modificar ofertas vencidas en la base. El modelo no tiene respondedAt: los tests comprueban un instante posible de rechazo un minuto después de crear la oferta, anterior a su vencimiento y sin trabajo activo. La agenda conservadora original se mantiene, sin introducir dispensas de disponibilidad. Una huella de regresión verifica que el resto de los campos no cambie.</p>
+<p>Las tres cuentas de prueba son C44, C45 y T11 de Volumen. Están incluidas en las cantidades anteriores y tienen <code>isTestUser=true</code>; las demás tienen <code>false</code>. Las diez solicitudes de C44/C45 se dirigen exclusivamente a T11 y están incluidas en las 200. Al excluirlas quedan 190 solicitudes y 230 ofertas. Los emails usan <code>urbanfix.volume.&lt;código&gt;@example.com</code>, separados de Golden y de los emails QA reservados. Todos los clientes y técnicos tienen teléfono; ADMIN conserva null. La contraseña pública de prueba local es <code>UrbanFixVolume2026!</code>, persistida únicamente como hash bcrypt reproducible de costo 10. No reutilizar estas credenciales fuera del entorno ficticio aislado.</p>
+<h3 id="distribuciones-obtenidas-y-denominadores">Distribuciones obtenidas y denominadores</h3>
+<p>Estos resultados describen el fixture para cualquier D admitida, no crean consultas productivas ni resuelven indicadores pendientes. Para las tasas de madurez se usan las solicitudes de los 35 días con createdAt &lt; D−24 h, excluyendo clientes de prueba, sin excluir moderaciones: n = 188. No es la cohorte de ocho días de los KPIs de Golden. Si se aplica además la variante de exclusión de moderación, la población baja a 183; se conservan ambos tratamientos sin elegir una definición productiva.</p>
+<table>
+<thead>
+<tr>
+<th>Distribución</th>
+<th>Resultado y denominador</th>
+<th>Objetivo DA y desviación</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Solicitudes por semana</td>
+<td>25/35/45/55/40; total 200</td>
+<td>Coincide con la propuesta</td>
+</tr>
+<tr>
+<td>Aceptadas alguna vez, maduras limpias</td>
+<td>137/188 = 72,87 %</td>
+<td>70–75 %; dentro del rango</td>
+</tr>
+<tr>
+<td>Aceptadas en hasta 2 h, maduras limpias</td>
+<td>57/188 = 30,32 %</td>
+<td>30–40 %; dentro del rango</td>
+</tr>
+<tr>
+<td>Aceptadas en hasta 24 h, maduras limpias</td>
+<td>121/188 = 64,36 %</td>
+<td>60–70 %; dentro del rango</td>
+</tr>
+<tr>
+<td>Mediana de espera de aceptadas maduras limpias</td>
+<td>150 minutos; n = 137 aceptadas</td>
+<td>Cerca de 2,5 h; coincide</td>
+</tr>
+<tr>
+<td>Canceladas antes de aceptar, maduras limpias</td>
+<td>25/188 = 13,30 %</td>
+<td>Cerca de 10 %; +3,30 puntos</td>
+</tr>
+<tr>
+<td>Autor de esas 25 cancelaciones</td>
+<td>20 CLIENT y 5 ADMIN: 80/20 %</td>
+<td>Coincide; cumple al menos cinco de Admin</td>
+</tr>
+<tr>
+<td>Canceladas tras aceptar, maduras limpias</td>
+<td>6/188 = 3,19 %, todas por Admin</td>
+<td>Cerca de 3 %; +0,19 puntos</td>
+</tr>
+<tr>
+<td>PENDING sin asignación y con más de 24 h</td>
+<td>26/188 = 13,83 %</td>
+<td>Cerca de 15 %; −1,17 puntos</td>
+</tr>
+<tr>
+<td>Solicitudes maduras limpias con reoferta</td>
+<td>40/188 = 21,28 %</td>
+<td>Cerca de 20 %; +1,28 puntos; sobre total bruto: 40/200 = 20 %</td>
+</tr>
+<tr>
+<td>Ofertas rechazadas limpias</td>
+<td>35/230 = 15,22 %</td>
+<td>Cerca de 15 %; +0,22 puntos</td>
+</tr>
+<tr>
+<td>Ofertas efectivamente vencidas limpias</td>
+<td>23/230 = 10,00 %</td>
+<td>Cerca de 10 %; coincide</td>
+</tr>
+<tr>
+<td>PENDING guardadas pero ya vencidas</td>
+<td>4 ofertas</td>
+<td>Objetivo 3–5; dentro del rango</td>
+</tr>
+<tr>
+<td>Creaciones de lunes a viernes</td>
+<td>171/200 = 85,50 %</td>
+<td>Mayor carga en días hábiles; sin porcentaje obligatorio</td>
+</tr>
+</tbody>
+</table>
+<p>Categorías sobre 200 solicitudes brutas: PLUMBING 70 (35 %), ELECTRICITY 50 (25 %), LOCKSMITH 30 (15 %), GAS 30 (15 %) y MASONRY 20 (10 %), sin desviación. Sobre 190 solicitudes limpias son 69, 46, 28, 28 y 19 respectivamente: 36,32 %, 24,21 %, 14,74 %, 14,74 % y 10,00 %. Horarios preferidos brutos: ANY 100/200 (50 %), MORNING 60/200 (30 %), AFTERNOON 40/200 (20 %), sin desviación; limpios: 97/190 (51,05 %), 56/190 (29,47 %) y 37/190 (19,47 %).</p>
+<p>Se usan nueve barrios de nueve comunas. Palermo/Caballito/Almagro concentran 100/200 solicitudes (50 %). Todas las creaciones ocurren entre 08:00 y antes de 22:00 de Buenos Aires. Los trabajos completados duran entre 2 h y 25 h 59 min desde acceptedAt, dentro del rango orientativo de 2–48 h; no se fuerza una distribución log-normal exacta.</p>
+<p>Estados finales brutos: 138 COMPLETED, 31 CANCELLED, 28 PENDING, 1 ACCEPTED y 2 IN_PROGRESS. En datos limpios: 129 COMPLETED, 31 CANCELLED, 28 PENDING, 1 ACCEPTED y 1 IN_PROGRESS. Las 240 ofertas guardadas son 147 ACCEPTED, 35 REJECTED, 19 EXPIRED, 25 CANCELLED, 8 RELEASED y 6 PENDING. Al excluir prueba, solo cambia ACCEPTED a 137 y el total a 230. Cuatro de las seis PENDING están vencidas en D: el estado efectivo es 23 EXPIRED y dos PENDING vigentes. Sobre las 240 ofertas brutas, los rechazos son 14,58 % y los vencimientos efectivos 9,58 %. Hay 40 reofertas, siempre a un técnico diferente.</p>
+<p><code>cancellationOrigins</code> documenta 25 cancelaciones desde PENDING, cuatro desde ACCEPTED y dos excepcionales desde IN_PROGRESS por Admin. Es metadato del escenario y no se persiste: el modelo no registra startedAt ni el estado anterior a la cancelación. No se agrega ese campo ni se afirma poder reconstruir el inicio desde PostgreSQL. Las fechas de aceptación y la asignación se conservan al cancelar después de aceptar.</p>
+<h3 id="carga-seguridad-y-ejecucion">Carga, seguridad y ejecución</h3>
+<p>El modo es <code>--mode=volume</code>; su destino local es <code>127.0.0.1:55434/urbanfix_seed_cp4_volume_test</code>. Admite preparar allí el catálogo mediante <code>--mode=catalog</code>. Las integraciones de tests solo admiten ese destino local. El runner normal admite además <a href="#prisma-7-y-destinos">Neon con autorización efímera</a> para <code>preproduction</code>, sin habilitar Golden, QA, producción ni otros destinos. No hay fallback a <code>DATABASE_URL</code>; la guarda no autoriza reejecutar cargas sobre referencias conservadas.</p>
+<p>El runner valida referencia, destino, CSV y dataset antes de construir Prisma. <code>prisma/seed/volume.js</code> verifica de nuevo la identidad exacta y el esquema public dentro de una transacción Serializable (maxWait 5 s, timeout 10 s). Lee el catálogo y las seis tablas por lotes, verifica todos los registros presentes antes de insertar y resuelve los UUID de barrio existentes. Ejecuta hasta seis createMany en orden referencial. No hay N+1, actualizaciones, borrados, skipDuplicates, adopción de UUID ajenos ni reintentos. Las colisiones se comprueban por UUID, email insensible a mayúsculas, usuario del perfil y claves compuestas. Cargas parciales compatibles insertan solo faltantes; una segunda carga conserva todos los campos y devuelve existing=695, inserted=0, total=695. El runner desconecta también ante fallos y conserva la salida pública sanitizada.</p>
+<p>Solo tras autorizar y verificar el destino, configurar la conexión dedicada sin imprimirla y proporcionar D explícitamente:</p>
+<pre><code class="language-powershell">$env:URBANFIX_SEED_REFERENCE_TIME = '2026-12-07T03:00:00.000Z'
+npm.cmd run seed -- --mode=volume
+</code></pre>
+<p>Este comando no crea bases ni tablas, no aplica migraciones y no carga el catálogo automáticamente. Golden no se modifica ni se mezcla con Volumen. El dataset no incorpora F01–F12 ni telemetría y no acredita por sí solo cobertura de funcionalidades de la API. No ejecutar datasets ficticios en producción.</p>
+<h3 id="verificacion_1">Verificación</h3>
+<p>Las pruebas con mocks comprueban referencia explícita, reproducción/desplazamiento, cantidades y flags, resultados descriptivos, integridad referencial/temporal, disponibilidad histórica, liberaciones, colisiones, cargas parciales, preservación, rollback por cada tabla o commit, idempotencia y ausencia de N+1. No equivalen a una validación PostgreSQL.</p>
+<p><code>test/seed.volume.integration.test.js</code> requiere <code>URBANFIX_RUN_SEED_DB_TESTS=1</code>, conexión exclusiva, D explícita, las migraciones de la revisión utilizada aplicadas y verificadas, Prisma Client sincronizado, catálogo oficial completo y seis tablas ficticias vacías. Comprueba rollback real, preservación de un usuario ajeno, colisiones, primera carga con commit, segunda transacción independiente, rechazo de otra D y verificaciones SQL de flags, elegibilidad, solapamientos y vigencias. Conserva los commits para inspección; no borra ni limpia registros.</p>
+<pre><code class="language-text">npm.cmd run test:seed:volume:integration
+</code></pre>
+<h2 id="recursos-locales-de-referencia-y-preservacion">Recursos locales de referencia y preservación</h2>
+<p>Las referencias locales Golden y Volume se documentaron en <code>urbanfix-cp5-seed-postgres</code>, volumen <code>urbanfix-cp5-seed-pgdata</code>, contexto <code>desktop-linux</code>, con publicación exclusiva en <code>127.0.0.1:55434</code> y usuario <code>urbanfix_cp21</code>. La configuración registrada utiliza PostgreSQL <code>18.6 (Debian 18.6-1.pgdg13+2)</code>, imagen <code>sha256:edb0c08dc33befd0262ab3b5cf1c4f3f8cfd8b09e88c05b45adee29d6761ddb6</code>, 1 CPU, 512 MiB, <code>AutoRemove=false</code>, <code>restart=no</code> y un único volumen en <code>/var/lib/postgresql</code>, con datos en <code>/var/lib/postgresql/18/docker</code>. Verificar identidad y estado efectivo antes de operar; esta descripción no es un inventario actual.</p>
+<p>Conservar el contenedor, el volumen y ambas bases sin modificaciones automáticas. Su retención no autoriza nuevas cargas, migraciones ni limpieza; cualquier eliminación requiere evaluar respaldo y necesidad de conservación y obtener autorización específica. No recrear recursos históricos ni ejecutar suites que requieren bases vacías sobre estas bases pobladas. El entorno de integración funcional del Backend es <a href="../deployment/#entorno-local-persistente-de-integracion">otro recurso independiente</a>.</p>
+<p>Para detener y volver a iniciar el mismo recurso, únicamente cuando se autorice su mantenimiento:</p>
+<pre><code class="language-powershell">docker --context desktop-linux stop urbanfix-cp5-seed-postgres
+docker --context desktop-linux start urbanfix-cp5-seed-postgres
+docker --context desktop-linux exec urbanfix-cp5-seed-postgres pg_isready --username=urbanfix_cp21 --dbname=postgres
+</code></pre>
+<p><code>stop</code> detiene PostgreSQL; <code>start</code> reutiliza el contenedor y su volumen. Con <code>restart=no</code>, después de un apagado se requiere inicio explícito. El volumen no sustituye un backup. Las credenciales locales aleatorias se manejan solo en memoria mediante procesos hijos aislados; Docker conserva la variable de inicialización y permite leerla a quien tenga acceso administrativo. No imprimirla ni incluirla en argumentos, archivos o logs; cerrar conexiones y retirar referencias temporales mediante <code>finally</code>.</p>
+<h3 id="alcance-de-la-evidencia-postgresql">Alcance de la evidencia PostgreSQL</h3>
+<p>Las integraciones históricas de Golden y Volume comprobaron persistencia, preservación de registros ajenos, colisiones, rollback real, contenido exacto e idempotencia mediante conexiones independientes. Las verificaciones de lectura utilizaron <code>default_transaction_read_only=on</code> y <code>REPEATABLE READ READ ONLY</code>. La tabla siguiente permite contrastar los conteos de referencia; no certifican el estado actual de una base.</p>
+<p>La concurrencia Golden produjo <code>P2034</code> sin reintentos; <code>P2002</code> se cubrió con errores simulados del clasificador, no se observó en aquella ejecución PostgreSQL. Volume comprobó además el rechazo de otra referencia temporal sin modificar datos y verificaciones SQL de elegibilidad, disponibilidad histórica sin solapamientos y vigencia de ofertas. La comparación exacta y la suma de inserciones permanecen como aserciones, no se sustituyen por tolerar conflictos.</p>
+<p>Esas ejecuciones utilizaron las cinco migraciones entonces versionadas y la versión anterior de teléfonos. No acreditan una nueva campaña con el esquema y los fixtures vigentes. Los snapshots históricos de las bases temporales anteriores no están disponibles para comparación; no presentar esa limitación como una validación aprobada.</p>
+<table>
+<thead>
+<tr>
+<th>Tabla o población</th>
+<th style="text-align: right;">Golden</th>
+<th style="text-align: right;">Volumen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User</td>
+<td style="text-align: right;">17: 7 CLIENT, 9 TECHNICIAN, 1 ADMIN</td>
+<td style="text-align: right;">62: 45 CLIENT, 15 TECHNICIAN, 2 ADMIN</td>
+</tr>
+<tr>
+<td>Technician</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">15</td>
+</tr>
+<tr>
+<td>TechnicianSpecialty</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">43</td>
+</tr>
+<tr>
+<td>TechnicianNeighborhood</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">135</td>
+</tr>
+<tr>
+<td>ServiceRequest</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">200</td>
+</tr>
+<tr>
+<td>ServiceOffer</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">240</td>
+</tr>
+<tr>
+<td>Neighborhood, independiente del total ficticio</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">48</td>
+</tr>
+<tr>
+<td>Solicitudes / ofertas limpias</td>
+<td style="text-align: right;">17 / 19</td>
+<td style="text-align: right;">190 / 230</td>
+</tr>
+</tbody>
+</table>
+<p>Las cuentas de prueba de referencia son Golden C7/T9 y Volume C44/C45/T11. Las distribuciones brutas y limpias, variantes de moderación, cohortes y métricas de contraste están definidas en las secciones de cada dataset. No se elige una definición productiva distinta a partir de estas verificaciones.</p>
+<h2 id="compatibilidad-y-preservacion-de-fixtures">Compatibilidad y preservación de fixtures</h2>
+<h3 id="telefonos-y-preservacion-determinista">Teléfonos y preservación determinista</h3>
+<p>La adecuación de teléfonos de Golden comprende sus 16 teléfonos no nulos del prefijo sintético <code>+549110000</code> a <code>+549116400</code>; la de Volume comprende sus 60 teléfonos no nulos de <code>+549110001</code> a <code>+549116401</code>. Se conservan los sufijos deterministas y los tres ADMIN con null. No se modifica ningún otro campo, incluidos IDs, relaciones, hashes, cantidades, fechas, estados o referencias temporales. Los números tienen estructura válida, sin garantía de línea existente o rango reservado; no deben usarse para comunicaciones reales.</p>
+<p><code>src/validators/phone.validator.js</code> centraliza la validación usada por registro, PATCH de perfil y ambos validadores de seed. <code>src/data/argentina-area-codes.json</code> contiene los 300 indicativos del archivo XLS oficial de ENACOM, la URL fuente y el SHA-256 de los bytes consultados. Se reconoce primero el indicativo coincidente más largo; el abonado comienza de 2 a 9. No se normalizan entradas ni se consultan servicios externos durante la validación.</p>
+<p>Las huellas de regresión de esa adecuación excluyen únicamente <code>User.phone</code> de la proyección de referencia; permiten detectar cambios ajenos al ajuste de teléfonos:</p>
+<table>
+<thead>
+<tr>
+<th>Dataset</th>
+<th>SHA-256 sin <code>User.phone</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Golden</td>
+<td><code>499e475baefc5259fd1ff227d5db35a5bdfb72282747adfb7782abbdd0c3b64a</code></td>
+</tr>
+<tr>
+<td>Volume</td>
+<td><code>25c0ac412b8a3dd2fe355c0bb967c4c8de1cfb9529f0bb69af667ea8f8c4487d</code></td>
+</tr>
+</tbody>
+</table>
+<p>Las bases locales de referencia conservadas contienen la versión anterior de teléfonos. Los loaders rechazan discrepancias con los fixtures vigentes: no reejecutarlos allí, ni actualizar, recrear o limpiar automáticamente esas bases. Los cambios de esquema, incluidos los timestamps de historial de ofertas, requieren evaluar por separado compatibilidad, preflight, permisos y efectos sobre las métricas según <a href="../deployment/#mantenimiento-del-esquema">mantenimiento del esquema</a>. No recalcular resultados ni modificar datos para superar una discrepancia.</p>
+<h3 id="prisma-7-y-destinos">Prisma 7 y destinos</h3>
+<p><code>package.json</code> declara <code>seed: node prisma/seed.js</code> y <code>prisma7.config.ts</code> declara <code>migrations.seed</code> con el mismo comando. El entrypoint delega al CLI existente de <code>prisma/seed/run.js</code>; conserva diagnósticos sanitizados, no duplica la lógica y no se ejecuta al importar. No hay hooks de startup, instalación, migración o deployment para cargar datos.</p>
+<p>Las conexiones locales conservan la lista previa y sus puertos; las integraciones de catálogo, Golden y Volume siguen limitadas a sus destinos locales, aun cuando se proporcionen variables de autorización Neon. El runner normal admite Neon únicamente con <code>URBANFIX_SEED_ALLOW_NEON=1</code>, <code>URBANFIX_SEED_DATABASE_URL</code> dedicada y <code>URBANFIX_SEED_NEON_AUTHORIZATION</code> efímera. Esta última vincula proyecto <code>02605-urbanfix</code>, rama <code>golden</code> o <code>preproduction</code>, host exacto, base y usuario. Catálogo está permitido en ambas; Golden solo con autorización de <code>golden</code>, Volume solo con autorización de <code>preproduction</code>. <code>production</code>, combinaciones incorrectas y destinos desconocidos se rechazan.</p>
+<p>La conexión exige TLS <code>sslmode=verify-full</code>, puerto 5432 explícito o por defecto, sin fragmentos, espacios ni parámetros no enumerados. Opcionalmente admite <code>channel_binding=require</code>. No se versionan endpoints privados ni credenciales. Si se proporciona <code>DATABASE_URL</code>, debe coincidir exactamente con la conexión dedicada para Neon; no es un fallback. El runner no verifica por sí mismo la rama en el plano de control: esa correspondencia debe comprobarse antes de emitir la autorización efímera.</p>
+<p>Dentro de cada transacción se verifican base, esquema <code>public</code> y usuario efectivo contra el destino ya validado. No se añaden consultas por fila: se conserva la carga por lotes, sin N+1, sin actualizaciones, borrados ni reintentos. Los modos ficticios siguen exigiendo el catálogo oficial completo y rechazan contenido existente divergente.</p>
+<p>Para ejecución, entorno mínimo, migraciones, credenciales en memoria, accesos SQL individuales y verificación remota, seguir <a href="../deployment/">deployment y entrega</a>. Cualquier operación persistente requiere autorización y comprobación del destino efectivo.</p>
+<h2 id="copia-independiente-para-qa">Copia independiente para QA</h2>
+<p>Golden en la rama <code>golden</code> y Volume original en <code>preproduction</code> quedan reservados para DA. QA utiliza una copia independiente de Volume en la rama <code>qa</code>, con cuatro cuentas adicionales a las tres cuentas de prueba del fixture original. Esto no cambia los fixtures, sus fechas de referencia, sus conteos originales ni las guardas de los seeds: no se habilita <code>qa</code> como destino del runner.</p>
+<p>El baseline operativo de QA, las siete cuentas y sus finalidades, los accesos, Postman y las condiciones de una única restauración excepcional están documentados en <a href="../deployment/#cuentas-y-estado-inicial-de-qa">deployment y acceso a QA</a>. Ese baseline no es un respaldo permanente y la ventana efectiva de recuperación no fue verificada. Las cuentas creadas por registro público no reciben automáticamente <code>isTestUser=true</code> y pueden afectar las métricas de QA. No utilizar los seeds como mecanismo de restauración ni sincronización de esta copia.</p></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentación construida con <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../js/bootstrap.bundle.min.js"></script>
+        <script>
+            var base_url = "..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../js/base.js"></script>
+        <script src="../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Buscar</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Desde aquí puede buscar estos documentos. Ingrese sus términos de búsqueda a continuación.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Buscando..." id="mkdocs-search-query" title="Escriba el término de búsqueda aquí">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No se encontraron resultados"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Atajos de teclado</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Teclas</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Abrir esta ayuda</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Página siguiente</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Página anterior</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Buscar</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>

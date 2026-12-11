@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="description" content="Documentación del Backend para el equipo de UrbanFix Solutions.">
+        
+        
+        <link rel="shortcut icon" href="img/favicon.ico">
+        <title>UrbanFix Solutions — Documentación técnica</title>
+        <link href="css/bootstrap.min.css" rel="stylesheet">
+        <link href="css/fontawesome.min.css" rel="stylesheet">
+        <link href="css/brands.min.css" rel="stylesheet">
+        <link href="css/solid.min.css" rel="stylesheet">
+        <link href="css/v4-font-face.min.css" rel="stylesheet">
+        <link href="css/base.css" rel="stylesheet">
+        <link id="hljs-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" disabled>
+        <link id="hljs-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css" >
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body class="homepage">
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href=".">UrbanFix Solutions — Documentación técnica</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar-collapse" aria-controls="navbar-collapse" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="nav-item">
+                                <a href="." class="nav-link active" aria-current="page">Inicio</a>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">API</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="api-contract/" class="dropdown-item">Contrato de API</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Datos y permisos</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="data-model/" class="dropdown-item">Modelo de datos</a>
+</li>
+                                    
+<li>
+    <a href="rbac-matrix/" class="dropdown-item">Matriz RBAC</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Operación</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="deployment/" class="dropdown-item">Despliegue</a>
+</li>
+                                    
+<li>
+    <a href="seed/" class="dropdown-item">Seeds</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Colaboración</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="CONTRIBUTING/" class="dropdown-item">Guía de contribución</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ms-md-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Buscar
+                            </a>
+                        </li>
+                            <li class="nav-item">
+                                <a rel="prev" class="nav-link disabled">
+                                    <i class="fa fa-arrow-left"></i> Anterior
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a rel="next" href="api-contract/" class="nav-link">
+                                    Siguiente <i class="fa fa-arrow-right"></i>
+                                </a>
+                            </li>
+                            <li class="nav-item dropdown">
+                              <button id="theme-menu" aria-expanded="false" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Toggle theme" class="nav-link dropdown-toggle">
+                                <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                <span class="d-lg-none ms-2">Toggle theme</span>
+                              </button>
+                              <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="light" aria-pressed="false">
+                                    <i class="fa-solid fa-sun fa-fw"></i>
+                                    <span class="ms-2">Light</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="dark" aria-pressed="true">
+                                    <i class="fa-solid fa-moon fa-fw"></i>
+                                    <span class="ms-2">Dark</span>
+                                    <i class="fa-solid fa-check ms-auto"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="auto" aria-pressed="false">
+                                    <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                    <span class="ms-2">Auto</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                              </ul>
+                            </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <script src="js/darkmode.js"></script>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-bs-toggle="collapse" data-bs-target="#toc-collapse" title="Tabla de contenidos">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-body-tertiary">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-bs-level="1"><a href="#documentacion-tecnica-de-urbanfix-solutions" class="nav-link">Documentación técnica de UrbanFix Solutions</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-bs-level="2"><a href="#por-donde-empezar" class="nav-link">Por dónde empezar</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#api-y-archivos-para-descargar" class="nav-link">API y archivos para descargar</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#navegacion-y-busqueda" class="nav-link">Navegación y búsqueda</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="documentacion-tecnica-de-urbanfix-solutions">Documentación técnica de UrbanFix Solutions</h1>
+<p>Este portal reúne la documentación del Backend para Backend, Frontend, QA, Data Analytics, PM y demás integrantes del equipo. El contenido corresponde a los archivos de la rama con la que se genera el sitio; no acredita por sí solo qué versión está desplegada en QA.</p>
+<h2 id="por-donde-empezar">Por dónde empezar</h2>
+<table>
+<thead>
+<tr>
+<th>Necesidad</th>
+<th>Documento</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Integrar la API o revisar peticiones, respuestas y errores</td>
+<td><a href="api-contract/">Contrato de API</a></td>
+</tr>
+<tr>
+<td>Comprender entidades, relaciones e integridad de datos</td>
+<td><a href="data-model/">Modelo de datos</a></td>
+</tr>
+<tr>
+<td>Consultar permisos y restricciones de acceso</td>
+<td><a href="rbac-matrix/">Matriz RBAC</a></td>
+</tr>
+<tr>
+<td>Preparar pruebas y consultar entornos, accesos y entrega</td>
+<td><a href="deployment/">Despliegue y QA</a></td>
+</tr>
+<tr>
+<td>Comprender catálogos, datasets y condiciones de carga</td>
+<td><a href="seed/">Seeds</a></td>
+</tr>
+<tr>
+<td>Contribuir y coordinar revisiones</td>
+<td><a href="CONTRIBUTING/">Guía de contribución</a></td>
+</tr>
+</tbody>
+</table>
+<p>El contrato incluye operaciones planificadas. Consultar sus indicaciones de alcance y los documentos de entrega antes de asumir que una operación está implementada o desplegada. Las evidencias históricas conservan el contexto y las limitaciones registrados en cada documento.</p>
+<h2 id="api-y-archivos-para-descargar">API y archivos para descargar</h2>
+<ul>
+<li><a href="https://urbanfix-api-test.onrender.com/docs/">Swagger del entorno QA</a>: URL documentada en <a href="deployment/#render">Despliegue</a>. Su disponibilidad y versión desplegada deben verificarse por separado; este portal no las certifica.</li>
+<li><a href="openapi.json">Descargar la especificación OpenAPI de esta rama</a>.</li>
+<li><a href="postman/UrbanFix.postman_collection.json">Descargar la colección Postman</a>.</li>
+<li><a href="postman/UrbanFix.postman_environment.json">Descargar la plantilla de entorno Postman</a>.</li>
+</ul>
+<p>Los archivos JSON se ofrecen directamente desde sus fuentes existentes. El navegador puede mostrarlos en lugar de descargarlos; en ese caso, utilizar «Guardar como» o «Guardar enlace como». Para Postman, seguir las <a href="deployment/#configuracion-y-uso-de-postman">condiciones de uso y guardas de QA</a>. Consultar documentación no autoriza ejecutar escrituras ni modificar entornos.</p>
+<h2 id="navegacion-y-busqueda">Navegación y búsqueda</h2>
+<p>Accesos de referencia:</p>
+<ul>
+<li><a href="https://github.com/Talently-Lab/02605-UrbanFix-Backend/blob/develop/prisma/schema.prisma">Esquema Prisma en el repositorio, rama develop</a>.</li>
+<li><a href="https://github.com/Talently-Lab/02605-UrbanFix-Backend">Repositorio Backend de UrbanFix</a>.</li>
+</ul>
+<p>Utilizar el menú para recorrer las áreas y «Buscar» para localizar términos del contenido. El selector de color permite elegir claro, oscuro o automático; la primera visita utiliza el modo oscuro y el navegador conserva la preferencia elegida.</p>
+<p>La Matriz de Reglas de Negocio vigente del equipo prevalece sobre el antiguo catálogo y sobre casos QA contradictorios. Su enlace compartido actualizado está pendiente de coordinación; este portal no sustituye esa fuente ni completa decisiones pendientes.</p></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentación construida con <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="js/bootstrap.bundle.min.js"></script>
+        <script>
+            var base_url = ".",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="js/base.js"></script>
+        <script src="search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Buscar</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Desde aquí puede buscar estos documentos. Ingrese sus términos de búsqueda a continuación.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Buscando..." id="mkdocs-search-query" title="Escriba el término de búsqueda aquí">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No se encontraron resultados"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Atajos de teclado</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Teclas</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Abrir esta ayuda</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Página siguiente</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Página anterior</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Buscar</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>
+
+<!--
+MkDocs version : 1.6.1
+Build Date UTC : 2026-12-11 15:29:12.294283+00:00
+-->

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        
+        <link rel="shortcut icon" href="../img/favicon.ico">
+        <title>Guía de contribución - UrbanFix Solutions — Documentación técnica</title>
+        <link href="../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../css/fontawesome.min.css" rel="stylesheet">
+        <link href="../css/brands.min.css" rel="stylesheet">
+        <link href="../css/solid.min.css" rel="stylesheet">
+        <link href="../css/v4-font-face.min.css" rel="stylesheet">
+        <link href="../css/base.css" rel="stylesheet">
+        <link id="hljs-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" disabled>
+        <link id="hljs-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css" >
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="..">UrbanFix Solutions — Documentación técnica</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar-collapse" aria-controls="navbar-collapse" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="nav-item">
+                                <a href=".." class="nav-link">Inicio</a>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">API</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../api-contract/" class="dropdown-item">Contrato de API</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Datos y permisos</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../data-model/" class="dropdown-item">Modelo de datos</a>
+</li>
+                                    
+<li>
+    <a href="../rbac-matrix/" class="dropdown-item">Matriz RBAC</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Operación</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../deployment/" class="dropdown-item">Despliegue</a>
+</li>
+                                    
+<li>
+    <a href="../seed/" class="dropdown-item">Seeds</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle active" aria-current="page" role="button" data-bs-toggle="dropdown"  aria-expanded="false">Colaboración</a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="./" class="dropdown-item active" aria-current="page">Guía de contribución</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ms-md-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Buscar
+                            </a>
+                        </li>
+                            <li class="nav-item">
+                                <a rel="prev" href="../seed/" class="nav-link">
+                                    <i class="fa fa-arrow-left"></i> Anterior
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a rel="next" class="nav-link disabled">
+                                    Siguiente <i class="fa fa-arrow-right"></i>
+                                </a>
+                            </li>
+                            <li class="nav-item dropdown">
+                              <button id="theme-menu" aria-expanded="false" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Toggle theme" class="nav-link dropdown-toggle">
+                                <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                <span class="d-lg-none ms-2">Toggle theme</span>
+                              </button>
+                              <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="light" aria-pressed="false">
+                                    <i class="fa-solid fa-sun fa-fw"></i>
+                                    <span class="ms-2">Light</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="dark" aria-pressed="true">
+                                    <i class="fa-solid fa-moon fa-fw"></i>
+                                    <span class="ms-2">Dark</span>
+                                    <i class="fa-solid fa-check ms-auto"></i>
+                                  </button>
+                                </li>
+                                <li>
+                                  <button class="dropdown-item d-flex align-items-center" data-bs-theme-value="auto" aria-pressed="false">
+                                    <i class="fa-solid fa-circle-half-stroke fa-fw"></i>
+                                    <span class="ms-2">Auto</span>
+                                    <i class="fa-solid fa-check ms-auto d-none"></i>
+                                  </button>
+                                </li>
+                              </ul>
+                            </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <script src="../js/darkmode.js"></script>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-bs-toggle="collapse" data-bs-target="#toc-collapse" title="Tabla de contenidos">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-body-tertiary">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-bs-level="1"><a href="#guia-de-contribucion-urbanfix" class="nav-link">Guía de contribución — UrbanFix</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-bs-level="2"><a href="#objetivo" class="nav-link">Objetivo</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#1-desarrollo-y-alcance" class="nav-link">1. Desarrollo y alcance</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#2-pull-requests" class="nav-link">2. Pull Requests</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#3-revision-adicional" class="nav-link">3. Revisión adicional</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#4-principios-de-colaboracion" class="nav-link">4. Principios de colaboración</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#5-comunicacion-de-los-pr-en-desarrollo" class="nav-link">5. Comunicación de los PR en #desarrollo</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#referencias" class="nav-link">Referencias</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="guia-de-contribucion-urbanfix">Guía de contribución — UrbanFix</h1>
+<h2 id="objetivo">Objetivo</h2>
+<p>Establecer criterios comunes para contribuir a los repositorios Frontend y Backend de UrbanFix, facilitando la colaboración, la autonomía de cada developer y la calidad técnica de los cambios.</p>
+<p>Esta guía debe estar versionada y mantenerse actualizada en ambos repositorios, Frontend y Backend. Cada developer es responsable de incorporarla en su repositorio y aplicar los criterios acordados.</p>
+<h2 id="1-desarrollo-y-alcance">1. Desarrollo y alcance</h2>
+<ul>
+<li>Trabajar en una rama específica para cada tarea o corrección.</li>
+<li>Mantener los cambios dentro del alcance acordado.</li>
+<li>Respetar la arquitectura, las convenciones y las reglas de negocio aprobadas.</li>
+<li>Coordinar previamente cualquier cambio que afecte contratos API, autenticación, permisos, modelo de datos o integración entre equipos.</li>
+<li>Cualquier funcionalidad adicional, cambio de alcance o modificación de las reglas de negocio requiere aprobación y revisión por los responsables correspondientes.</li>
+<li>Los cambios de bajo riesgo, como ajustes de textos o componentes aislados, pueden ser gestionados por el developer responsable, siempre que no afecten funcionalidades compartidas ni contratos existentes. El riesgo se evalúa según el impacto real del cambio.</li>
+<li>Las decisiones técnicas se toman dentro del alcance y los comportamientos aprobados, y se comunican cuando afectan a otros integrantes del equipo.</li>
+</ul>
+<h2 id="2-pull-requests">2. Pull Requests</h2>
+<p>Antes de solicitar el merge, el autor debe revisar sus cambios, comprobar el resultado de los checks configurados, verificar que no existan conflictos de integración y ejecutar las comprobaciones pertinentes para el cambio y el repositorio.</p>
+<p>Cuando no haya checks configurados, se documentarán las verificaciones ejecutadas y sus resultados. Las comprobaciones que no pudieron realizarse deben quedar identificadas con su motivo.</p>
+<p>También debe comunicar bloqueos y riesgos a tiempo, documentar las decisiones relevantes y mantener la autonomía de cada área sin comprometer la integración del proyecto.</p>
+<p>Se recomienda que cada PR incluya los siguientes apartados.</p>
+<h3 id="objetivo_1">Objetivo</h3>
+<p>Qué se busca implementar o resolver.</p>
+<h3 id="cambios-realizados">Cambios realizados</h3>
+<p>Los cambios y los archivos modificados.</p>
+<h3 id="pruebas-y-verificaciones">Pruebas y verificaciones</h3>
+<p>Indicar los tests y las verificaciones ejecutadas. Incluir sus resultados.</p>
+<h3 id="observaciones">Observaciones</h3>
+<p>Limitaciones, riesgos, decisiones pendientes, verificaciones pendientes o conflictos de integración, cuando corresponda.</p>
+<p>Cuando corresponda revisión adicional, indicar quién debe realizarla y qué aspectos necesita revisar.</p>
+<h3 id="criterios-para-las-pruebas-y-verificaciones">Criterios para las pruebas y verificaciones</h3>
+<p>Cada developer deberá ejecutar las comprobaciones pertinentes para sus cambios y registrar los resultados en el PR.</p>
+<ul>
+<li>Priorizar tests unitarios con mocks para comprobar la lógica y los casos de error.</li>
+<li>Utilizar recursos temporales o entornos de prueba aislados para tests de integración y E2E, cuando correspondan.</li>
+<li>Ejecutar lint sin autofix, type checking y build cuando estén disponibles y sean pertinentes.</li>
+<li>Antes de ejecutar tests o scripts, comprobar si modifican archivos, escriben datos o acceden a servicios externos.</li>
+<li>Para las pruebas que escriban datos se recomienda utilizar una base de pruebas identificada y aislada. El acceso a datos compartidos o de producción requiere coordinación y autorización previa.</li>
+<li>Revisar las diferencias al finalizar para detectar cambios inesperados en código, configuración, dependencias o archivos generados.</li>
+<li>Documentar las comprobaciones que no pudieron ejecutarse, su motivo y qué quedó pendiente.</li>
+</ul>
+<p>Los mocks permiten verificar la lógica de forma aislada. Las pruebas de integración y E2E comprueban las conexiones y los flujos reales cuando el cambio lo requiere.</p>
+<h3 id="automatizacion-con-github-actions">Automatización con GitHub Actions</h3>
+<p>Se recomienda incorporar workflows en <code>.github/workflows/</code>, activados mediante <code>pull_request</code>, para ejecutar las pruebas, el lint sin autofix, el type checking o el build que correspondan al repositorio.</p>
+<p>Cada developer configurará los workflows según las herramientas y necesidades de su repositorio, siguiendo los criterios comunes de esta guía.</p>
+<p>Antes de automatizar un comando, se revisarán sus efectos para proteger el código, los datos y los servicios del proyecto. Las pruebas utilizarán mocks o entornos de prueba aislados cuando corresponda.</p>
+<p>Los resultados quedarán visibles en el PR como información para la revisión. Su configuración inicial será informativa, sin establecerlos como requisitos obligatorios de merge. Los fallos deberán evaluarse y documentarse conforme a las condiciones de la sección 3.2.</p>
+<h2 id="3-revision-adicional">3. Revisión adicional</h2>
+<p>Cada developer revisará los aspectos técnicos que pueda evaluar con fundamento. Los demás roles participarán cuando el cambio afecte sus responsabilidades.</p>
+<p>Cuando un PR necesite revisión adicional, el autor deberá identificar a la persona responsable y su rol, comunicarle directamente la solicitud y compartirla con el equipo.</p>
+<p>Las observaciones se registrarán preferentemente en el PR de GitHub para mantener la trazabilidad.</p>
+<p>Al resolver las observaciones, el autor deberá actualizar el PR con los cambios realizados y las pruebas y verificaciones correspondientes. También actualizará el objetivo cuando haya cambiado.</p>
+<p>Los cambios funcionales, de alcance o de reglas de negocio deberán cumplir las condiciones de aprobación de la sección 1.</p>
+<p>El Tech Lead acompaña las decisiones de arquitectura, revisa los cambios de mayor riesgo dentro de su competencia, ayuda a resolver bloqueos y coordina los aspectos técnicos compartidos.</p>
+<p>La revisión técnica adicional entre Frontend y Backend se limita al impacto del cambio en la aplicación del developer revisor. En un PR de Backend, Frontend revisará los contratos API, los datos intercambiados, las respuestas de error y los comportamientos que deba gestionar su aplicación. La revisión interna del servidor permanece bajo responsabilidad de Backend.</p>
+<p>El mismo criterio se aplica en sentido inverso: En un PR de Frontend, Backend revisará únicamente los cambios que afecten al servidor o a su integración con la aplicación, como las peticiones, los datos enviados, la autenticación o los reintentos que puedan duplicar operaciones. La revisión interna de la aplicación permanece bajo responsabilidad de Frontend.</p>
+<h3 id="31-cambios-que-requieren-revision-adicional">3.1. Cambios que requieren revisión adicional</h3>
+<p>Requieren revisión adicional antes del merge los cambios que afecten alguno de estos aspectos.</p>
+<ul>
+<li><strong>Contrato API.</strong> Rutas, métodos HTTP, parámetros, campos obligatorios, estructura JSON, tipos de datos, valores permitidos, formato de fechas o respuestas de error.</li>
+<li><strong>Autenticación y seguridad.</strong> Registro, login, tokens, duración y almacenamiento de sesiones, contraseñas, cabeceras de autenticación o controles de seguridad.</li>
+<li><strong>Roles y permisos.</strong> Acciones permitidas, titularidad, asignación o datos visibles para cada rol.</li>
+<li><strong>Estados y reglas de negocio.</strong> Transiciones de solicitudes y ofertas, condiciones de disponibilidad, aceptación, rechazo, cancelación o finalización.</li>
+<li><strong>Modelo de datos.</strong> Cambios en Prisma, migraciones, relaciones, restricciones, índices u operaciones que puedan afectar datos existentes.</li>
+<li><strong>Conexión entre aplicaciones.</strong> URL de la API, dominios, puertos, CORS, cabeceras o variables de configuración compartidas.</li>
+<li><strong>Peticiones desde Frontend.</strong> Cambios en los datos enviados, tratamiento de respuestas, reintentos, frecuencia o concurrencia que puedan duplicar operaciones o aumentar significativamente las peticiones.</li>
+<li><strong>Estado mostrado en la interfaz.</strong> Cambios que puedan mostrar una operación como completada antes de confirmar su resultado o gestionar incorrectamente un rechazo del servidor.</li>
+</ul>
+<h3 id="32-plazo-de-revision-y-merge">3.2. Plazo de revisión y merge</h3>
+<p>Se propone un plazo de 24 horas corridas para facilitar la revisión de los PR. El plazo funciona como referencia de coordinación. Su vencimiento no sustituye una revisión adicional requerida ni autoriza automáticamente el merge.</p>
+<p>El developer responsable podrá realizar el merge cuando se cumplan todas estas condiciones.</p>
+<ul>
+<li>Las observaciones necesarias estén resueltas.</li>
+<li>Las revisiones técnicas requeridas estén completadas.</li>
+<li>No existan conflictos ni fallos nuevos conocidos en las verificaciones esenciales.</li>
+<li>Las limitaciones o fallos preexistentes estén documentados y su impacto sobre el cambio haya sido evaluado.</li>
+<li>El cambio respete el alcance y las decisiones aprobadas.</li>
+<li>Se cumplan los permisos y las reglas del repositorio.</li>
+</ul>
+<p>Si una revisión necesaria sigue pendiente, se coordinará su resolución antes del merge. Una vez satisfechas las condiciones, podrá realizarse el merge sin esperar a que transcurran las 24 horas.</p>
+<h2 id="4-principios-de-colaboracion">4. Principios de colaboración</h2>
+<ul>
+<li>Priorizar cambios pequeños, claros y verificables.</li>
+<li>Comunicar bloqueos y riesgos a tiempo, documentar las decisiones relevantes y mantener la autonomía de cada área sin comprometer la integración del proyecto.</li>
+<li>Un mensaje de commit debe estructurarse de la siguiente forma: tipo, ámbito (opcional) y descripción, según <a href="https://www.conventionalcommits.org/en/v1.0.0/">Conventional Commits</a>.</li>
+</ul>
+<h2 id="5-comunicacion-de-los-pr-en-desarrollo">5. Comunicación de los PR en #desarrollo</h2>
+<h3 id="enlace-al-pr">Enlace al PR</h3>
+<p>PR #n.º: enlace</p>
+<ul>
+<li><strong>Objetivo.</strong> Qué implementa o resuelve el cambio.</li>
+<li><strong>Cambios realizados.</strong> Archivos modificados y descripción de los cambios.</li>
+<li><strong>Pruebas y verificaciones.</strong> Tests y verificaciones ejecutadas y sus resultados.</li>
+<li><strong>Observaciones.</strong> Indicar si hay limitaciones, riesgos, conflictos de integración, decisiones o verificaciones pendientes.</li>
+<li><strong>Revisión técnica adicional.</strong> Sí / No. Si corresponde, indicar la persona responsable, su rol y los aspectos que debe revisar.</li>
+</ul>
+<p>Plazo de revisión de 24 horas corridas, como referencia de coordinación.</p>
+<h2 id="referencias">Referencias</h2>
+<ul>
+<li><a href="https://docs.github.com/en/pull-requests/reference/pull-request-reviews">GitHub — Revisiones de PR</a></li>
+<li><a href="https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/setting-guidelines-for-repository-contributors">GitHub — Guías de contribución</a></li>
+</ul></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentación construida con <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../js/bootstrap.bundle.min.js"></script>
+        <script>
+            var base_url = "..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../js/base.js"></script>
+        <script src="../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Buscar</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Desde aquí puede buscar estos documentos. Ingrese sus términos de búsqueda a continuación.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Buscando..." id="mkdocs-search-query" title="Escriba el término de búsqueda aquí">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No se encontraron resultados"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Atajos de teclado</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Teclas</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Abrir esta ayuda</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Página siguiente</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Página anterior</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Buscar</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>
