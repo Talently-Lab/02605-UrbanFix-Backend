@@ -1,10 +1,12 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { isDeepStrictEqual } = require('node:util');
 const { sendInternalProblem } = require('../lib/internal-problem');
 const { isParserTransportError } = require('../middleware/problem.middleware');
+const { validateLogin, isLoginValidationError } = require('../validators/auth.validator');
 
-const { registerUser, loginUser } = require('../services/auth.service');
+const { registerUser, loginUser, isLoginOperationalError } = require('../services/auth.service');
 
 function createAuthRouter({ prisma, jwtSecret }) {
   const router = express.Router();
@@ -71,15 +73,31 @@ function handleLoginError(error, req, res, next) {
     });
   }
 
-  const status = [400, 401, 403].includes(error.status) ? error.status : 500;
-  const titles = { 400: 'Datos inválidos', 401: 'Credenciales incorrectas', 403: 'Cuenta suspendida' };
-  if (status === 500) {
+  const problems = {
+    '/problems/validation-error': { status: 400, title: 'Datos inválidos', detail: 'Revisá los campos indicados.' },
+    '/problems/invalid-credentials': { status: 401, title: 'Credenciales incorrectas', detail: 'El email o la contraseña son incorrectos.' },
+    '/problems/account-suspended': { status: 403, title: 'Cuenta suspendida', detail: 'Tu cuenta está suspendida. Contactá al equipo de UrbanFix.' },
+  };
+  const problem = problems[error.type];
+  const recognized = problem?.status === 400 ? isLoginValidationError(error) : isLoginOperationalError(error);
+  if (!recognized || !problem || error.status !== problem.status) {
     return sendInternalProblem(res, error, context);
   }
-  if (status === 401) res.set('WWW-Authenticate', 'Bearer realm="urbanfix"');
-  return res.status(status).type('application/problem+json').json({
-    type: error.type, title: titles[status], status, detail: error.message,
-    ...(status === 400 && { errors: error.errors }),
+  let errors;
+  if (problem.status === 400) {
+    try {
+      validateLogin(req.body);
+    } catch (validationError) {
+      if (isLoginValidationError(validationError) && isDeepStrictEqual(error.errors, validationError.errors)) {
+        errors = validationError.errors;
+      }
+    }
+    if (!errors) return sendInternalProblem(res, error, context);
+  }
+  if (problem.status === 401) res.set('WWW-Authenticate', 'Bearer realm="urbanfix"');
+  return res.status(problem.status).type('application/problem+json').json({
+    type: error.type, title: problem.title, status: problem.status, detail: problem.detail,
+    ...(errors && { errors }),
   });
 }
 

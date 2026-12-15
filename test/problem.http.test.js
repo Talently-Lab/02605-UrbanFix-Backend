@@ -11,7 +11,7 @@ const userId = '11111111-1111-4111-8111-111111111111';
 const origin = 'https://frontend.example.test';
 const token = jwt.sign({ userId, role: 'CLIENT' }, secret, { algorithm: 'HS256', expiresIn: 3600 });
 
-async function setup(t, { standaloneFailure = false, authenticated = false } = {}) {
+async function setup(t, { standaloneFailure = false, failureMode = 'async', authenticated = false } = {}) {
   const queries = [];
   const prisma = new Proxy({}, { get(target, model) {
     if (authenticated && model === 'user') return { findUnique: async () => {
@@ -23,7 +23,13 @@ async function setup(t, { standaloneFailure = false, authenticated = false } = {
   } });
   const app = standaloneFailure ? express() : createApp({ prisma, jwtSecret: secret, frontendOrigins: [origin] });
   if (standaloneFailure) {
-    app.get('/failure/:id', async () => { throw new Error('private-database-secret'); });
+    const fail = () => { throw new Error('private-database-secret'); };
+    const handlers = {
+      sync: fail,
+      async: async () => fail(),
+      rejected: () => Promise.reject(new Error('private-database-secret')),
+    };
+    app.get('/failure/:id', handlers[failureMode]);
     app.use(problemHandler);
   }
   const server = app.listen(0, '127.0.0.1');
@@ -55,21 +61,35 @@ test('HTTP JSON malformado en el parser global devuelve 400 conforme al contrato
   assert.deepEqual(queries, []);
 });
 
-test('HTTP error async global devuelve 500 y un log seguro con el mismo traceId', async t => {
-  const logger = t.mock.method(console, 'error', () => {});
-  const { request } = await setup(t, { standaloneFailure: true });
-  const response = await request('/failure/private-value?token=private-token');
-  assert.equal(response.status, 500);
-  assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
-  const body = await response.json();
-  assert.equal(body.type, '/problems/internal-error');
-  assert.equal(body.status, 500);
-  assert.ok(body.traceId);
-  const serialized = logger.mock.calls[0].arguments[0];
-  assert.equal(JSON.parse(serialized).traceId, body.traceId);
-  assert.ok(!serialized.includes('private-'));
-  assert.ok(!JSON.stringify(body).includes('private-'));
-});
+for (const environment of ['development', 'production']) {
+  for (const failureMode of ['sync', 'async', 'rejected']) {
+    test(`HTTP error global ${failureMode} conserva el 500 seguro en ${environment}`, async t => {
+      const previousEnvironment = process.env.NODE_ENV;
+      process.env.NODE_ENV = environment;
+      t.after(() => {
+        if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previousEnvironment;
+      });
+      const logger = t.mock.method(console, 'error', () => {});
+      const { request, queries } = await setup(t, { standaloneFailure: true, failureMode });
+      const response = await request('/failure/private-value?token=private-token');
+      assert.equal(response.status, 500);
+      assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
+      const body = await response.json();
+      assert.match(body.traceId, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/);
+      assert.deepEqual(body, { type: '/problems/internal-error', title: 'Error interno', status: 500,
+        detail: 'No pudimos completar la operación. Intentá nuevamente más tarde.', traceId: body.traceId });
+      assert.equal(logger.mock.callCount(), 1);
+      const serialized = logger.mock.calls[0].arguments[0];
+      assert.equal(JSON.parse(serialized).traceId, body.traceId);
+      for (const output of [serialized, JSON.stringify(body)]) {
+        assert.ok(!output.includes('private-'));
+        assert.ok(!output.includes(__filename));
+      }
+      assert.deepEqual(queries, []);
+    });
+  }
+}
 
 const parserCases = [
   { label: 'tamaño', status: 413, headers: { 'Content-Type': 'application/json' },

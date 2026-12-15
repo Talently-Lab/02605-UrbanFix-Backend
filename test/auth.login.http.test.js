@@ -4,17 +4,50 @@ const { once } = require('node:events');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { createApp } = require('../src/index');
+const { handleLoginError } = require('../src/routes/auth.routes');
+const { loginUser } = require('../src/services/auth.service');
+
+async function operationalLoginFailure(kind) {
+  const input = { email: kind === 'validation' ? 'invalid' : 'ana@example.com', password: 'password123' };
+  const user = { id: 'user-id', role: 'CLIENT', accountStatus: kind === 'suspended' ? 'SUSPENDED' : 'ACTIVE' };
+  let error;
+  try {
+    await loginUser(input, {
+      prisma: { user: {
+        findFirst: async () => user,
+        update: async () => { throw Object.assign(new Error('concurrent update'), { code: 'P2025' }); },
+        findUnique: async () => ({ accountStatus: 'SUSPENDED' }),
+      } },
+      comparePassword: async () => kind !== 'credentials',
+      signToken: () => 'test-token',
+    });
+  } catch (caught) { error = caught; }
+  assert.ok(error instanceof Error);
+  return { error, input };
+}
+
+function loginProblem(error, body) {
+  const res = { locals: {}, status(code) { this.statusCode = code; return this; },
+    type(value) { this.contentType = value; return this; }, json(value) { this.body = value; return this; },
+    set(name, value) { this.headers ??= {}; this.headers[name] = value; return this; } };
+  handleLoginError(error, { body }, res, () => assert.fail('Debe responder mediante el handler'));
+  return res;
+}
 
 async function setup(t, {
   status = 'ACTIVE', missing = false, secret = 'http-test-secret', fail = false,
-  registrationError, technicianError, updateError, transactionStartError, transactionCommitError,
+  registrationError, technicianError, queryError, updateError, transactionStartError, transactionCommitError,
 } = {}) {
   const writes = [];
   const user = { id: 'user-id', name: 'Ana', email: 'ana@example.com', role: 'CLIENT',
     accountStatus: status, technician: null, lastLoginAt: null, isTestUser: false,
     passwordHash: await bcrypt.hash('password123', 4) };
   const prisma = { user: {
-    findFirst: async () => { if (fail) throw new Error('sensitive database details'); return missing ? null : user; },
+    findFirst: async () => {
+      if (queryError) throw queryError;
+      if (fail) throw new Error('sensitive database details');
+      return missing ? null : user;
+    },
     update: async query => {
       if (updateError) throw updateError;
       writes.push(query);
@@ -130,6 +163,172 @@ test('HTTP errores internos y clave ausente no filtran detalles ni actualizan fe
     assert.ok(!JSON.stringify(body).includes('sensitive'));
     assert.equal(writes.length, 0);
   }
+});
+
+for (const environment of ['development', 'production']) {
+  for (const [label, properties, message] of [
+    ...[400, 401, 403].map(status => [`status ${status} sin type`, { status }]),
+    ['type desconocido', { status: 400, type: '/problems/unknown' }],
+    ['401 con type de validación', { status: 401, type: '/problems/validation-error' }],
+    ['403 con type de credenciales', { status: 403, type: '/problems/invalid-credentials' }],
+    ['validación con mensaje interno', { status: 400, type: '/problems/validation-error' }],
+    ['credenciales con mensaje interno', { status: 401, type: '/problems/invalid-credentials' }],
+    ['suspensión con mensaje interno', { status: 403, type: '/problems/account-suspended' }],
+    ['credenciales falsas con mensaje público exacto', { status: 401, type: '/problems/invalid-credentials' },
+      'El email o la contraseña son incorrectos.'],
+    ['suspensión falsa con mensaje público exacto', { status: 403, type: '/problems/account-suspended' },
+      'Tu cuenta está suspendida. Contactá al equipo de UrbanFix.'],
+    ['validación con errors internos', { status: 400, type: '/problems/validation-error',
+      errors: [{ field: 'email', detail: 'private-password-token-sql' }] }, 'Revisá los campos indicados.'],
+    ['validación ajena al payload', { status: 400, type: '/problems/validation-error',
+      errors: [{ field: 'email', detail: 'El email debe ser válido y estar en minúsculas.' }] }, 'Revisá los campos indicados.'],
+  ]) {
+    test(`HTTP login clasifica de forma segura ${label} en ${environment}`, async t => {
+      const previousEnvironment = process.env.NODE_ENV;
+      process.env.NODE_ENV = environment;
+      t.after(() => {
+        if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previousEnvironment;
+      });
+      const sensitive = 'private-password-token-sql';
+      const error = Object.assign(new Error(message ?? sensitive), properties, {
+        meta: { details: sensitive }, cause: new Error(sensitive),
+      });
+      error.stack = `Error: ${sensitive}\n    at private (${__filename}:1:1)`;
+      const logger = t.mock.method(console, 'error', () => {});
+      const { post, writes } = await setup(t, { queryError: error });
+      const response = await post({ email: 'ana@example.com', password: 'password123' });
+      assert.equal(response.status, 500);
+      assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
+      assert.equal(response.headers.get('www-authenticate'), null);
+      const body = await response.json();
+      assert.match(body.traceId, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/);
+      assert.deepEqual(body, { type: '/problems/internal-error', title: 'Error interno', status: 500,
+        detail: 'No pudimos completar la operación. Intentá nuevamente más tarde.', traceId: body.traceId });
+      assert.equal(logger.mock.callCount(), 1);
+      const serialized = logger.mock.calls[0].arguments[0];
+      assert.equal(JSON.parse(serialized).traceId, body.traceId);
+      for (const output of [JSON.stringify(body), serialized]) {
+        assert.ok(!output.includes(sensitive));
+        assert.ok(!output.includes(__filename));
+      }
+      assert.deepEqual(writes, []);
+    });
+  }
+}
+
+for (const environment of ['development', 'production']) {
+  for (const kind of ['validation', 'credentials', 'suspended', 'concurrent']) {
+    test(`login reconoce identidad ${kind} con mensaje interno distinto en ${environment}`, async t => {
+      const previousEnvironment = process.env.NODE_ENV;
+      process.env.NODE_ENV = environment;
+      t.after(() => {
+        if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previousEnvironment;
+      });
+      const logger = t.mock.method(console, 'error', () => {});
+      const { error, input } = await operationalLoginFailure(kind);
+      const expected = { type: error.type, status: error.status,
+        title: kind === 'validation' ? 'Datos inválidos' : kind === 'credentials' ? 'Credenciales incorrectas' : 'Cuenta suspendida',
+        detail: error.message, ...(kind === 'validation' && { errors: error.errors }) };
+      error.message = 'private-changed-internal-message';
+      const res = loginProblem(error, input);
+      assert.equal(res.statusCode, expected.status);
+      assert.equal(res.contentType, 'application/problem+json');
+      assert.deepEqual(res.body, expected);
+      if (kind === 'credentials') assert.equal(res.headers['WWW-Authenticate'], 'Bearer realm="urbanfix"');
+      assert.ok(!JSON.stringify(res.body).includes('private-'));
+      assert.equal(logger.mock.callCount(), 0);
+    });
+  }
+}
+
+for (const kind of ['validation', 'credentials', 'suspended', 'concurrent']) {
+  test(`login rechaza una copia con todas las propiedades públicas de ${kind}`, async t => {
+    const logger = t.mock.method(console, 'error', () => {});
+    const { error, input } = await operationalLoginFailure(kind);
+    const copy = Object.defineProperties(new Error(), Object.getOwnPropertyDescriptors(error));
+    const res = loginProblem(copy, input);
+    assert.equal(res.statusCode, 500);
+    assert.equal(res.body.type, '/problems/internal-error');
+    assert.equal(JSON.parse(logger.mock.calls[0].arguments[0]).traceId, res.body.traceId);
+  });
+}
+
+test('login exige coherencia con el productor y rechaza errors manipulados de una instancia real', async t => {
+  t.mock.method(console, 'error', () => {});
+  for (const [kind, changes] of [
+    ['credentials', { status: 403 }],
+    ['suspended', { type: '/problems/invalid-credentials' }],
+    ['validation', { status: 401, type: '/problems/invalid-credentials' }],
+    ['credentials', { status: 400, type: '/problems/validation-error' }],
+    ['validation', { errors: [{ field: 'email', detail: 'private-internal-detail' }] }],
+    ['validation', { errors: [{ field: 'email', detail: 'El formato de email es inválido.', meta: 'private-meta' }] }],
+  ]) {
+    const { error, input } = await operationalLoginFailure(kind);
+    Object.assign(error, changes);
+    const res = loginProblem(error, input);
+    assert.equal(res.statusCode, 500);
+    assert.equal(res.body.type, '/problems/internal-error');
+    assert.ok(!JSON.stringify(res.body).includes('private-'));
+  }
+});
+
+test('login no acepta detalles ni metadatos arbitrarios en errors aunque el body sea inválido', t => {
+  const logger = t.mock.method(console, 'error', () => {});
+  const sensitive = 'private-password-token-sql';
+  for (const errors of [
+    [{ field: 'email', detail: sensitive }],
+    [{ field: 'email', detail: 'El formato de email es inválido.', meta: sensitive }],
+  ]) {
+    const error = Object.assign(new Error('Revisá los campos indicados.'), {
+      status: 400, type: '/problems/validation-error', errors,
+    });
+    const res = { locals: {}, status(code) { this.statusCode = code; return this; },
+      type(value) { this.contentType = value; return this; }, json(body) { this.body = body; return this; } };
+    handleLoginError(error, { body: { email: 'invalid', password: 'password123' } }, res,
+      () => assert.fail('Debe responder con el 500 seguro'));
+    assert.equal(res.statusCode, 500);
+    assert.equal(res.contentType, 'application/problem+json');
+    const serialized = logger.mock.calls.at(-1).arguments[0];
+    assert.deepEqual(res.body, { type: '/problems/internal-error', title: 'Error interno', status: 500,
+      detail: 'No pudimos completar la operación. Intentá nuevamente más tarde.', traceId: JSON.parse(serialized).traceId });
+    assert.ok(!JSON.stringify(res.body).includes(sensitive));
+    assert.ok(!serialized.includes(sensitive));
+  }
+  assert.equal(logger.mock.callCount(), 2);
+});
+
+test('HTTP login conserva exactamente los detalles de validación legítimos sin valores rechazados', async t => {
+  const logger = t.mock.method(console, 'error', () => {});
+  const { post, writes } = await setup(t);
+  const response = await post({ email: 'INVALID_PRIVATE_EMAIL', password: '', extra: 'private-value' });
+  assert.equal(response.status, 400);
+  assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
+  assert.deepEqual(await response.json(), { type: '/problems/validation-error', title: 'Datos inválidos', status: 400,
+    detail: 'Revisá los campos indicados.', errors: [
+      { field: 'email', detail: 'El formato de email es inválido.' },
+      { field: 'password', detail: 'La contraseña es obligatoria.' },
+      { field: 'extra', detail: 'Campo no permitido.' },
+    ] });
+  assert.deepEqual(writes, []);
+  assert.equal(logger.mock.callCount(), 0);
+});
+
+test('HTTP login devuelve los mensajes específicos de email con el contrato de validación', async t => {
+  const { post, writes } = await setup(t);
+  for (const [email, detail] of [
+    [undefined, 'El email es obligatorio.'], ['', 'El email es obligatorio.'],
+    [123, 'El formato de email es inválido.'], ['INVALID', 'El formato de email es inválido.'],
+    ['Ana@example.com', 'El email debe enviarse únicamente en minúsculas.'],
+  ]) {
+    const response = await post({ ...(email !== undefined && { email }), password: 'password123' });
+    assert.equal(response.status, 400);
+    assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
+    assert.deepEqual(await response.json(), { type: '/problems/validation-error', title: 'Datos inválidos', status: 400,
+      detail: 'Revisá los campos indicados.', errors: [{ field: 'email', detail }] });
+  }
+  assert.deepEqual(writes, []);
 });
 
 test('HTTP login conserva el 500 contractual aunque falle el logger', async t => {
