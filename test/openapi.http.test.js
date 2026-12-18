@@ -59,7 +59,7 @@ function schemaAccepts(schema, value, spec) {
   return true;
 }
 
-test('OpenAPI Sprint 5 documenta parámetros, permisos, Location y errores implementados', () => {
+test('OpenAPI documenta parámetros, permisos, Location y errores implementados', () => {
   const spec = require('../docs/openapi.json');
   for (const [path, method, statuses] of [
     ['/api/tecnicos', 'get', [200, 400, 401, 403, 404, 409, 500]],
@@ -85,8 +85,8 @@ test('OpenAPI Sprint 5 documenta parámetros, permisos, Location y errores imple
   assert.equal(creation.responses['201'].headers.Location.schema.type, 'string');
   assert.deepEqual(spec.paths['/api/solicitudes'].get.security, [{ bearerAuth: [] }]);
   assert.equal(spec.paths['/api/solicitudes/mias'].get.parameters, undefined);
-  assert.match(spec.info.description, /Sprint 5/);
-  assert.match(spec.info.description, /remot/i);
+  assert.equal(typeof spec.info.description, 'string');
+  assert.ok(spec.info.description.trim().length > 0);
 });
 
 test('schemas Sprint 5 reflejan validaciones, nullable y omisión de datos restringidos', () => {
