@@ -154,6 +154,13 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
     try { await action(st); } catch (error) {
       failed = true;
       const code = ['ERR_ASSERTION', 'P2002', 'P2003', 'P2028', 'P2034', '55P03'].includes(error?.code) ? error.code : 'UNEXPECTED';
+      if (code === 'ERR_ASSERTION') {
+        const frame = error.stack?.split('\n').find(line => /^\s+at /.test(line) && /sprint5\.integration\.test\.js:\d+:\d+\)?$/.test(line));
+        const location = frame?.match(/sprint5\.integration\.test\.js:(\d+):(\d+)\)?$/);
+        console.error(JSON.stringify({ code, file: 'test/sprint5.integration.test.js',
+          line: location ? Number(location[1]) : undefined, column: location ? Number(location[2]) : undefined,
+          operator: ['strictEqual', 'deepStrictEqual', 'match', 'ok', 'rejects', 'throws'].includes(error.operator) ? error.operator : undefined }));
+      }
       if (/^(S6-02\.[BC]|S6-03|S6-04):/.test(name) && code === 'ERR_ASSERTION') {
         const numeric = value => typeof value === 'number' || (Array.isArray(value) && value.every(item => typeof item === 'number')) ? value : undefined;
         console.error(JSON.stringify({ checkpoint: name.slice(0,7), actual: numeric(error.actual), expected: numeric(error.expected) }));
@@ -426,26 +433,40 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
   await caseTest('S6-02.B: bloqueo de técnico revalida disponibilidad y captura el reloj después de esperar', async () => {
     const { createServiceOffer }=require('../src/services/solicitudes.service');
     const request=await writer.serviceRequest.create({data:requestData()});
+    const requestIds=[request.id],offerIds=[];
     let ready,release;const acquired=new Promise(resolve=>{ready=resolve;});const proceed=new Promise(resolve=>{release=resolve;});
     const blocker=writer.$transaction(async tx=>{
       await tx.$queryRaw`SELECT "id" FROM "Technician" WHERE "id"=${technicians[8].id}::uuid FOR UPDATE`;
       ready();await proceed;
       const acceptedAt=new Date();
       const active=await tx.serviceRequest.create({data:requestData({technicianId:technicians[8].id,status:'ACCEPTED',acceptedAt})});
-      await tx.serviceOffer.create({data:{...offerData(active,technicians[8],'ACCEPTED'),createdAt:acceptedAt,expiresAt:new Date(acceptedAt.getTime()+86400000)}});
+      requestIds.push(active.id);
+      const offer=await tx.serviceOffer.create({data:{...offerData(active,technicians[8],'ACCEPTED'),createdAt:acceptedAt,expiresAt:new Date(acceptedAt.getTime()+86400000)}});
+      offerIds.push(offer.id);
     },{timeout:10000});
-    await acquired;let clockCalls=0;
-    const attempt=createServiceOffer(request.id,{technicianId:technicians[8].id},clients[0].id,{prisma:writer,now:()=>{clockCalls++;return new Date();}})
-      .then(value=>({value}),error=>({error}));
-    let waiting=false;
+    let attempt;
     try {
-      for(let i=0;i<50;i++){
-        const [locks]=await observer.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%FROM "Technician"%'`;
-        if(locks.n>0){waiting=true;break;}await new Promise(resolve=>setTimeout(resolve,10));
-      }
-      assert.ok(waiting,'La operación debe esperar por el lock real');assert.equal(clockCalls,0);
-    } finally {release();await blocker;}
-    const result=await attempt;assert.equal(result.error?.type,'/problems/technician-unavailable');assert.equal(clockCalls,1);
+      await acquired;let clockCalls=0;
+      attempt=createServiceOffer(request.id,{technicianId:technicians[8].id},clients[0].id,{prisma:writer,now:()=>{clockCalls++;return new Date();}})
+        .then(value=>({value}),error=>({error}));
+      let waiting=false;
+      try {
+        for(let i=0;i<50;i++){
+          const [locks]=await observer.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%FROM "Technician"%'`;
+          if(locks.n>0){waiting=true;break;}await new Promise(resolve=>setTimeout(resolve,10));
+        }
+        assert.ok(waiting,'La operación debe esperar por el lock real');assert.equal(clockCalls,0);
+      } finally {release();await blocker;}
+      const result=await attempt;assert.equal(result.error?.type,'/problems/technician-unavailable');assert.equal(clockCalls,1);
+    } finally {
+      release();await Promise.allSettled([blocker,attempt]);
+      await writer.$transaction(async tx=>{
+        await tx.serviceOffer.deleteMany({where:{requestId:{in:requestIds}}});
+        await tx.serviceRequest.deleteMany({where:{id:{in:requestIds}}});
+      });
+      assert.equal(await observer.serviceOffer.count({where:{id:{in:offerIds}}}),0);
+      assert.equal(await observer.serviceRequest.count({where:{id:{in:requestIds}}}),0);
+    }
   });
 
   async function withAcceptanceFixtures(action) {
@@ -1022,60 +1043,106 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
 
   await caseTest('S6-01: offerExpiresAt, límites, privacidad y consultas sin escrituras', async () => {
     const { listOwnServiceRequests } = require('../src/services/solicitudes.service');
-    const before = await fingerprint();
-    const writesBeforeGets = writeCount;
-    const currentOffer = offers.find(offer => offer.requestId === pending.id);
-    const rows = await read('/solicitudes/mias');
-    assert.deepEqual(rows.map(row => row.id).sort(), requests.filter(row => row.clientId === clients[0].id).map(row => row.id).sort());
-    for (const row of rows) {
-      const source = requests.find(request => request.id === row.id);
-      const offerExpiresAt = row.id === pending.id ? currentOffer.expiresAt.toISOString() : null;
-      assert.deepEqual(row, {
-        id: source.id, category: source.category, description: source.description,
-        neighborhoodId: source.neighborhoodId, neighborhoodName: neighborhoods[0].name,
-        preferredTime: source.preferredTime, status: source.status, technicianId: source.technicianId,
-        technicianName: source.technicianId && source.acceptedAt ? 'S5 TECHNICIAN' : null,
-        createdAt: source.createdAt.toISOString(), acceptedAt: source.acceptedAt?.toISOString() ?? null,
-        offerExpiresAt,
+    const clients = Array.from({ length: 3 }, () => ({ id: randomUUID(), role: 'CLIENT' }));
+    const technicians = Array.from({ length: 2 }, () => ({ id: randomUUID(), userId: randomUUID(), approvalStatus: 'APPROVED' }));
+    const neighborhood = { id: randomUUID(), name: `S6-01 ${randomUUID()}`, comuna: 6 };
+    const users = [...clients, ...technicians.map(({ userId }) => ({ id: userId, role: 'TECHNICIAN' }))].map(user => ({
+      ...user, name: user.role === 'TECHNICIAN' ? 'S5 TECHNICIAN' : 'S6-01 CLIENT',
+      email: `s601-${user.id}@example.test`, phone: '+5491123456789', passwordHash: 's601-fixture',
+      accountStatus: 'ACTIVE', isTestUser: true,
+    }));
+    const makeRequest = (overrides = {}) => requestData({ clientId: clients[0].id, neighborhoodId: neighborhood.id, ...overrides });
+    const pending = makeRequest();
+    const accepted = makeRequest({ technicianId: technicians[0].id, status: 'ACCEPTED', acceptedAt: historical });
+    const inProgress = makeRequest({ clientId: clients[1].id, technicianId: technicians[1].id, status: 'IN_PROGRESS', acceptedAt: historical });
+    const completed = makeRequest({ technicianId: technicians[0].id, status: 'COMPLETED', acceptedAt: historical, completedAt: historical });
+    const cancelled = makeRequest({ technicianId: technicians[0].id, status: 'CANCELLED', acceptedAt: historical, cancelledAt: historical });
+    const unaccepted = makeRequest({ status: 'CANCELLED', cancelledAt: historical });
+    const expired = makeRequest(), rejected = makeRequest(), released = makeRequest();
+    const requests = [pending, accepted, inProgress, completed, cancelled, unaccepted, expired, rejected, released];
+    const offers = [offerData(pending, technicians[0], 'PENDING'), offerData(accepted, technicians[0], 'ACCEPTED'),
+      offerData(inProgress, technicians[1], 'ACCEPTED'), offerData(completed, technicians[0], 'ACCEPTED'),
+      offerData(cancelled, technicians[0], 'ACCEPTED'),
+      offerData(expired, technicians[0], 'PENDING', new Date('2026-11-21T12:00:00Z')),
+      offerData(rejected, technicians[0], 'REJECTED'), offerData(released, technicians[0], 'RELEASED')];
+    const requestIds = requests.map(row => row.id), offerIds = offers.map(row => row.id), userIds = users.map(row => row.id);
+    const technicianIds = technicians.map(row => row.id);
+    try {
+      await writer.$transaction(async tx => {
+        await tx.neighborhood.create({ data: neighborhood });
+        await tx.user.createMany({ data: users });
+        await tx.technician.createMany({ data: technicians });
+        await tx.serviceRequest.createMany({ data: requests });
+        await tx.serviceOffer.createMany({ data: offers });
       });
-      if (offerExpiresAt !== null) assert.match(offerExpiresAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
-    }
-    for (const offset of [-1, 0, 1]) {
-      let clockCalls = 0;
-      const instant = new Date(currentOffer.expiresAt.getTime() + offset);
-      const boundaryRows = await listOwnServiceRequests(clients[0].id, {
-        prisma: writer, now: () => { clockCalls++; return instant; },
+      const before = await fingerprint();
+      const writesBeforeGets = writeCount;
+      const currentOffer = offers.find(offer => offer.requestId === pending.id);
+      const rows = await read('/solicitudes/mias', { actor: clients[0] });
+      assert.deepEqual(rows.map(row => row.id).sort(), requests.filter(row => row.clientId === clients[0].id).map(row => row.id).sort());
+      for (const row of rows) {
+        const source = requests.find(request => request.id === row.id);
+        const offerExpiresAt = row.id === pending.id ? currentOffer.expiresAt.toISOString() : null;
+        assert.deepEqual(row, {
+          id: source.id, category: source.category, description: source.description,
+          neighborhoodId: source.neighborhoodId, neighborhoodName: neighborhood.name,
+          preferredTime: source.preferredTime, status: source.status, technicianId: source.technicianId,
+          technicianName: source.technicianId && source.acceptedAt ? 'S5 TECHNICIAN' : null,
+          createdAt: source.createdAt.toISOString(), acceptedAt: source.acceptedAt?.toISOString() ?? null,
+          offerExpiresAt,
+        });
+        if (offerExpiresAt !== null) assert.match(offerExpiresAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+      }
+      for (const offset of [-1, 0, 1]) {
+        let clockCalls = 0;
+        const instant = new Date(currentOffer.expiresAt.getTime() + offset);
+        const boundaryRows = await listOwnServiceRequests(clients[0].id, {
+          prisma: writer, now: () => { clockCalls++; return instant; },
+        });
+        assert.equal(clockCalls, 1);
+        for (const row of boundaryRows) {
+          assert.deepEqual(row.offerExpiresAt, row.id === pending.id && offset < 0 ? currentOffer.expiresAt : null);
+        }
+      }
+      const noOfferRows = await listOwnServiceRequests(clients[0].id, { prisma: writer, now: () => historical });
+      assert.equal(noOfferRows.find(row => row.id === unaccepted.id).offerExpiresAt, null);
+      for (const status of ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
+        for (const client of clients.slice(0, 2)) {
+          const stateRows = await listOwnServiceRequests(client.id, { prisma: writer, now: () => historical });
+          for (const row of stateRows.filter(item => item.status === status)) assert.equal(row.offerExpiresAt, null);
+        }
+      }
+      let start = queryCount;
+      await writer.neighborhood.count();
+      assert.ok(queryCount > start, 'El adapter debe emitir eventos reales de consulta');
+      const measurements = [];
+      for (const client of [clients[2], clients[1], clients[0]]) {
+        start = queryCount;
+        const result = await read('/solicitudes/mias', { actor: client });
+        measurements.push({ rows: result, count: queryCount - start });
+      }
+      assert.equal(measurements[0].rows.length, 0);
+      assert.equal(measurements[1].rows.length, 1);
+      assert.ok(measurements[2].rows.length > 1);
+      assert.ok(measurements.every(item => item.count > 0));
+      assert.equal(measurements[1].count, measurements[2].count, 'Las consultas SQL no deben crecer por solicitud');
+      assert.ok(measurements[0].count <= measurements[1].count);
+      assert.equal(writeCount, writesBeforeGets, 'Las lecturas S6-01 no deben emitir escrituras');
+      assert.equal(await fingerprint(), before, 'Las lecturas S6-01 deben preservar todos los registros');
+    } finally {
+      await writer.$transaction(async tx => {
+        await tx.serviceOffer.deleteMany({ where: { id: { in: offerIds } } });
+        await tx.serviceRequest.deleteMany({ where: { id: { in: requestIds } } });
+        await tx.technician.deleteMany({ where: { id: { in: technicianIds } } });
+        await tx.user.deleteMany({ where: { id: { in: userIds } } });
+        await tx.neighborhood.deleteMany({ where: { id: neighborhood.id } });
       });
-      assert.equal(clockCalls, 1);
-      for (const row of boundaryRows) {
-        assert.deepEqual(row.offerExpiresAt, row.id === pending.id && offset < 0 ? currentOffer.expiresAt : null);
-      }
+      assert.equal(await observer.serviceOffer.count({ where: { id: { in: offerIds } } }), 0);
+      assert.equal(await observer.serviceRequest.count({ where: { id: { in: requestIds } } }), 0);
+      assert.equal(await observer.technician.count({ where: { id: { in: technicianIds } } }), 0);
+      assert.equal(await observer.user.count({ where: { id: { in: userIds } } }), 0);
+      assert.equal(await observer.neighborhood.count({ where: { id: neighborhood.id } }), 0);
     }
-    const noOfferRows = await listOwnServiceRequests(clients[0].id, { prisma: writer, now: () => historical });
-    assert.equal(noOfferRows.find(row => row.id === unaccepted.id).offerExpiresAt, null);
-    for (const status of ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']) {
-      for (const client of clients.slice(0, 2)) {
-        const stateRows = await listOwnServiceRequests(client.id, { prisma: writer, now: () => historical });
-        for (const row of stateRows.filter(item => item.status === status)) assert.equal(row.offerExpiresAt, null);
-      }
-    }
-    let start = queryCount;
-    await writer.neighborhood.count();
-    assert.ok(queryCount > start, 'El adapter debe emitir eventos reales de consulta');
-    const measurements = [];
-    for (const client of [clients[2], clients[1], clients[0]]) {
-      start = queryCount;
-      const result = await read('/solicitudes/mias', { actor: client });
-      measurements.push({ rows: result, count: queryCount - start });
-    }
-    assert.equal(measurements[0].rows.length, 0);
-    assert.equal(measurements[1].rows.length, 1);
-    assert.ok(measurements[2].rows.length > 1);
-    assert.ok(measurements.every(item => item.count > 0));
-    assert.equal(measurements[1].count, measurements[2].count, 'Las consultas SQL no deben crecer por solicitud');
-    assert.ok(measurements[0].count <= measurements[1].count);
-    assert.equal(writeCount, writesBeforeGets, 'Las lecturas S6-01 no deben emitir escrituras');
-    assert.equal(await fingerprint(), before, 'Las lecturas S6-01 deben preservar todos los registros');
   });
 
   await caseTest('GET técnicos: elegibilidad, disponibilidad y exclusiones por solicitud', async () => {
@@ -1095,34 +1162,82 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
   });
 
   await caseTest('GET propios y detalle: titularidad, estados, ofertas y D-043 sin escrituras', async () => {
-    const before = await fingerprint();
-    const own = await read('/solicitudes/mias');
-    assert.deepEqual(own.map(row => row.id).sort(), requests.filter(row => row.clientId === clients[0].id).map(row => row.id).sort());
-    assert.deepEqual(await read('/solicitudes/mias', { actor: clients[2] }), []);
-    for (const row of own) assert.equal(Object.hasOwn(row, 'technicianPhone'), false);
-    for (const request of [pending, accepted, inProgress, completed, cancelled]) {
-      const owner = request.clientId === clients[0].id ? clients[0] : clients[1];
-      const clientDetail = await read(`/solicitudes/${request.id}`, { actor: owner });
-      assert.equal(Object.hasOwn(clientDetail, 'address'), false);
-      assert.equal(Object.hasOwn(clientDetail, 'clientPhone'), false);
-      assert.equal(Object.hasOwn(clientDetail, 'technicianPhone'), request.status !== 'PENDING');
-      const index = request === accepted ? 4 : request === inProgress ? 5 : 0;
-      const detail = await read(`/solicitudes/${request.id}`, { actor: techActor(index) });
-      const active = ['ACCEPTED', 'IN_PROGRESS'].includes(request.status);
-      assert.equal(Object.hasOwn(detail, 'address'), active);
-      assert.equal(Object.hasOwn(detail, 'clientPhone'), active);
-      assert.equal(Object.hasOwn(detail, 'technicianPhone'), false);
-      if (active) {
-        assert.equal(detail.address.floor, null);
-        assert.equal(detail.clientPhone, '+5491123456789');
+    const clients = Array.from({ length: 3 }, () => ({ id: randomUUID(), role: 'CLIENT' }));
+    const technicians = Array.from({ length: 3 }, () => ({ id: randomUUID(), userId: randomUUID(), approvalStatus: 'APPROVED' }));
+    const neighborhood = { id: randomUUID(), name: `S5 detalle ${randomUUID()}`, comuna: 6 };
+    const users = [...clients, ...technicians.map(({ userId }) => ({ id: userId, role: 'TECHNICIAN' }))].map(user => ({
+      ...user, name: `S5 detalle ${user.role}`, email: `s5-detail-${user.id}@example.test`,
+      phone: '+5491123456789', passwordHash: 's5-detail-fixture', accountStatus: 'ACTIVE', isTestUser: true,
+    }));
+    const makeRequest = (overrides = {}) => requestData({ clientId: clients[0].id, neighborhoodId: neighborhood.id, ...overrides });
+    const pending = makeRequest();
+    const accepted = makeRequest({ technicianId: technicians[1].id, status: 'ACCEPTED', acceptedAt: historical });
+    const inProgress = makeRequest({ clientId: clients[1].id, technicianId: technicians[2].id, status: 'IN_PROGRESS', acceptedAt: historical });
+    const completed = makeRequest({ technicianId: technicians[0].id, status: 'COMPLETED', acceptedAt: historical, completedAt: historical });
+    const cancelled = makeRequest({ technicianId: technicians[0].id, status: 'CANCELLED', acceptedAt: historical, cancelledAt: historical });
+    const unaccepted = makeRequest({ status: 'CANCELLED', cancelledAt: historical });
+    const expired = makeRequest(), rejected = makeRequest(), released = makeRequest();
+    const requests = [pending, accepted, inProgress, completed, cancelled, unaccepted, expired, rejected, released];
+    const offers = [offerData(pending, technicians[0], 'PENDING'), offerData(accepted, technicians[1], 'ACCEPTED'),
+      offerData(inProgress, technicians[2], 'ACCEPTED'), offerData(completed, technicians[0], 'ACCEPTED'),
+      offerData(cancelled, technicians[0], 'ACCEPTED'),
+      offerData(expired, technicians[0], 'PENDING', new Date('2026-11-21T12:00:00Z')),
+      offerData(rejected, technicians[0], 'REJECTED'), offerData(released, technicians[0], 'RELEASED')];
+    const requestIds = requests.map(row => row.id), offerIds = offers.map(row => row.id), userIds = users.map(row => row.id);
+    const technicianIds = technicians.map(row => row.id);
+    const techActor = index => ({ id: technicians[index].userId, role: 'TECHNICIAN' });
+    try {
+      await writer.$transaction(async tx => {
+        await tx.neighborhood.create({ data: neighborhood });
+        await tx.user.createMany({ data: users });
+        await tx.technician.createMany({ data: technicians });
+        await tx.serviceRequest.createMany({ data: requests });
+        await tx.serviceOffer.createMany({ data: offers });
+      });
+      const before = await fingerprint();
+      const writesBeforeGets = writeCount;
+      const own = await read('/solicitudes/mias', { actor: clients[0] });
+      assert.deepEqual(own.map(row => row.id).sort(), requests.filter(row => row.clientId === clients[0].id).map(row => row.id).sort());
+      assert.deepEqual(await read('/solicitudes/mias', { actor: clients[2] }), []);
+      for (const row of own) assert.equal(Object.hasOwn(row, 'technicianPhone'), false);
+      for (const request of [pending, accepted, inProgress, completed, cancelled]) {
+        const owner = request.clientId === clients[0].id ? clients[0] : clients[1];
+        const clientDetail = await read(`/solicitudes/${request.id}`, { actor: owner });
+        assert.equal(Object.hasOwn(clientDetail, 'address'), false);
+        assert.equal(Object.hasOwn(clientDetail, 'clientPhone'), false);
+        assert.equal(Object.hasOwn(clientDetail, 'technicianPhone'), request.status !== 'PENDING');
+        const index = request === accepted ? 1 : request === inProgress ? 2 : 0;
+        const detail = await read(`/solicitudes/${request.id}`, { actor: techActor(index) });
+        const active = ['ACCEPTED', 'IN_PROGRESS'].includes(request.status);
+        assert.equal(Object.hasOwn(detail, 'address'), active);
+        assert.equal(Object.hasOwn(detail, 'clientPhone'), active);
+        assert.equal(Object.hasOwn(detail, 'technicianPhone'), false);
+        if (active) {
+          assert.equal(detail.address.floor, null);
+          assert.equal(detail.clientPhone, '+5491123456789');
+        }
       }
+      const notFound = await read(`/solicitudes/${randomUUID()}`, { actor: clients[0] }, 404);
+      assert.deepEqual(await read(`/solicitudes/${pending.id}`, { actor: clients[1] }, 404), notFound);
+      for (const request of [expired, rejected, released]) {
+        assert.deepEqual(await read(`/solicitudes/${request.id}`, { actor: techActor(0) }, 404), notFound);
+      }
+      assert.equal(await fingerprint(), before);
+      assert.equal(writeCount, writesBeforeGets, 'Los GET propios y detalle no deben emitir escrituras');
+    } finally {
+      await writer.$transaction(async tx => {
+        await tx.serviceOffer.deleteMany({ where: { id: { in: offerIds } } });
+        await tx.serviceRequest.deleteMany({ where: { id: { in: requestIds } } });
+        await tx.technician.deleteMany({ where: { id: { in: technicianIds } } });
+        await tx.user.deleteMany({ where: { id: { in: userIds } } });
+        await tx.neighborhood.deleteMany({ where: { id: neighborhood.id } });
+      });
+      assert.equal(await observer.serviceOffer.count({ where: { id: { in: offerIds } } }), 0);
+      assert.equal(await observer.serviceRequest.count({ where: { id: { in: requestIds } } }), 0);
+      assert.equal(await observer.technician.count({ where: { id: { in: technicianIds } } }), 0);
+      assert.equal(await observer.user.count({ where: { id: { in: userIds } } }), 0);
+      assert.equal(await observer.neighborhood.count({ where: { id: neighborhood.id } }), 0);
     }
-    const notFound = await read(`/solicitudes/${randomUUID()}`, undefined, 404);
-    assert.deepEqual(await read(`/solicitudes/${pending.id}`, { actor: clients[1] }, 404), notFound);
-    for (const request of [expired, rejected, released]) {
-      assert.deepEqual(await read(`/solicitudes/${request.id}`, { actor: techActor(0) }, 404), notFound);
-    }
-    assert.equal(await fingerprint(), before);
   });
 
   await caseTest('autenticación, RBAC, validación y ausencia de escrituras en GET', async () => {
@@ -1147,20 +1262,61 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
   await caseTest('SQL real: límite exacto expiresAt sin persistir EXPIRED', async () => {
     const { searchEligibleTechnicians } = require('../src/services/tecnicos.service');
     const { getServiceRequestDetail } = require('../src/services/solicitudes.service');
-    const before = await fingerprint();
-    const boundary = offers.find(offer => offer.requestId === expired.id).expiresAt;
-    const actor = await writer.user.findUnique({ where: { id: technicians[0].userId },
-      select: { id: true, role: true, technician: { select: { id: true, approvalStatus: true } } } });
-    for (const offset of [-1, 0, 1]) {
-      const instant = new Date(boundary.getTime() + offset);
-      const rows = await searchEligibleTechnicians({ category: 'GAS', neighborhoodId: neighborhoods[0].id,
-        requestId: expired.id }, clients[0].id, { prisma: writer, now: instant });
-      assert.equal(rows.some(row => row.id === technicians[0].id), offset < 0);
-      const detail = () => getServiceRequestDetail(expired.id, actor, { prisma: writer, now: () => instant });
-      if (offset < 0) assert.equal((await detail()).id, expired.id);
-      else await assert.rejects(detail(), error => error.status === 404 && error.type === '/problems/not-found');
+    const client = { id: randomUUID(), role: 'CLIENT' };
+    const technician = { id: randomUUID(), userId: randomUUID(), approvalStatus: 'APPROVED' };
+    const neighborhood = { id: randomUUID(), name: `S5 vencimiento ${randomUUID()}`, comuna: 6 };
+    const users = [client, { id: technician.userId, role: 'TECHNICIAN' }].map(user => ({
+      ...user, name: `S5 vencimiento ${user.role}`, email: `s5-expiry-${user.id}@example.test`,
+      phone: '+5491123456789', passwordHash: 's5-expiry-fixture', accountStatus: 'ACTIVE', isTestUser: true,
+    }));
+    const request = requestData({ clientId: client.id, neighborhoodId: neighborhood.id });
+    const boundary = new Date('2026-11-21T12:00:00.000Z');
+    const offer = offerData(request, technician, 'PENDING', boundary);
+    const userIds = users.map(user => user.id);
+    try {
+      await writer.$transaction(async tx => {
+        await tx.neighborhood.create({ data: neighborhood });
+        await tx.user.createMany({ data: users });
+        await tx.technician.create({ data: technician });
+        await tx.technicianSpecialty.create({ data: { technicianId: technician.id, category: 'GAS', licenseNumber: 'S5-EXPIRY-FIXTURE' } });
+        await tx.technicianNeighborhood.create({ data: { technicianId: technician.id, neighborhoodId: neighborhood.id } });
+        await tx.serviceRequest.create({ data: request });
+        await tx.serviceOffer.create({ data: offer });
+      });
+      const before = await fingerprint();
+      const writesBeforeReads = writeCount;
+      const actor = await writer.user.findUnique({ where: { id: technician.userId },
+        select: { id: true, role: true, technician: { select: { id: true, approvalStatus: true } } } });
+      assert.equal((await observer.serviceOffer.findUnique({ where: { id: offer.id } })).status, 'PENDING');
+      for (const offset of [-1, 0, 1]) {
+        const instant = new Date(boundary.getTime() + offset);
+        const rows = await searchEligibleTechnicians({ category: 'GAS', neighborhoodId: neighborhood.id,
+          requestId: request.id }, client.id, { prisma: writer, now: instant });
+        assert.equal(rows.some(row => row.id === technician.id), offset < 0);
+        const detail = () => getServiceRequestDetail(request.id, actor, { prisma: writer, now: () => instant });
+        if (offset < 0) assert.equal((await detail()).id, request.id);
+        else await assert.rejects(detail(), error => error.status === 404 && error.type === '/problems/not-found');
+      }
+      assert.equal(await fingerprint(), before);
+      assert.equal(writeCount, writesBeforeReads, 'Las consultas del límite de vencimiento no deben emitir escrituras');
+    } finally {
+      await writer.$transaction(async tx => {
+        await tx.serviceOffer.deleteMany({ where: { id: offer.id } });
+        await tx.serviceRequest.deleteMany({ where: { id: request.id } });
+        await tx.technicianNeighborhood.deleteMany({ where: { technicianId: technician.id, neighborhoodId: neighborhood.id } });
+        await tx.technicianSpecialty.deleteMany({ where: { technicianId: technician.id, category: 'GAS' } });
+        await tx.technician.deleteMany({ where: { id: technician.id } });
+        await tx.user.deleteMany({ where: { id: { in: userIds } } });
+        await tx.neighborhood.deleteMany({ where: { id: neighborhood.id } });
+      });
+      assert.equal(await observer.serviceOffer.count({ where: { id: offer.id } }), 0);
+      assert.equal(await observer.serviceRequest.count({ where: { id: request.id } }), 0);
+      assert.equal(await observer.technicianNeighborhood.count({ where: { technicianId: technician.id } }), 0);
+      assert.equal(await observer.technicianSpecialty.count({ where: { technicianId: technician.id } }), 0);
+      assert.equal(await observer.technician.count({ where: { id: technician.id } }), 0);
+      assert.equal(await observer.user.count({ where: { id: { in: userIds } } }), 0);
+      assert.equal(await observer.neighborhood.count({ where: { id: neighborhood.id } }), 0);
     }
-    assert.equal(await fingerprint(), before);
   });
 
   await caseTest('SQL real: instrumentación activa y consultas acotadas para cardinalidades existentes', async () => {
