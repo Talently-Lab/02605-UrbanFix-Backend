@@ -4,6 +4,29 @@ const assert = require('node:assert/strict');
 const S5_DATABASE = 'urbanfix_s5_integration_test';
 const S5_USER = 'urbanfix_s5_integration';
 
+function isWriteQuery(query) {
+  const withoutRowLocks = query.replace(/\bFOR\s+(?:NO\s+KEY\s+)?UPDATE\b/gi, '');
+  return /\b(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP)\b/i.test(withoutRowLocks);
+}
+
+test('instrumentación SQL distingue bloqueos de escrituras, CTE y sentencias combinadas', () => {
+  for (const query of [
+    'SELECT * FROM "User"',
+    'SELECT * FROM "Technician" FOR UPDATE',
+    'SELECT * FROM "Technician" FOR\nNO KEY\nUPDATE SKIP LOCKED',
+    'SELECT * FROM "User" FOR SHARE',
+    'WITH locked AS (SELECT * FROM "User" FOR UPDATE) SELECT * FROM locked',
+  ]) assert.equal(isWriteQuery(query), false, query);
+  for (const query of [
+    'INSERT INTO "User" DEFAULT VALUES', 'UPDATE "User" SET name = $1',
+    'DELETE FROM "User" WHERE id = $1', 'MERGE INTO "User" USING source ON false',
+    'TRUNCATE "User"', 'CREATE TABLE fixture (id int)', 'ALTER TABLE fixture ADD name text', 'DROP TABLE fixture',
+    'WITH locked AS (SELECT * FROM "User" FOR UPDATE) UPDATE "User" SET name = $1',
+    'WITH changed AS (DELETE FROM "User" RETURNING id) SELECT * FROM changed',
+    'SELECT * FROM "User" FOR UPDATE; INSERT INTO "User" DEFAULT VALUES',
+  ]) assert.equal(isWriteQuery(query), true, query);
+});
+
 function validateS5Target(env) {
   const invalid = () => new Error('Destino o habilitación S5 no autorizado');
   const value = env.URBANFIX_S5_DATABASE_URL;
@@ -66,7 +89,7 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
   let writeCount = 0;
   writer.$on('query', event => {
     queryCount++;
-    if (/\b(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP)\b/i.test(event.query)) writeCount++;
+    if (isWriteQuery(event.query)) writeCount++;
   });
   const tables = ['user', 'technician', 'technicianSpecialty', 'neighborhood',
     'technicianNeighborhood', 'serviceRequest', 'serviceOffer'];
@@ -1576,7 +1599,7 @@ test('integración PostgreSQL S5 ofertas recibidas: contrato, aislamiento y cons
   let queryCount = 0;let writeCount = 0;
   writer.$on('query', event => {
     queryCount++;
-    if (/\b(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP)\b/i.test(event.query)) writeCount++;
+    if (isWriteQuery(event.query)) writeCount++;
   });
   const tables = ['user','technician','technicianSpecialty','neighborhood','technicianNeighborhood','serviceRequest','serviceOffer'];
   const secret = randomUUID();const clientId = randomUUID();const adminId = randomUUID();
