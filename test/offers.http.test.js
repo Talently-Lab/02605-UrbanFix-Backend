@@ -9,7 +9,7 @@ const secret = 'offers-http-local-fixture';
 async function setup(t, action, options = {}) {
   const actor = { id: action === 'ofertas' ? client : techUser, role: action === 'ofertas' ? 'CLIENT' : 'TECHNICIAN',
     accountStatus: 'ACTIVE', technician: { id: tech, approvalStatus: 'APPROVED' }, ...options.actor };
-  let transactions = 0;
+  let transactions = 0, writes = 0;
   const row = { id: request, clientId: client, technicianId: null, acceptedAt: null, status: 'PENDING', category: 'GAS', neighborhoodId: id(9), ...options.request };
   const prisma = { user: { findUnique: async () => actor }, $transaction: async callback => {
     transactions++;
@@ -19,22 +19,58 @@ async function setup(t, action, options = {}) {
         if (sql.includes('FROM "User"')) return [{ id: client, role: 'CLIENT', accountStatus: 'ACTIVE' }, { id: techUser, role: 'TECHNICIAN', accountStatus: 'ACTIVE' }];
         if (sql.includes('FROM "Technician"')) return [{ id: tech, userId: techUser, approvalStatus: 'APPROVED' }];
         if (sql.includes('FROM "ServiceRequest"')) return [row];
-        return action === 'ofertas' ? [] : [{ id: offer, requestId: request, technicianId: options.foreign ? id(10) : tech,
+        return action === 'ofertas' ? options.offers ?? [] : [{ id: offer, requestId: request, technicianId: options.foreign ? id(10) : tech,
           status: options.offerStatus || 'PENDING', expiresAt: new Date(Date.now()+3600000), acceptedAt: row.acceptedAt, unassignedAt: null }];
       },
       technician: { findUnique: async () => ({ id: tech, userId: techUser }), findFirst: async () => options.ineligible ? null : { id: tech, serviceRequests: options.active ? [{ id: id(20) }] : [] } },
-      serviceRequest: { findFirst: async () => options.missing ? null : row, update: async ({data}) => {Object.assign(row,data);return row;} },
-      serviceOffer: { create: async ({data}) => ({ id: offer, ...data }), update: async ({data}) => ({ id: offer, requestId: request, status: data.status }), updateMany: async () => ({count:0}) },
+      serviceRequest: { findFirst: async () => options.missing ? null : row, update: async ({data}) => {writes++;Object.assign(row,data);return row;} },
+      serviceOffer: { create: async ({data}) => {writes++;return { id: offer, ...data };}, update: async ({data}) => {writes++;return { id: offer, requestId: request, status: data.status };}, updateMany: async () => {writes++;return {count:0};} },
     });
   } };
   const server = createApp({ prisma, jwtSecret: secret }).listen(0,'127.0.0.1'); await once(server,'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
-  return { transactions: () => transactions, send: ({ token = jwt.sign({userId:actor.id,role:actor.role},secret,{expiresIn:3600}), body, raw, requestId=request } = {}) =>
+  return { transactions: () => transactions, writes: () => writes, send: ({ token = jwt.sign({userId:actor.id,role:actor.role},secret,{expiresIn:3600}), body, raw, requestId=request } = {}) =>
     fetch(`http://127.0.0.1:${server.address().port}/api/solicitudes/${requestId}/${action}`, {
       method:action === 'ofertas'?'POST':'PATCH', headers:{'Content-Type':'application/json',...(token!==null&&{Authorization:`Bearer ${token}`})},
       ...(raw!==undefined?{body:raw}:body!==undefined?{body:JSON.stringify(body)}:{}),
     }) };
 }
+for (const recipient of [tech, id(10)]) test(`HTTP reselección: oferta vigente para ${recipient} conserva el contrato y no escribe`, async t => {
+  const f = await setup(t, 'ofertas', { ineligible: true, active: true, offers: [
+    { id: offer, requestId: request, technicianId: recipient, status: 'PENDING', expiresAt: new Date(Date.now()+3600000) },
+    { id: id(11), requestId: request, technicianId: tech, status: 'REJECTED' },
+  ] });
+  const response = await f.send({ body: { technicianId: tech } });
+  assert.equal(response.status, 409);
+  assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
+  assert.deepEqual(await response.json(), { type: '/problems/active-offer-exists', title: 'Oferta vigente', status: 409,
+    detail: 'La solicitud ya tiene una oferta vigente.' });
+  assert.equal(f.writes(), 0);
+});
+for (const [status, offset] of [['REJECTED', 3600000], ['EXPIRED', 3600000], ['PENDING', -3600000]]) {
+  test(`HTTP reselección: ${status} excluye al candidato sin escrituras`, async t => {
+    const f = await setup(t, 'ofertas', { active: true, offers: [
+      { id: offer, requestId: request, technicianId: tech, status, expiresAt: new Date(Date.now()+offset) },
+    ] });
+    const response = await f.send({ body: { technicianId: tech.toUpperCase() } });
+    assert.equal(response.status, 409);
+    assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
+    assert.deepEqual(await response.json(), { type: '/problems/technician-excluded', title: 'Selección no permitida', status: 409,
+      detail: 'Ese técnico ya rechazó esta solicitud o dejó vencer su oferta. Elegí otro técnico.' });
+    assert.equal(f.writes(), 0);
+  });
+}
+test('HTTP reselección: perfil no elegible precede a exclusión y ocupación sin escrituras', async t => {
+  const f = await setup(t, 'ofertas', { ineligible: true, active: true, offers: [
+    { id: offer, requestId: request, technicianId: tech, status: 'REJECTED' },
+  ] });
+  const response = await f.send({ body: { technicianId: tech } });
+  assert.equal(response.status, 409);
+  assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
+  assert.deepEqual(await response.json(), { type: '/problems/technician-not-eligible', title: 'Técnico no elegible', status: 409,
+    detail: 'El técnico seleccionado ya no cumple los requisitos para recibir esta solicitud.' });
+  assert.equal(f.writes(), 0);
+});
 for (const action of ['ofertas','rechazar','aceptar']) {
   test(`HTTP ${action}: contrato exacto sin datos privados`, async t => {
     const f=await setup(t,action);const response=await f.send({...(action==='ofertas'&&{body:{technicianId:tech}})});

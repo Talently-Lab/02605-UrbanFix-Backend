@@ -338,6 +338,14 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
     assert.equal(selected.requestId, request.id); assert.equal(selected.status, 'PENDING');
     assert.equal(Date.parse(selected.expiresAt) - Date.parse(selected.createdAt), 86400000);
     assert.equal((await observer.serviceOffer.findUnique({ where: { id: released.id } })).status, 'RELEASED');
+    const beforeRepeat = await fingerprint(), writesBeforeRepeat = writeCount;
+    for (const technician of [technicians[8], technicians[0]]) {
+      const conflict = await read(`/solicitudes/${request.id}/ofertas`, { method: 'POST', body: { technicianId: technician.id } }, 409);
+      assert.deepEqual(conflict, { type: '/problems/active-offer-exists', title: 'Oferta vigente', status: 409,
+        detail: 'La solicitud ya tiene una oferta vigente.' });
+    }
+    assert.equal(writeCount, writesBeforeRepeat);
+    assert.equal(await fingerprint(), beforeRepeat);
     const rejected = await read(`/solicitudes/${request.id}/rechazar`, { method: 'PATCH', actor: techActor(8) });
     assert.deepEqual(rejected, { requestId: request.id, offerId: selected.id, status: 'REJECTED' });
     const next = await read(`/solicitudes/${request.id}/ofertas`, { method: 'POST', body: { technicianId: technicians[0].id } }, 201);
@@ -353,9 +361,11 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
     for (const state of ['REJECTED','EXPIRED','PENDING']) {
       const request = await writer.serviceRequest.create({ data: requestData() });
       await writer.serviceOffer.create({ data: offerData(request, technicians[8], state, new Date('2026-11-21T12:00:00Z')) });
-      const before = await fingerprint();
+      const before = await fingerprint(), writesBefore = writeCount;
       const result = await read(`/solicitudes/${request.id}/ofertas`, { method: 'POST', body: { technicianId: technicians[8].id.toUpperCase() } }, 409);
-      assert.equal(result.type, '/problems/technician-not-eligible'); assert.equal(await fingerprint(), before);
+      assert.deepEqual(result, { type: '/problems/technician-excluded', title: 'Selección no permitida', status: 409,
+        detail: 'Ese técnico ya rechazó esta solicitud o dejó vencer su oferta. Elegí otro técnico.' });
+      assert.equal(writeCount, writesBefore); assert.equal(await fingerprint(), before);
     }
     for (const index of [1,2,3,4,6,7]) {
       const request = await writer.serviceRequest.create({ data: requestData() }); const before = await fingerprint();
@@ -367,7 +377,8 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
       const offer = await writer.serviceOffer.create({ data: offerData(request, technicians[0], 'PENDING', new Date('2026-11-21T12:00:00Z')) });
       const before = await fingerprint(); let clockCalls = 0;
       const options = { prisma: writer, now: () => { clockCalls++; return new Date(offer.expiresAt.getTime() + offset); } };
-      if (offset < 0) await assert.rejects(createServiceOffer(request.id, { technicianId: technicians[8].id }, clients[0].id, options), error => error.status === 409);
+      if (offset < 0) await assert.rejects(createServiceOffer(request.id, { technicianId: technicians[8].id }, clients[0].id, options),
+        error => error.status === 409 && error.type === '/problems/active-offer-exists');
       else {
         const created = await createServiceOffer(request.id, { technicianId: technicians[8].id }, clients[0].id, options);
         assert.equal(created.createdAt.getTime(), offer.expiresAt.getTime() + offset);
@@ -386,6 +397,9 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
     let request = await writer.serviceRequest.create({ data: requestData() });
     const responses = await Promise.all([0,8].map(index => send(`/solicitudes/${request.id}/ofertas`, { method:'POST',body:{technicianId:technicians[index].id} })));
     assert.deepEqual(responses.map(r => r.status).sort(), [201,409]);
+    assert.deepEqual(await responses.find(response => response.status === 409).json(), {
+      type: '/problems/active-offer-exists', title: 'Oferta vigente', status: 409, detail: 'La solicitud ya tiene una oferta vigente.',
+    });
     assert.equal(await observer.serviceOffer.count({ where:{requestId:request.id,status:'PENDING'} }),1);
     request = await writer.serviceRequest.create({ data: requestData() });
     const offer = await writer.serviceOffer.create({ data: offerData(request,technicians[8],'PENDING') });

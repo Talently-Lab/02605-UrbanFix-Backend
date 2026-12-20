@@ -225,16 +225,19 @@ async function createServiceOffer(id, input, clientId, { prisma, now = () => new
       throw requestError(409, 'invalid-state', 'El estado actual de la solicitud no permite realizar esta acción.');
     }
     if (offers.some(offer => offer.status === 'PENDING' && offer.expiresAt > instant)) {
-      throw requestError(409, 'offer-not-available', 'La oferta ya no está disponible para esta operación.');
+      throw requestError(409, 'active-offer-exists', 'La solicitud ya tiene una oferta vigente.');
     }
     const technician = await databaseOperation(databaseDiagnostics, 'Technician', 'findFirst', () =>
       tx.technician.findFirst({
         where: { id: technicianId, ...technicianProfileEligibilityWhere(request) },
         select: { id: true, serviceRequests: { where: { status: { in: ['ACCEPTED', 'IN_PROGRESS'] } }, select: { id: true }, take: 1 } },
       }));
-    if (!technician || offers.some(offer => offer.technicianId.toLowerCase() === technicianId.toLowerCase() &&
-      (['REJECTED', 'EXPIRED'].includes(offer.status) || (offer.status === 'PENDING' && offer.expiresAt <= instant)))) {
+    if (!technician) {
       throw requestError(409, 'technician-not-eligible', 'El técnico seleccionado ya no cumple los requisitos para recibir esta solicitud.');
+    }
+    if (offers.some(offer => offer.technicianId.toLowerCase() === technicianId.toLowerCase() &&
+      (['REJECTED', 'EXPIRED'].includes(offer.status) || (offer.status === 'PENDING' && offer.expiresAt <= instant)))) {
+      throw requestError(409, 'technician-excluded', 'Ese técnico ya rechazó esta solicitud o dejó vencer su oferta. Elegí otro técnico.');
     }
     if (technician.serviceRequests.length) throw requestError(409, 'technician-unavailable', 'El técnico ya tiene un trabajo activo.');
     if (offers.some(offer => offer.status === 'PENDING' && offer.expiresAt <= instant)) {
