@@ -15,7 +15,7 @@ Permisos mínimos del MVP según RN-016. Cada Sí requiere cuenta activa y las c
 | Crear solicitud y oferta inicial (C)            |   Sí    |   No    |  No   | Solicitud propia; técnico aprobado y disponible; servicio y barrio coinciden.                                                                                                                                                 |
 | Consultar solicitudes propias (R)               |   Sí    |   No    |  No   | Solo el cliente titular.                                                                                                                                                                                                      |
 | Buscar y elegir técnico (R/C)                   |   Sí    |   No    |  No   | Aprobado y disponible. Con requestId, filtros coinciden con la solicitud propia. La búsqueda no devuelve el nombre ni el teléfono del técnico (RN-015 y RN-032).                                                              |
-| Elegir otro técnico (C)                         |   Sí    |   No    |  No   | Solicitud propia PENDING, sin asignación ni oferta vigente. Aplicar RN-008 y D-050: RELEASED permite reselección si el técnico sigue siendo elegible y disponible, sin levantar exclusiones por rechazo o vencimiento previo. |
+| Elegir otro técnico (C)                         |   Sí    |   No    |  No   | Solicitud propia PENDING, sin asignación ni oferta vigente. Aplicar RN-008, D-050 y D-054: RELEASED permite reselección si el técnico sigue siendo elegible y disponible, sin levantar exclusiones por rechazo, vencimiento previo o asignación retirada por suspensión. |
 | Consultar oferta o trabajo (R)                  |   No    |   Sí    |  No   | Aprobado; destinatario de oferta vigente o técnico asignado.                                                                                                                                                                  |
 | Aceptar oferta (U)                              |   No    |   Sí    |  No   | Destinatario aprobado; oferta vigente y sin otro trabajo activo. D-029.                                                                                                                                                       |
 | Rechazar oferta (U)                             |   No    |   Sí    |  No   | Destinatario aprobado; oferta vigente y sin trabajo activo, según RN-016.                                                                                                                                                     |
@@ -37,7 +37,7 @@ D-029.
 
 Al aceptar una oferta, se liberan inmediatamente las demás ofertas pendientes y vigentes del técnico. Sus solicitudes quedan PENDING, sin técnico asignado. Las ofertas liberadas se registran como RELEASED y las ya vencidas como EXPIRED.
 
-RN-008. Si el técnico rechaza una solicitud o pasan 24 horas sin respuesta, queda excluido de esa solicitud, pero puede recibir otras. La solicitud vuelve a estar disponible sin técnico asignado. El motivo se conserva por separado mediante REJECTED o EXPIRED. D-050. RELEASED permite volver a seleccionar al técnico si es elegible y está disponible, siempre que no exista exclusión previa por rechazo o vencimiento.
+RN-008. Si el técnico rechaza una solicitud o pasan 24 horas sin respuesta, queda excluido de esa solicitud, pero puede recibir otras. La solicitud vuelve a estar disponible sin técnico asignado. El motivo se conserva por separado mediante REJECTED o EXPIRED. D-050. RELEASED permite volver a seleccionar al técnico si es elegible y está disponible, siempre que no exista exclusión previa por RN-008 o D-054.
 
 D-041. Al suspender un técnico con solicitud ACCEPTED, esta vuelve a PENDING sin técnico asignado. Si está IN_PROGRESS, Admin debe confirmar la cancelación. Esta regla de suspensión es independiente de D-029.
 
@@ -69,9 +69,9 @@ S6-04 resolvió el acceso a description: ADMIN recibe el texto íntegro. Se excl
 
 S6-04 resolvió la confirmación de D-041/D-052: body opcional con confirmInProgressCancellation booleano estricto. Con IN_PROGRESS, ausencia o false producen 409 sin efectos; true cancela los trabajos afectados y suspende atómicamente. S6-02.A resolvió la conservación histórica mediante la primera aceptación de ServiceRequest y acceptedAt/unassignedAt internos de ServiceOffer. Solo CLIENT y TECHNICIAN pueden ser suspendidos o reactivados; ADMIN no es administrable por estos endpoints.
 
-**Decisión funcional pendiente:**
+**Decisión funcional resuelta (D-054):**
 
-Permanece pendiente de PM si el mismo técnico puede volver a seleccionarse después de una retirada D-041. No se incorpora una exclusión nueva ni se certifica ese escenario.
+D-054. El técnico cuya asignación fue retirada por suspensión queda excluido de esa solicitud incluso después de reactivar su cuenta. La oferta histórica conserva ACCEPTED y unassignedAt no nulo. La búsqueda con requestId lo omite y la reoferta devuelve HTTP 409 /problems/technician-excluded. Puede recibir otras solicitudes; D-050 sigue permitiendo reseleccionar ofertas RELEASED cuando no exista exclusión por RN-008 o D-054.
 
 ## Correspondencia con el embudo de adquisición
 

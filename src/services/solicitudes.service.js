@@ -239,6 +239,10 @@ async function createServiceOffer(id, input, clientId, { prisma, now = () => new
       (['REJECTED', 'EXPIRED'].includes(offer.status) || (offer.status === 'PENDING' && offer.expiresAt <= instant)))) {
       throw requestError(409, 'technician-excluded', 'Ese técnico ya rechazó esta solicitud o dejó vencer su oferta. Elegí otro técnico.');
     }
+    if (offers.some(offer => offer.technicianId.toLowerCase() === technicianId.toLowerCase() &&
+      offer.status === 'ACCEPTED' && offer.unassignedAt != null)) {
+      throw requestError(409, 'technician-excluded', 'Ese técnico fue desasignado de esta solicitud por suspensión. Elegí otro técnico.');
+    }
     if (technician.serviceRequests.length) throw requestError(409, 'technician-unavailable', 'El técnico ya tiene un trabajo activo.');
     if (offers.some(offer => offer.status === 'PENDING' && offer.expiresAt <= instant)) {
       await databaseOperation(databaseDiagnostics, 'ServiceOffer', 'updateMany', () => tx.serviceOffer.updateMany({

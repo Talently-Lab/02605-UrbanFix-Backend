@@ -110,7 +110,7 @@ ServiceRequest.acceptedAt conserva la primera aceptación histórica y nunca se 
 
 La oferta retirada conserva ACCEPTED y sus timestamps. Una nueva selección crea otra oferta. ServiceRequest.technicianId identifica la asignación vigente, mientras que las ofertas aceptadas permiten atribuir cada aceptación histórica a su técnico. ACCEPTED, REJECTED y EXPIRED conservan sus resultados históricos. Los dos nuevos campos son internos y no amplían las respuestas de API.
 
-El modelo conserva el historial requerido por la suspensión, aceptación, rechazo y reselección implementadas; sus condiciones se describen en el [contrato API](api-contract.md). La aplicación de la migración y su verificación requieren autorización y comprobación del entorno de destino. Sigue pendiente de definición del PM si el mismo técnico puede volver a seleccionarse tras una retirada D-041.
+El modelo conserva el historial requerido por la suspensión, aceptación, rechazo y reselección implementadas; sus condiciones se describen en el [contrato API](api-contract.md). La aplicación de la migración y su verificación requieren autorización y comprobación del entorno de destino. D-054 excluye de la misma solicitud al técnico cuya asignación fue retirada por suspensión, incluso después de reactivarlo. Se identifica por ServiceOffer.status ACCEPTED y unassignedAt no nulo, sin modificar el historial ni agregar campos.
 
 D-049. Al suspender al técnico, sus ofertas pendientes y vigentes pasan a RELEASED y las ya vencidas a EXPIRED. Las solicitudes correspondientes quedan PENDING y sin asignación.
 
@@ -142,7 +142,7 @@ PostgreSQL agrega los índices únicos parciales documentados en Migraciones.
 
 Crear la solicitud y su oferta inicial forma una sola transacción.
 
-La reoferta verifica titularidad, elegibilidad y vigencia; registra EXPIRED si la oferta anterior venció y todavía figura PENDING. D-050. Una oferta RELEASED permite volver a seleccionar al técnico si es elegible y está disponible; se mantiene la exclusión por rechazo o vencimiento previo (RN-008).
+La reoferta verifica titularidad, elegibilidad y vigencia; registra EXPIRED si la oferta anterior venció y todavía figura PENDING. D-050. Una oferta RELEASED permite volver a seleccionar al técnico si es elegible y está disponible; se mantienen las exclusiones por rechazo o vencimiento previo (RN-008) y por asignación retirada por suspensión (D-054).
 
 La aceptación verifica estado, vigencia y disponibilidad, asigna el trabajo y libera las demás ofertas vigentes en una transacción.
 

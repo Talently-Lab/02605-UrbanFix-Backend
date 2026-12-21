@@ -578,7 +578,7 @@ La búsqueda no devuelve el nombre ni el teléfono del técnico. Conforme a RN-0
 
 Solo aparecen técnicos aprobados, con cuenta activa, que coinciden con el servicio y el barrio y no tienen trabajos ACCEPTED o IN_PROGRESS.
 
-Con requestId, también se excluyen quienes rechazaron esa solicitud o dejaron vencer su oferta (RN-008). D-050. Una oferta RELEASED no impide volver a seleccionar al técnico si cumple los requisitos de elegibilidad y disponibilidad; se mantiene la exclusión por rechazo o vencimiento previo. El horario preferido no interviene en la búsqueda.
+Con requestId, también se excluyen quienes rechazaron esa solicitud o dejaron vencer su oferta (RN-008). D-054. Se excluye al técnico cuya asignación anterior en esa solicitud fue retirada por suspensión, incluso después de reactivar su cuenta; el historial se identifica por una oferta ACCEPTED con unassignedAt no nulo. D-050. Una oferta RELEASED no impide volver a seleccionar al técnico si cumple los requisitos de elegibilidad y disponibilidad; se mantienen las exclusiones por rechazo, vencimiento previo o D-054. El horario preferido no interviene en la búsqueda.
 
 ### BLOQUE 9A — CREACIÓN DE SOLICITUD
 
@@ -872,7 +872,7 @@ El técnico debe estar aprobado, tener cuenta activa, estar disponible y coincid
 
 id, requestId y technicianId son UUID. status es ServiceOfferStatus. createdAt y expiresAt son Fecha.
 
-REJECTED y EXPIRED excluyen al técnico de esa solicitud según RN-008. RELEASED no representa un rechazo ni un vencimiento. D-050. El cliente puede volver a seleccionar al técnico cuya oferta fue liberada si cumple los requisitos de elegibilidad y disponibilidad y no está excluido por rechazo o vencimiento previo.
+REJECTED y EXPIRED excluyen al técnico de esa solicitud según RN-008. D-054 también excluye al técnico con una oferta ACCEPTED cuya asignación fue retirada por suspensión (unassignedAt no nulo), incluso tras su reactivación. RELEASED no representa un rechazo, un vencimiento ni una asignación retirada. D-050. El cliente puede volver a seleccionar al técnico cuya oferta fue liberada si cumple los requisitos de elegibilidad y disponibilidad y no está excluido por RN-008 o D-054.
 
 La creación se realiza bajo control de concurrencia. Dos envíos simultáneos no pueden generar dos ofertas pendientes para la misma solicitud.
 
@@ -880,7 +880,7 @@ Un reintento mientras ya existe una oferta vigente devuelve conflicto.
 
 S6-02.B implementa esta operación. Usa el orden de bloqueos cuentas, técnico, solicitud y ofertas; toma un único instante después de adquirirlos y revalida las condiciones dentro de la transacción. Los vencimientos almacenados se materializan únicamente si la creación de la nueva oferta se confirma. Un conflicto no deja cambios parciales ni modifica el historial de aceptación de la solicitud.
 
-La decisión sobre volver a seleccionar al mismo técnico cuya asignación fue retirada por D-041 sigue pendiente de PM. No se añade una exclusión por suspensión a RN-008 ni se certifica ese escenario; el flujo administrativo que produce la retirada no forma parte de S6-02.B.
+D-054. El intento de volver a seleccionar al técnico cuya asignación fue retirada por suspensión devuelve HTTP 409 con type /problems/technician-excluded y detail «Ese técnico fue desasignado de esta solicitud por suspensión. Elegí otro técnico.». Se conservan las validaciones y la precedencia de errores existentes; no se crea una oferta ni se modifica el historial al rechazar la operación.
 
 ### BLOQUE 14 — ACEPTACIÓN DE OFERTA
 
@@ -927,7 +927,7 @@ S6-02.C implementa la aceptación y la liberación en una única transacción. R
 
 La respuesta conserva el contrato existente: acceptedAt corresponde a la primera aceptación histórica de ServiceRequest. Solo se completa cuando era null. La aceptación de cada oferta se registra internamente en ServiceOffer.acceptedAt, con unassignedAt nulo para la nueva asignación. El reintento exitoso exige solicitud todavía ACCEPTED, técnico asignado coincidente y oferta ACCEPTED no retirada; no vuelve a asignar, cambiar timestamps ni liberar ofertas. IN_PROGRESS, COMPLETED y CANCELLED devuelven conflicto. Las solicitudes relacionadas con las ofertas liberadas no se actualizan.
 
-La aceptación sucesiva por otro técnico preserva la oferta aceptada y retirada anterior. Esta compatibilidad técnica no define la reselección del mismo técnico tras D-041, que continúa pendiente de PM.
+La aceptación sucesiva por otro técnico preserva la oferta aceptada y retirada anterior. D-054 impide volver a seleccionar al técnico retirado por suspensión para esa misma solicitud, incluso después de reactivarlo.
 
 ### BLOQUE 15 — RECHAZO DE OFERTA
 
@@ -1388,7 +1388,7 @@ S6-04 conserva ServiceRequest.acceptedAt como primera aceptación histórica. Al
 
 Las escrituras administrativas revalidan ADMIN ACTIVE dentro de la transacción. Se bloquean las cuentas relacionadas en orden por ID, luego técnicos, solicitudes y ofertas en el mismo orden determinista. La suspensión comprueba nuevamente su conjunto de participantes después de bloquear las cuentas: si apareció una cuenta no bloqueada, devuelve 409 sin efectos en vez de adquirir locks fuera del protocolo. Se captura un único instante después de todos los locks y se utilizan actualizaciones agrupadas. Los reintentos válidos no escriben ni vuelven a aplicar los efectos. No se amplían índices, schema ni privilegios de PostgreSQL.
 
-La reselección del mismo técnico después de una retirada D-041 continúa pendiente de PM. No se agrega una exclusión ni se certifica ese escenario. La suspensión y la reactivación implementadas no resuelven esa decisión.
+D-054. La retirada de una asignación por suspensión excluye al técnico de esa solicitud, incluso después de reactivarlo. GET /api/tecnicos con requestId omite al técnico y POST /api/solicitudes/:id/ofertas rechaza su reselección con HTTP 409 /problems/technician-excluded. La reactivación no elimina la exclusión; no impide recibir otras solicitudes. D-050 conserva la reselección de ofertas RELEASED cuando no existe otra exclusión.
 
 ### BLOQUE 26 — REACTIVACIÓN DE CUENTA
 
@@ -1867,4 +1867,4 @@ Todas las operaciones pueden devolver HTTP 500 ante una falla inesperada.
 
 Las decisiones aprobadas sobre `description` íntegro para ADMIN y `confirmInProgressCancellation` están incorporadas en las operaciones administrativas y en el manejo de errores. No constituyen decisiones pendientes.
 
-D-041: PM debe definir si el técnico cuya asignación fue retirada por suspensión puede volver a ser seleccionado para esa misma solicitud después de reactivarse. No extender automáticamente RN-008 a ese caso. La representación histórica ya se resolvió en S6-02.A mediante ServiceRequest.acceptedAt como primera aceptación, ServiceOffer.acceptedAt y ServiceOffer.unassignedAt internos, conservando estados y relaciones; no se agregan campos públicos.
+D-054 resuelve la reselección tras una retirada D-041: el técnico queda excluido de esa solicitud incluso después de reactivarlo. No constituye una decisión pendiente. Se conserva la representación histórica mediante ServiceRequest.acceptedAt como primera aceptación y ServiceOffer.acceptedAt/unassignedAt internos, sin agregar campos públicos ni cambiar estados o relaciones.

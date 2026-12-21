@@ -55,6 +55,7 @@ async function searchEligibleTechnicians(filters, clientId, { prisma, now = new 
             OR: [
               { status: { in: ['REJECTED', 'EXPIRED'] } },
               { status: 'PENDING', expiresAt: { lte: now } },
+              { status: 'ACCEPTED', unassignedAt: { not: null } },
             ],
           },
         },

@@ -3,7 +3,7 @@
   "info": {
     "title": "UrbanFix Backend API",
     "version": "1.0.0",
-    "description": "Especificación de las operaciones implementadas del Backend: autenticación, perfiles, catálogos, búsqueda de técnicos, solicitudes, ofertas dirigidas, aceptación, rechazo, reselección, ciclo de vida y moderación administrativa. No incluye las métricas ni la telemetría planificadas. Números y ejemplos son ficticios. La disponibilidad en QA debe contrastarse con el commit desplegado y el esquema aplicado. Permanece pendiente de definición funcional D-041 la reselección del mismo técnico después de una retirada por suspensión."
+    "description": "Especificación de las operaciones implementadas del Backend: autenticación, perfiles, catálogos, búsqueda de técnicos, solicitudes, ofertas dirigidas, aceptación, rechazo, reselección, ciclo de vida y moderación administrativa. No incluye las métricas ni la telemetría planificadas. Números y ejemplos son ficticios. La disponibilidad en QA debe contrastarse con el commit desplegado y el esquema aplicado. D-054 excluye de la misma solicitud al técnico cuya asignación fue retirada por suspensión, incluso después de reactivarlo."
   },
   "servers": [
     {
@@ -573,7 +573,7 @@
         ],
         "operationId": "searchEligibleTechnicians",
         "summary": "Buscar técnicos elegibles",
-        "description": "Solo CLIENT ACTIVE. Técnicos APPROVED y ACTIVE, con categoría y barrio coincidentes, sin trabajos ACCEPTED o IN_PROGRESS. requestId exige solicitud propia PENDING y filtros coincidentes; excluye REJECTED, EXPIRED y PENDING con expiresAt alcanzado de esa solicitud. RELEASED por sí solo no excluye. preferredTime no interviene. Sin paginación ni orden definidos. Devuelve [] si no hay coincidencias; nunca nombre ni teléfono.",
+        "description": "Solo CLIENT ACTIVE. Técnicos APPROVED y ACTIVE, con categoría y barrio coincidentes, sin trabajos ACCEPTED o IN_PROGRESS. requestId exige solicitud propia PENDING y filtros coincidentes; excluye REJECTED, EXPIRED y PENDING con expiresAt alcanzado de esa solicitud. D-054 también excluye ACCEPTED con unassignedAt no nulo por retirada de asignación tras suspensión, incluso después de reactivar al técnico. RELEASED por sí solo no excluye (D-050). preferredTime no interviene. Sin paginación ni orden definidos. Devuelve [] si no hay coincidencias; nunca nombre ni teléfono.",
         "security": [
           {
             "bearerAuth": []
@@ -1208,7 +1208,7 @@
         ],
         "operationId": "createServiceOffer",
         "summary": "Seleccionar otro tecnico",
-        "description": "CLIENT ACTIVE titular. Solicitud PENDING sin asignacion ni oferta vigente. Revalida elegibilidad y disponibilidad bajo locks. RN-008 excluye rechazo o vencimiento; D-050 permite RELEASED. Expira ofertas PENDING vencidas solo dentro de una operacion exitosa y crea una oferta nueva de 24 horas. Repetir mientras existe oferta vigente devuelve 409. La exclusion por retirada D-041 sigue pendiente de PM.",
+        "description": "CLIENT ACTIVE titular. Solicitud PENDING sin asignacion ni oferta vigente. Revalida elegibilidad y disponibilidad bajo locks. RN-008 excluye rechazo o vencimiento; D-050 permite RELEASED si no existe otra exclusion. D-054 excluye al tecnico con una oferta ACCEPTED y unassignedAt no nulo en esa solicitud, incluso despues de reactivarlo: HTTP 409 technician-excluded sin escrituras. Expira ofertas PENDING vencidas solo dentro de una operacion exitosa y crea una oferta nueva de 24 horas. Repetir mientras existe oferta vigente devuelve 409.",
         "security": [
           {
             "bearerAuth": []
@@ -1528,7 +1528,7 @@
         ],
         "operationId": "acceptServiceOffer",
         "summary": "Aceptar oferta dirigida y liberar las demas ofertas pendientes del tecnico",
-        "description": "TECHNICIAN ACTIVE APPROVED destinatario, elegible y sin trabajo ACCEPTED o IN_PROGRESS. Solicitud PENDING sin asignacion; oferta PENDING con expiresAt estrictamente posterior al instante posterior a todos los locks. Transaccion atomica: asigna solicitud, registra aceptacion de oferta, conserva la primera aceptacion de solicitud y libera otras ofertas vigentes como RELEASED o vencidas como EXPIRED. Sin body. Reintento: 200 solo mientras la asignacion sigue ACCEPTED por esa oferta y ese tecnico; conserva timestamps y no repite liberaciones. El historial reconoce al destinatario antes de validar vigencia. La reseleccion del mismo tecnico tras D-041 sigue pendiente de PM.",
+        "description": "TECHNICIAN ACTIVE APPROVED destinatario, elegible y sin trabajo ACCEPTED o IN_PROGRESS. Solicitud PENDING sin asignacion; oferta PENDING con expiresAt estrictamente posterior al instante posterior a todos los locks. Transaccion atomica: asigna solicitud, registra aceptacion de oferta, conserva la primera aceptacion de solicitud y libera otras ofertas vigentes como RELEASED o vencidas como EXPIRED. Sin body. Reintento: 200 solo mientras la asignacion sigue ACCEPTED por esa oferta y ese tecnico; conserva timestamps y no repite liberaciones. El historial reconoce al destinatario antes de validar vigencia. D-054 impide volver a seleccionar al tecnico retirado por suspension para esa solicitud, incluso despues de reactivarlo.",
         "security": [
           {
             "bearerAuth": []
@@ -2900,7 +2900,7 @@
         ],
         "operationId": "suspendAccount",
         "summary": "Suspender una cuenta de cliente o tecnico",
-        "description": "ADMIN ACTIVE; solo CLIENT y TECHNICIAN. confirmInProgressCancellation booleano estricto opcional. IN_PROGRESS sin confirmacion o false: 409 sin efectos. True cancela todos los IN_PROGRESS afectados y suspende atomicamente. D-041: ACCEPTED del tecnico vuelve PENDING sin asignacion, preserva primera aceptacion, oferta ACCEPTED y acceptedAt; registra unassignedAt. D-049: PENDING vigentes a RELEASED y vencidas a EXPIRED. D-052: cancela solicitudes PENDING y ACCEPTED del cliente y cierra ofertas, preservando historia. D-051 bloquea login/JWT previos. Reintento SUSPENDED: 200 sin efectos. D-053: reactivacion no restaura datos. Un reloj posterior a locks ordenados cuentas, tecnicos, solicitudes y ofertas. Si nuevos participantes impiden mantener ese orden: 409 sin efectos. Reseleccion del mismo tecnico D-041 pendiente y no certificada.",
+        "description": "ADMIN ACTIVE; solo CLIENT y TECHNICIAN. confirmInProgressCancellation booleano estricto opcional. IN_PROGRESS sin confirmacion o false: 409 sin efectos. True cancela todos los IN_PROGRESS afectados y suspende atomicamente. D-041: ACCEPTED del tecnico vuelve PENDING sin asignacion, preserva primera aceptacion, oferta ACCEPTED y acceptedAt; registra unassignedAt. D-049: PENDING vigentes a RELEASED y vencidas a EXPIRED. D-052: cancela solicitudes PENDING y ACCEPTED del cliente y cierra ofertas, preservando historia. D-051 bloquea login/JWT previos. Reintento SUSPENDED: 200 sin efectos. D-053: reactivacion no restaura datos. Un reloj posterior a locks ordenados cuentas, tecnicos, solicitudes y ofertas. Si nuevos participantes impiden mantener ese orden: 409 sin efectos. D-054 excluye al tecnico retirado de esa solicitud incluso despues de reactivarlo; D-050 conserva la reseleccion de RELEASED sin otras causas de exclusion.",
         "security": [
           {
             "bearerAuth": []
