@@ -39,25 +39,28 @@ test('consulta elegibilidad, disponibilidad y proyección explícita sin datos d
   ]);
 });
 
-test('con requestId verifica titularidad y excluye solo rechazos o vencimientos de esa solicitud', async () => {
+test('con requestId excluye rechazos, vencimientos y asignaciones retiradas de esa solicitud', async () => {
   const f = fixture();
   await searchEligibleTechnicians({ ...filters, requestId }, clientId, { prisma: f.prisma, now });
   assert.deepEqual(f.calls[1].args, {
     where: { id: requestId }, select: { clientId: true, status: true, category: true, neighborhoodId: true },
   });
   assert.deepEqual(f.calls[2].args.where.offers, { none: {
-    requestId, OR: [{ status: { in: ['REJECTED', 'EXPIRED'] } }, { status: 'PENDING', expiresAt: { lte: now } }],
+    requestId, OR: [{ status: { in: ['REJECTED', 'EXPIRED'] } }, { status: 'PENDING', expiresAt: { lte: now } },
+      { status: 'ACCEPTED', unassignedAt: { not: null } }],
   } });
   const { none } = f.calls[2].args.where.offers;
   const excludes = offer => offer.requestId === none.requestId && none.OR.some(condition =>
     condition.status.in ? condition.status.in.includes(offer.status)
-      : offer.status === condition.status && offer.expiresAt <= condition.expiresAt.lte);
-  for (const [status, offset, expected] of [
+      : offer.status === condition.status && (condition.unassignedAt
+        ? offer.unassignedAt !== null : offer.expiresAt <= condition.expiresAt.lte));
+  for (const [status, offset, expected, unassignedAt = null] of [
     ['PENDING', -1, true], ['PENDING', 0, true], ['PENDING', 1, false],
     ['REJECTED', 1, true], ['EXPIRED', 1, true], ['RELEASED', -1, false],
     ['CANCELLED', -1, false], ['ACCEPTED', -1, false],
+    ['ACCEPTED', -1, true, now],
   ]) {
-    const offer = { requestId, status, expiresAt: new Date(now.getTime() + offset) };
+    const offer = { requestId, status, expiresAt: new Date(now.getTime() + offset), unassignedAt };
     assert.equal(excludes(offer), expected, `${status} a ${offset}ms`);
     assert.equal(excludes({ ...offer, requestId: 'otra-solicitud' }), false);
   }

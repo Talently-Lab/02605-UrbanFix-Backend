@@ -60,6 +60,20 @@ for (const [status, offset] of [['REJECTED', 3600000], ['EXPIRED', 3600000], ['P
     assert.equal(f.writes(), 0);
   });
 }
+test('HTTP D-054: técnico reactivado excluido conserva 409 y no escribe', async t => {
+  const f = await setup(t, 'ofertas', { active: true, offers: [
+    { id: offer, requestId: request, technicianId: tech, status: 'ACCEPTED',
+      acceptedAt: new Date(Date.now() - 2000), unassignedAt: new Date(Date.now() - 1000) },
+  ] });
+  const response = await f.send({ body: { technicianId: tech.toUpperCase() } });
+  assert.equal(response.status, 409);
+  assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
+  assert.deepEqual(await response.json(), { type: '/problems/technician-excluded', title: 'Selección no permitida', status: 409,
+    detail: 'Ese técnico fue desasignado de esta solicitud por suspensión. Elegí otro técnico.' });
+  assert.equal(f.transactions(), 1);
+  assert.equal(f.writes(), 0);
+});
+
 test('HTTP reselección: perfil no elegible precede a exclusión y ocupación sin escrituras', async t => {
   const f = await setup(t, 'ofertas', { ineligible: true, active: true, offers: [
     { id: offer, requestId: request, technicianId: tech, status: 'REJECTED' },

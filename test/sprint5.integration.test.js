@@ -918,6 +918,23 @@ test('integración PostgreSQL S5: HTTP, transacciones, privacidad y concurrencia
     assert.deepEqual(await observer.serviceOffer.findMany({where:{requestId:{in:[f.request.id,live.request.id,expired.request.id]}},orderBy:{id:'asc'}}),history);
     before=await fingerprint();await read(`/admin/usuarios/${technicians[8].userId}/reactivar`,{actor:admin,method:'PATCH'});assert.equal(await fingerprint(),before);
     await read(`/solicitudes/${f.request.id}`,{actor:techActor(8)},404);
+    queryCount=0;
+    const candidates=await read(`/tecnicos?category=GAS&neighborhoodId=${f.request.neighborhoodId}&requestId=${f.request.id}`);
+    const excludedQueries=queryCount;
+    assert.ok(!candidates.some(technician=>technician.id===technicians[8].id));
+    queryCount=0;
+    const releasedCandidates=await read(`/tecnicos?category=GAS&neighborhoodId=${live.request.neighborhoodId}&requestId=${live.request.id}`);
+    assert.ok(releasedCandidates.some(technician=>technician.id===technicians[8].id));
+    assert.equal(queryCount,excludedQueries,'D-054 mantiene consultas constantes con distintos historiales');
+    const generalCandidates=await read(`/tecnicos?category=GAS&neighborhoodId=${f.request.neighborhoodId}`);
+    assert.ok(generalCandidates.some(technician=>technician.id===technicians[8].id));
+    before=await fingerprint();
+    const excluded=await read(`/solicitudes/${f.request.id}/ofertas`,{method:'POST',body:{technicianId:technicians[8].id}},409);
+    assert.deepEqual(excluded,{type:'/problems/technician-excluded',title:'Selección no permitida',status:409,
+      detail:'Ese técnico fue desasignado de esta solicitud por suspensión. Elegí otro técnico.'});
+    assert.equal(await fingerprint(),before);
+    await read(`/solicitudes/${live.request.id}/ofertas`,{method:'POST',body:{technicianId:technicians[8].id}},201);
+    assert.equal((await observer.serviceOffer.findUnique({where:{id:live.offer.id}})).status,'RELEASED');
     await read(`/solicitudes/${f.request.id}/ofertas`,{method:'POST',body:{technicianId:technicians[0].id}},201);
     await read(`/solicitudes/${f.request.id}/aceptar`,{method:'PATCH',actor:techActor(0)});
     assert.deepEqual((await observer.serviceRequest.findUnique({where:{id:f.request.id}})).acceptedAt,historical);

@@ -96,6 +96,18 @@ for (const [status, offset] of [['REJECTED', 1], ['EXPIRED', 1], ['PENDING', -1]
   assert.deepEqual(f.state(), before);
   assert.ok(!f.calls.some(c => ['offer.create', 'offers.expire'].includes(c.name)));
 });
+for (const options of [{}, { active: true }]) test(`D-054 excluye al técnico reactivado sin escrituras ${JSON.stringify(options)}`, async () => {
+  const withdrawn = { ...offer('ACCEPTED'), acceptedAt: new Date(instant.getTime() - 1000), unassignedAt: instant };
+  const f = fixture({ ...options, offers: [withdrawn] }), before = structuredClone(f.state());
+  await assert.rejects(service.createServiceOffer(requestId, { technicianId: technicianId.toUpperCase() }, clientId, f),
+    error => error.status === 409 && error.type === '/problems/technician-excluded' &&
+      error.message === 'Ese técnico fue desasignado de esta solicitud por suspensión. Elegí otro técnico.');
+  assert.deepEqual(f.state(), before);
+  assert.equal(f.calls.filter(call => call.name === 'eligibility').length, 1);
+  assert.equal(f.calls.filter(call => call.name === 'lock.ServiceOffer').length, 1);
+  assert.ok(!f.calls.some(call => ['offer.create', 'offers.expire'].includes(call.name)));
+});
+
 for (const [options, type] of [
   [{ eligible: false, active: true }, 'technician-not-eligible'],
   [{ active: true }, 'technician-excluded'],
@@ -106,6 +118,19 @@ for (const [options, type] of [
   assert.equal(f.calls.filter(c => c.name === 'eligibility').length, 1);
   assert.ok(!f.calls.some(c => ['offer.create', 'offers.expire'].includes(c.name)));
 });
+for (const [options, type] of [
+  [{ request: { status: 'ACCEPTED' } }, 'invalid-state'],
+  [{ eligible: false, active: true }, 'technician-not-eligible'],
+  [{ live: true, eligible: false }, 'active-offer-exists'],
+]) test(`D-054 conserva precedencia ${type}`, async () => {
+  const withdrawn = { ...offer('ACCEPTED'), acceptedAt: instant, unassignedAt: instant };
+  const f = fixture({ ...options, offers: [withdrawn, ...(options.live ? [{ ...offer('PENDING', id(8)), id: id(11) }] : [])] });
+  const before = structuredClone(f.state());
+  await assert.rejects(reselect(f), error => error.status === 409 && error.type === `/problems/${type}`);
+  assert.deepEqual(f.state(), before);
+  assert.ok(!f.calls.some(call => ['offer.create', 'offers.expire'].includes(call.name)));
+});
+
 test('reselección: estado incompatible precede a oferta vigente y exclusión', async () => {
   const f = fixture({ request: { status: 'ACCEPTED' }, offers: [offer('PENDING'),
     { ...offer('REJECTED'), id: id(11) }] }), before = structuredClone(f.state());
