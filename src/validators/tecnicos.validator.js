@@ -2,6 +2,11 @@ const { ServiceCategory } = require('@prisma/client');
 
 function validateTechnicianSearch(input) {
   const errors = [];
+  for (const field of Object.keys(input)) {
+    if (!['category', 'neighborhoodId', 'requestId'].includes(field)) {
+      errors.push({ field, detail: 'Campo no permitido.' });
+    }
+  }
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (typeof input.category !== 'string' || !Object.values(ServiceCategory).includes(input.category)) {
     errors.push({ field: 'category', detail: 'Informá una categoría de servicio válida.' });

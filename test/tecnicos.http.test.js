@@ -66,7 +66,7 @@ test('sin coincidencias devuelve 200 []', async t => {
 for (const [token, type] of [[null, 'authentication-required'], ['invalid', 'invalid-token'], [sign({ expiresIn: -1 }), 'token-expired']]) {
   test(`autenticación ${type} detiene el acceso antes de Prisma`, async t => {
     const f = await setup(t);
-    const response = await f.get(query, token);
+    const response = await f.get(`${query}&preferredTime=MORNING`, token);
     assert.equal(response.status, 401);
     assert.match(response.headers.get('content-type'), /^application\/problem\+json/);
     assert.equal((await response.json()).type, `/problems/${type}`);
@@ -78,7 +78,7 @@ for (const [token, type] of [[null, 'authentication-required'], ['invalid', 'inv
 for (const role of ['TECHNICIAN', 'ADMIN']) {
   test(`rol persistido ${role} no puede buscar aunque el JWT diga CLIENT`, async t => {
     const f = await setup(t, { user: { id: clientId, role, accountStatus: 'ACTIVE', technician: { approvalStatus: 'APPROVED' } } });
-    const response = await f.get();
+    const response = await f.get(`${query}&preferredTime=MORNING`);
     assert.equal(response.status, 403);
     assert.equal((await response.json()).type, '/problems/forbidden');
     assert.deepEqual(f.calls.map(call => call.model), ['user']);
@@ -87,7 +87,7 @@ for (const role of ['TECHNICIAN', 'ADMIN']) {
 
 test('CLIENT suspendido con JWT vigente recibe 403', async t => {
   const f = await setup(t, { user: { id: clientId, role: 'CLIENT', accountStatus: 'SUSPENDED' } });
-  const response = await f.get();
+  const response = await f.get(`${query}&preferredTime=MORNING`);
   assert.equal(response.status, 403);
   assert.equal((await response.json()).type, '/problems/account-suspended');
   assert.equal(f.calls.length, 1);
@@ -95,7 +95,7 @@ test('CLIENT suspendido con JWT vigente recibe 403', async t => {
 
 test('cuenta eliminada recibe 401', async t => {
   const f = await setup(t, { user: null });
-  const response = await f.get();
+  const response = await f.get(`${query}&preferredTime=MORNING`);
   assert.equal(response.status, 401);
   assert.equal((await response.json()).type, '/problems/invalid-token');
   assert.equal(f.calls.length, 1);
@@ -106,6 +106,8 @@ for (const [search, field] of [
   [`category=gas&neighborhoodId=${neighborhoodId}`, 'category'], ['category=GAS&neighborhoodId=bad', 'neighborhoodId'],
   [`${query}&requestId=bad`, 'requestId'], [`${query}&category=GAS`, 'category'],
   [`${query}&neighborhoodId=${neighborhoodId}`, 'neighborhoodId'], [`${query}&requestId=${requestId}&requestId=${requestId}`, 'requestId'],
+  [`${query}&requestId=${requestId}&preferredTime=MORNING`, 'preferredTime'],
+  [`${query}&debug=true`, 'debug'], [`${query}&debug=`, 'debug'],
 ]) {
   test(`query inválida identifica ${field}: ${search}`, async t => {
     const f = await setup(t);
@@ -114,8 +116,11 @@ for (const [search, field] of [
     assert.match(response.headers.get('content-type'), /^application\/problem\+json/);
     const problem = await response.json();
     assert.equal(problem.type, '/problems/validation-error');
-    assert.ok(problem.errors.some(error => error.field === field));
-    assert.equal(f.calls.length, 1);
+    assert.equal(problem.title, 'Datos inválidos');
+    assert.equal(problem.status, 400);
+    assert.equal(problem.detail, 'Revisá los campos indicados.');
+    assert.ok(problem.errors.some(error => error.field === field && typeof error.detail === 'string'));
+    assert.deepEqual(f.calls.map(call => call.model), ['user']);
   });
 }
 
@@ -138,14 +143,13 @@ for (const [options, search, status, type, field] of [
   });
 }
 
-test('requestId válido llega al servicio y preferredTime no cambia el filtro', async t => {
+test('requestId válido llega al servicio con únicamente los parámetros permitidos', async t => {
   const f = await setup(t);
-  const response = await f.get(`${query}&requestId=${requestId}&preferredTime=MORNING`);
+  const response = await f.get(`${query}&requestId=${requestId}`);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), []);
   assert.equal(f.calls.length, 4);
   assert.equal(f.calls.at(-1).args.where.offers.none.requestId, requestId);
-  assert.ok(!JSON.stringify(f.calls.at(-1).args).includes('preferredTime'));
 });
 
 for (const failModel of ['user', 'neighborhood', 'serviceRequest', 'technician']) {

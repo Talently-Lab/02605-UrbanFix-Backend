@@ -5,6 +5,8 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "build": "prisma generate --config=prisma7.config.ts",
     "test": "node --test",
     "seed": "node prisma/seed.js",
     "test:seed:integration": "node --test test/seed.integration.test.js",

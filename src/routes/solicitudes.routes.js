@@ -156,9 +156,11 @@ function handleRequestCreationError(error, req, res, next) {
     '/problems/forbidden': { status: 403, title: 'Acceso prohibido' },
     '/problems/not-found': { status: 404, title: 'Recurso no encontrado' },
     '/problems/technician-not-eligible': { status: 409, title: 'Técnico no elegible' },
+    '/problems/technician-excluded': { status: 409, title: 'Selección no permitida' },
     '/problems/technician-unavailable': { status: 409, title: 'Técnico no disponible' },
     '/problems/technician-not-approved': { status: 403, title: 'Aprobación requerida' },
     '/problems/offer-not-available': { status: 409, title: 'Oferta no disponible' },
+    '/problems/active-offer-exists': { status: 409, title: 'Oferta vigente' },
     '/problems/invalid-state': { status: 409, title: 'Estado incompatible' },
   };
   const problem = problems[error.type];

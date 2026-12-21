@@ -27,7 +27,10 @@ for (const [field, values] of Object.entries({
   }
 }
 
-test('no incluye parámetros ajenos a los filtros aprobados', () => {
-  assert.deepEqual(validateTechnicianSearch({ category: 'GAS', neighborhoodId, preferredTime: 'MORNING' }),
-    { category: 'GAS', neighborhoodId });
-});
+for (const [field, value] of [['preferredTime', 'MORNING'], ['debug', 'true'], ['debug', '']]) {
+  test(`rechaza parámetro desconocido ${field}=${JSON.stringify(value)} junto con filtros válidos`, () => {
+    assert.throws(() => validateTechnicianSearch({ category: 'GAS', neighborhoodId, requestId, [field]: value }),
+      error => error.status === 400 && error.type === '/problems/validation-error' &&
+        error.errors.some(item => item.field === field && typeof item.detail === 'string'));
+  });
+}

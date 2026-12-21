@@ -72,13 +72,46 @@ test('reselección crea una oferta nueva en 24 h, bloquea cuentas, técnico, sol
 
 for (const offset of [-1, 0, 1]) test(`reselección: oferta anterior ajena con expiresAt ahora ${offset}ms`, async () => {
   const f = fixture({ offers: [offer('PENDING', id(8), offset)] });
-  if (offset > 0) await assert.rejects(reselect(f), e => e.status === 409);
+  if (offset > 0) {
+    const before = structuredClone(f.state());
+    await assert.rejects(reselect(f), e => e.status === 409 && e.type === '/problems/active-offer-exists');
+    assert.deepEqual(f.state(), before);
+    assert.ok(!f.calls.some(c => ['offer.create', 'offers.expire'].includes(c.name)));
+  }
   else { await reselect(f); assert.equal(f.state().offers[0].status, 'EXPIRED'); }
 });
-for (const status of ['REJECTED','EXPIRED','PENDING']) test(`reselección excluye historial ${status} del candidato sin escrituras`, async () => {
-  const f = fixture({ offers: [offer(status, technicianId, 0)] }); const before = structuredClone(f.state());
-  await assert.rejects(reselect(f), e => e.status === 409 && e.type === '/problems/technician-not-eligible');
+for (const recipient of [technicianId, id(8)]) test(`reselección: oferta vigente para ${recipient} precede a otros conflictos`, async () => {
+  const f = fixture({ eligible: false, active: true, offers: [offer('PENDING', recipient),
+    { ...offer('REJECTED'), id: id(11) }] });
+  const before = structuredClone(f.state());
+  await assert.rejects(reselect(f), e => e.status === 409 && e.type === '/problems/active-offer-exists' &&
+    e.message === 'La solicitud ya tiene una oferta vigente.');
   assert.deepEqual(f.state(), before);
+  assert.ok(!f.calls.some(c => ['eligibility', 'offer.create', 'offers.expire'].includes(c.name)));
+});
+for (const [status, offset] of [['REJECTED', 1], ['EXPIRED', 1], ['PENDING', -1], ['PENDING', 0]]) test(`reselección excluye historial ${status} a ${offset}ms sin escrituras`, async () => {
+  const f = fixture({ offers: [offer(status, technicianId, offset)] }); const before = structuredClone(f.state());
+  await assert.rejects(reselect(f), e => e.status === 409 && e.type === '/problems/technician-excluded' &&
+    e.message === 'Ese técnico ya rechazó esta solicitud o dejó vencer su oferta. Elegí otro técnico.');
+  assert.deepEqual(f.state(), before);
+  assert.ok(!f.calls.some(c => ['offer.create', 'offers.expire'].includes(c.name)));
+});
+for (const [options, type] of [
+  [{ eligible: false, active: true }, 'technician-not-eligible'],
+  [{ active: true }, 'technician-excluded'],
+]) test(`reselección: historial excluido conserva precedencia ${type}`, async () => {
+  const f = fixture({ ...options, offers: [offer('REJECTED')] }), before = structuredClone(f.state());
+  await assert.rejects(reselect(f), e => e.status === 409 && e.type === `/problems/${type}`);
+  assert.deepEqual(f.state(), before);
+  assert.equal(f.calls.filter(c => c.name === 'eligibility').length, 1);
+  assert.ok(!f.calls.some(c => ['offer.create', 'offers.expire'].includes(c.name)));
+});
+test('reselección: estado incompatible precede a oferta vigente y exclusión', async () => {
+  const f = fixture({ request: { status: 'ACCEPTED' }, offers: [offer('PENDING'),
+    { ...offer('REJECTED'), id: id(11) }] }), before = structuredClone(f.state());
+  await assert.rejects(reselect(f), e => e.status === 409 && e.type === '/problems/invalid-state');
+  assert.deepEqual(f.state(), before);
+  assert.ok(!f.calls.some(c => ['eligibility', 'offer.create', 'offers.expire'].includes(c.name)));
 });
 for (const options of [{ eligible: false }, { active: true }, { missing: true }, { missingTech: true },
   { clientStatus: 'SUSPENDED' }, { request: { status: 'ACCEPTED' } }, { request: { technicianId } }]) {
@@ -99,8 +132,11 @@ test('reselección valida UUID y body sin abrir transacción', async () => {
 });
 test('reselección no permite evadir RN-008 usando mayúsculas en el UUID del técnico', async () => {
   const f = fixture({ offers: [offer('REJECTED')] });
+  const before = structuredClone(f.state());
   await assert.rejects(service.createServiceOffer(requestId, { technicianId: technicianId.toUpperCase() }, clientId, f),
-    e => e.status === 409 && e.type === '/problems/technician-not-eligible');
+    e => e.status === 409 && e.type === '/problems/technician-excluded');
+  assert.deepEqual(f.state(), before);
+  assert.ok(!f.calls.some(c => ['offer.create', 'offers.expire'].includes(c.name)));
 });
 
 const reject = f => service.rejectServiceOffer(requestId, f.actor, f);

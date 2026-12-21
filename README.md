@@ -4,15 +4,15 @@ API de UrbanFix para conectar clientes y técnicos. Backend en Node.js, Express 
 
 ## Capacidades implementadas
 
-| Método | Ruta | Acceso |
-| --- | --- | --- |
-| GET | `/` | Público; Health Check HTTP básico, sin consulta a PostgreSQL |
-| POST | `/api/auth/register` | Público; CLIENT y TECHNICIAN |
-| POST | `/api/auth/login` | Público; cuenta activa |
-| GET | `/api/usuarios/me` | Cuenta activa de cualquier rol |
-| PATCH | `/api/usuarios/me` | Nombre: todos los roles; teléfono: solo CLIENT |
-| GET | `/api/especialidades` | Público |
-| GET | `/api/barrios` | Público |
+| Método | Ruta                  | Acceso                                                       |
+| ------ | --------------------- | ------------------------------------------------------------ |
+| GET    | `/`                   | Público; Health Check HTTP básico, sin consulta a PostgreSQL |
+| POST   | `/api/auth/register`  | Público; CLIENT y TECHNICIAN                                 |
+| POST   | `/api/auth/login`     | Público; cuenta activa                                       |
+| GET    | `/api/usuarios/me`    | Cuenta activa de cualquier rol                               |
+| PATCH  | `/api/usuarios/me`    | Nombre: todos los roles; teléfono: solo CLIENT               |
+| GET    | `/api/especialidades` | Público                                                      |
+| GET    | `/api/barrios`        | Público                                                      |
 
 Además de estas operaciones, el Backend implementa búsqueda de técnicos, creación y consulta de solicitudes, ofertas dirigidas, reselección, aceptación y rechazo, inicio y finalización de trabajos, cancelación y moderación administrativa de cuentas y perfiles. Consultar [OpenAPI](docs/openapi.json) para las rutas implementadas y el [contrato API](docs/api-contract.md) para sus condiciones y las operaciones planificadas. Las métricas y la telemetría pendientes no se consideran implementadas.
 
@@ -20,9 +20,9 @@ Swagger: `/docs/`. Especificación: `/openapi.json`. La disponibilidad en QA dep
 
 ## Desarrollo local
 
-Usar Node.js compatible con las versiones fijadas en `pnpm-lock.yaml` y pnpm (entorno verificado: Node 24 y pnpm 11). Instalar con `pnpm install --frozen-lockfile --ignore-scripts`; no se ejecutan scripts de instalación. Generar Prisma Client explícitamente con `pnpm exec prisma generate --config=prisma7.config.ts` sobre la configuración autorizada. Este comando genera código local, no aplica migraciones ni carga datos.
+Usar Node.js compatible con las versiones fijadas en `pnpm-lock.yaml` y pnpm (entorno verificado: Node 24 y pnpm 11). Instalar con `pnpm install --frozen-lockfile --ignore-scripts`; no se ejecutan scripts de instalación. Generar Prisma Client con `pnpm build`, que utiliza `prisma7.config.ts`. Este comando genera código local, no aplica migraciones ni carga datos.
 
-Configurar `DATABASE_URL`, `JWT_SECRET` y `FRONTEND_URL` mediante el entorno local protegido. No versionar secretos. `FRONTEND_URL` acepta orígenes HTTP/HTTPS exactos separados por comas, sin rutas ni comodines. `PORT` es opcional en local (3000); en Render se utiliza el valor suministrado por la plataforma. Ejecutar `pnpm start` solo después de confirmar el destino de la conexión.
+Utilizar `.env.example` como referencia para configurar `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV`, `FRONTEND_URL` y `PORT` en el entorno local protegido. No versionar secretos. `FRONTEND_URL` acepta orígenes HTTP/HTTPS exactos separados por comas, sin rutas ni comodines. `PORT` es opcional en local (3000); en Render se utiliza el valor suministrado por la plataforma. Ejecutar `pnpm dev` para el desarrollo local con reinicio automático o `pnpm start` para iniciar el servidor sin reinicio automático, solo después de confirmar el destino de la conexión.
 
 La API utiliza JWT Bearer HS256 con expiración de una hora y no utiliza cookies de autenticación. El registro no devuelve token. Los errores usan `application/problem+json`; los detalles internos se sanitizan.
 
@@ -32,7 +32,7 @@ CLIENT y TECHNICIAN registran teléfono argentino internacional completo, sin no
 
 `pnpm test` ejecuta `node --test`. Las integraciones PostgreSQL están deshabilitadas por defecto, pero variables heredadas pueden habilitarlas. Para una suite segura, ejecutar un proceso hijo con entorno mínimo, `URBANFIX_RUN_DB_TESTS=0`, `URBANFIX_RUN_SEED_DB_TESTS=0` y `URBANFIX_RUN_S5_DB_TESTS=0`, sin URLs de conexión ni variables de autorización Neon. No reutilizar una terminal preparada para migraciones o seeds. Ver [deployment y entrega](docs/deployment.md).
 
-No hay scripts de lint, type checking o build configurados. No ejecutar integraciones sobre bases pobladas sin revisar sus efectos y obtener autorización.
+No hay scripts de lint ni type checking configurados. No ejecutar integraciones sobre bases pobladas sin revisar sus efectos y obtener autorización.
 
 ## Datos y entornos
 
