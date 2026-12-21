@@ -30,6 +30,7 @@ Auth indica quién puede acceder. «No» significa acceso público. Las condicio
 | PATCH  | /api/solicitudes/:id/iniciar       | Pasar una solicitud asignada de ACCEPTED a IN_PROGRESS.                        | Técnico            |
 | PATCH  | /api/solicitudes/:id/completar     | Pasar una solicitud asignada de IN_PROGRESS a COMPLETED.                       | Técnico            |
 | PATCH  | /api/solicitudes/:id/cancelar      | Cancelar según rol, titularidad y estado permitido.                            | Cliente o Admin    |
+| GET    | /api/admin/stats                   | Consultar los tres indicadores agregados del panel administrativo.             | Admin              |
 | GET    | /api/admin/usuarios                | Consultar el listado de cuentas para administración.                           | Admin              |
 | GET    | /api/admin/solicitudes             | Consultar todas las solicitudes con barrio y sin dirección exacta ni teléfono. | Admin              |
 | GET    | /api/admin/tecnicos                | Consultar los perfiles técnicos para revisión.                                 | Admin              |
@@ -1423,6 +1424,47 @@ Un técnico también necesita approvalStatus APPROVED y cumplir las condiciones 
 Si la cuenta ya está ACTIVE, devuelve HTTP 200 sin repetir efectos.
 
 D-053. La reactivación restablece el acceso según el rol y las condiciones vigentes, pero no restaura solicitudes ni ofertas anteriores.
+
+### BLOQUE 27 — ESTADÍSTICAS DEL PANEL ADMINISTRATIVO
+
+#### `GET /api/admin/stats`
+
+ADMIN con cuenta ACTIVE y JWT válido. Devuelve HTTP 200 con los tres widgets calculados por Backend, exclusivamente agregados y sin datos personales. No recibe parámetros: `asOf`, filtros y cualquier otro parámetro producen HTTP 400 `/problems/validation-error`. El reloj controlado se inyecta únicamente en las pruebas, sin mecanismos de simulación por HTTP.
+
+**Respuesta JSON**
+
+Ejemplo Golden con referencia de prueba `2026-12-07T15:00:00.000Z`:
+
+```json
+{
+  "generatedAt": "2026-12-07T15:00:00.000Z",
+  "filters": { "excludeTestUsers": true, "excludeAdminModeration": true },
+  "matchRate": {
+    "current": { "from": "2026-11-29T15:00:00.000Z", "to": "2026-12-06T15:00:00.000Z", "accepted": 10, "total": 13, "value": 76.92 },
+    "previous": { "from": "2026-11-22T15:00:00.000Z", "to": "2026-11-29T15:00:00.000Z", "accepted": 1, "total": 1, "value": 100 },
+    "deltaPp": -23.08,
+    "historical": { "to": "2026-12-06T15:00:00.000Z", "accepted": 11, "total": 14, "value": 78.57 }
+  },
+  "pendingRequests": { "total": 3, "withActiveOffer": 1, "withoutActiveOffer": 2, "olderThan24h": 2 },
+  "technicians": { "approvedActive": 5, "availableNow": 2, "pendingApproval": 1 }
+}
+```
+
+**Criterios de cálculo**
+
+- Una referencia UTC por petición determina `generatedAt` y todos los límites. `current` incluye solicitudes creadas en `[ahora − 8 días, ahora − 24 horas)`; `previous`, en `[ahora − 15 días, ahora − 8 días)`; `historical`, antes de `ahora − 24 horas`, sin límite inferior. `from` es inclusivo y `to` exclusivo.
+- D-055 prevalece sobre la fórmula anterior de DA basada únicamente en ServiceRequest.acceptedAt: `accepted` cuenta solicitudes con al menos una oferta ACCEPTED y unassignedAt nulo. Una aceptación histórica desasignada no cuenta; una aceptación posterior vuelve a contar una sola vez. Una cancelación por Admin conserva el match si la oferta aceptada no fue desasignada. No se modifica la primera aceptación de ServiceRequest ni se calcula Liquidez.
+- R2 está activo: las solicitudes excluyen clientes con isTestUser=true; las ofertas consideradas excluyen técnicos de prueba y el widget de técnicos excluye sus cuentas. La disponibilidad sigue exigiendo ausencia de cualquier trabajo ACCEPTED o IN_PROGRESS, también si pertenece a un cliente de prueba.
+- `excludeAdminModeration=true` excluye de las tres cohortes las solicitudes sin primera aceptación cuyo cancelador tiene rol ADMIN. DQ-09 aplica `COALESCE(uc.role::text, '')`: un cancelador nulo no elimina la solicitud. La exclusión de moderación no altera la foto de pendientes ni los conteos de técnicos.
+- `value` es `100 × accepted / total`, redondeado a dos decimales; devuelve null si total=0. `deltaPp` resta los valores actual y anterior, a dos decimales, y es null si alguno es null.
+- `pendingRequests.total` cuenta solicitudes PENDING. `withActiveOffer` exige una oferta PENDING con expiresAt estrictamente posterior al reloj; el vencimiento se interpreta sin escribir EXPIRED. `withoutActiveOffer` es la diferencia. `olderThan24h` cuenta pendientes con createdAt menor o igual a `ahora − 24 horas`.
+- `approvedActive` cuenta perfiles APPROVED con cuenta ACTIVE; `availableNow`, los mismos sin trabajos ACCEPTED o IN_PROGRESS; `pendingApproval`, perfiles PENDING con cuenta ACTIVE. No son métricas de actividad reciente ni filtros por categoría o barrio.
+
+Las ventanas son relativas al reloj, no a días calendario. Los estados son los actuales: el endpoint no reconstruye estados pasados. Una única consulta SQL parametrizada obtiene los tres widgets con un mismo snapshot, sin cargar registros individuales ni introducir consultas por elemento. El objetivo es menos de 500 ms con Volume local; no se incorpora caché.
+
+**Errores**
+
+HTTP 401 para token ausente, inválido o vencido; HTTP 403 para rol sin permiso o cuenta suspendida; HTTP 400 para parámetros no admitidos. Los errores inesperados producen HTTP 500 RFC 9457 con traceId y sin consultas, parámetros ni detalles internos. La autenticación y autorización preceden a la validación de parámetros.
 
 ### Manejo de errores
 

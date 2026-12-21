@@ -28,6 +28,9 @@ function createAdminRouter({ prisma, jwtSecret }) {
     try { res.status(200).json(await operation(req, { prisma, databaseDiagnostics: res.locals.databaseDiagnostics })); }
     catch (error) { next(error); }
   };
+  router.get('/stats', handle((req, options) => {
+    validateNoFilters(req.query); return service.getAdminStats(req.user, options);
+  }));
   router.get('/usuarios', handle((req, options) => service.listAdminUsers(req.query, req.user, options)));
   router.get('/solicitudes', handle((req, options) => service.listAdminRequests(req.query, req.user, options)));
   router.get('/tecnicos', handle((req, options) => {

@@ -32,6 +32,80 @@ async function listAdminUsers(filters, actor, { prisma, databaseDiagnostics }) {
   return query(databaseDiagnostics, 'User', 'findMany', () => prisma.user.findMany({ where, select: userSelect }));
 }
 
+async function getAdminStats(actor, { prisma, databaseDiagnostics, now = () => new Date() }) {
+  requireAdmin(actor);
+  const instant = new Date(now()), day = 86400000;
+  const cutoff = new Date(instant.getTime() - day);
+  const currentFrom = new Date(instant.getTime() - 8 * day);
+  const previousFrom = new Date(instant.getTime() - 15 * day);
+  const [row] = await query(databaseDiagnostics, 'ServiceRequest', '$queryRaw', () => prisma.$queryRaw`
+    WITH bounds AS (
+      SELECT ${instant}::timestamptz AS as_of, ${cutoff}::timestamptz AS cutoff,
+        ${currentFrom}::timestamptz AS current_from, ${previousFrom}::timestamptz AS previous_from
+    ), request_base AS (
+      SELECT sr."createdAt", sr.status,
+        sr."createdAt" < b.cutoff
+          AND NOT (sr."acceptedAt" IS NULL AND COALESCE(uc.role::text, '') = 'ADMIN') AS mature,
+        EXISTS (
+          SELECT 1 FROM "ServiceOffer" so
+          JOIN "Technician" t ON t.id = so."technicianId"
+          JOIN "User" u ON u.id = t."userId"
+          WHERE so."requestId" = sr.id AND so.status = 'ACCEPTED'
+            AND so."unassignedAt" IS NULL AND u."isTestUser" = false
+        ) AS matched,
+        EXISTS (
+          SELECT 1 FROM "ServiceOffer" so
+          JOIN "Technician" t ON t.id = so."technicianId"
+          JOIN "User" u ON u.id = t."userId"
+          WHERE so."requestId" = sr.id AND so.status = 'PENDING'
+            AND so."expiresAt" > b.as_of AND u."isTestUser" = false
+        ) AS active_offer
+      FROM "ServiceRequest" sr
+      JOIN "User" cli ON cli.id = sr."clientId"
+      LEFT JOIN "User" uc ON uc.id = sr."cancelledById"
+      CROSS JOIN bounds b
+      WHERE cli."isTestUser" = false
+    ), request_metrics AS (
+      SELECT
+        (count(*) FILTER (WHERE r.mature AND r."createdAt" >= b.current_from))::int AS current_total,
+        (count(*) FILTER (WHERE r.mature AND r."createdAt" >= b.current_from AND r.matched))::int AS current_accepted,
+        (count(*) FILTER (WHERE r.mature AND r."createdAt" >= b.previous_from AND r."createdAt" < b.current_from))::int AS previous_total,
+        (count(*) FILTER (WHERE r.mature AND r."createdAt" >= b.previous_from AND r."createdAt" < b.current_from AND r.matched))::int AS previous_accepted,
+        (count(*) FILTER (WHERE r.mature))::int AS historical_total,
+        (count(*) FILTER (WHERE r.mature AND r.matched))::int AS historical_accepted,
+        (count(*) FILTER (WHERE r.status = 'PENDING'))::int AS pending_total,
+        (count(*) FILTER (WHERE r.status = 'PENDING' AND r.active_offer))::int AS pending_active,
+        (count(*) FILTER (WHERE r.status = 'PENDING' AND r."createdAt" <= b.cutoff))::int AS pending_old
+      FROM request_base r CROSS JOIN bounds b
+    ), technician_metrics AS (
+      SELECT
+        (count(*) FILTER (WHERE t."approvalStatus" = 'APPROVED'))::int AS approved_active,
+        (count(*) FILTER (WHERE t."approvalStatus" = 'APPROVED' AND NOT EXISTS (
+          SELECT 1 FROM "ServiceRequest" sr WHERE sr."technicianId" = t.id AND sr.status IN ('ACCEPTED', 'IN_PROGRESS')
+        )))::int AS available_now,
+        (count(*) FILTER (WHERE t."approvalStatus" = 'PENDING'))::int AS pending_approval
+      FROM "Technician" t JOIN "User" u ON u.id = t."userId"
+      WHERE u."accountStatus" = 'ACTIVE' AND u."isTestUser" = false
+    )
+    SELECT r.*, t.* FROM request_metrics r CROSS JOIN technician_metrics t
+  `);
+  const rate = (accepted, total) => total === 0 ? null : Math.round(10000 * accepted / total) / 100;
+  const current = { from: currentFrom.toISOString(), to: cutoff.toISOString(), accepted: row.current_accepted,
+    total: row.current_total, value: rate(row.current_accepted, row.current_total) };
+  const previous = { from: previousFrom.toISOString(), to: currentFrom.toISOString(), accepted: row.previous_accepted,
+    total: row.previous_total, value: rate(row.previous_accepted, row.previous_total) };
+  return {
+    generatedAt: instant.toISOString(), filters: { excludeTestUsers: true, excludeAdminModeration: true },
+    matchRate: { current, previous,
+      deltaPp: current.value === null || previous.value === null ? null : Number((current.value - previous.value).toFixed(2)),
+      historical: { to: cutoff.toISOString(), accepted: row.historical_accepted, total: row.historical_total,
+        value: rate(row.historical_accepted, row.historical_total) } },
+    pendingRequests: { total: row.pending_total, withActiveOffer: row.pending_active,
+      withoutActiveOffer: row.pending_total - row.pending_active, olderThan24h: row.pending_old },
+    technicians: { approvedActive: row.approved_active, availableNow: row.available_now, pendingApproval: row.pending_approval },
+  };
+}
+
 async function listAdminRequests(filters, actor, { prisma, databaseDiagnostics }) {
   requireAdmin(actor);
   const where = validateRequestFilters(filters);
@@ -233,4 +307,4 @@ async function cancelAdminRequest(id, actor, { prisma, now = () => new Date(), d
   }, { isolationLevel: 'ReadCommitted' });
 }
 
-module.exports = { listAdminUsers, listAdminRequests, listAdminTechnicians, getAdminTechnician, reviewTechnician, suspendAccount, reactivateAccount, cancelAdminRequest };
+module.exports = { getAdminStats, listAdminUsers, listAdminRequests, listAdminTechnicians, getAdminTechnician, reviewTechnician, suspendAccount, reactivateAccount, cancelAdminRequest };
