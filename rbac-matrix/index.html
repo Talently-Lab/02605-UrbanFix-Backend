@@ -250,7 +250,7 @@
 <td style="text-align: center;">Sí</td>
 <td style="text-align: center;">No</td>
 <td style="text-align: center;">No</td>
-<td>Solicitud propia PENDING, sin asignación ni oferta vigente. Aplicar RN-008 y D-050: RELEASED permite reselección si el técnico sigue siendo elegible y disponible, sin levantar exclusiones por rechazo o vencimiento previo.</td>
+<td>Solicitud propia PENDING, sin asignación ni oferta vigente. Aplicar RN-008, D-050 y D-054: RELEASED permite reselección si el técnico sigue siendo elegible y disponible, sin levantar exclusiones por rechazo, vencimiento previo o asignación retirada por suspensión.</td>
 </tr>
 <tr>
 <td>Consultar oferta o trabajo (R)</td>
@@ -330,6 +330,13 @@
 <td>Email para moderación. Excluir teléfono del cliente y passwordHash.</td>
 </tr>
 <tr>
+<td>Consultar estadísticas del panel (R)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Sí</td>
+<td>GET /api/admin/stats. ADMIN ACTIVE; tres widgets agregados, sin datos personales ni escrituras. Excluir cuentas de prueba; Match Rate conforme a D-055 y corrección NULL DQ-09. Sin parámetros de simulación temporal.</td>
+</tr>
+<tr>
 <td>Revisar y aprobar perfiles (R/U)</td>
 <td style="text-align: center;">No</td>
 <td style="text-align: center;">No</td>
@@ -355,7 +362,7 @@
 <p>C = Crear · R = Leer · U = Actualizar · D = Eliminar.</p>
 <p>D-029.</p>
 <p>Al aceptar una oferta, se liberan inmediatamente las demás ofertas pendientes y vigentes del técnico. Sus solicitudes quedan PENDING, sin técnico asignado. Las ofertas liberadas se registran como RELEASED y las ya vencidas como EXPIRED.</p>
-<p>RN-008. Si el técnico rechaza una solicitud o pasan 24 horas sin respuesta, queda excluido de esa solicitud, pero puede recibir otras. La solicitud vuelve a estar disponible sin técnico asignado. El motivo se conserva por separado mediante REJECTED o EXPIRED. D-050. RELEASED permite volver a seleccionar al técnico si es elegible y está disponible, siempre que no exista exclusión previa por rechazo o vencimiento.</p>
+<p>RN-008. Si el técnico rechaza una solicitud o pasan 24 horas sin respuesta, queda excluido de esa solicitud, pero puede recibir otras. La solicitud vuelve a estar disponible sin técnico asignado. El motivo se conserva por separado mediante REJECTED o EXPIRED. D-050. RELEASED permite volver a seleccionar al técnico si es elegible y está disponible, siempre que no exista exclusión previa por RN-008 o D-054.</p>
 <p>D-041. Al suspender un técnico con solicitud ACCEPTED, esta vuelve a PENDING sin técnico asignado. Si está IN_PROGRESS, Admin debe confirmar la cancelación. Esta regla de suspensión es independiente de D-029.</p>
 <p>D-049. Al suspender un técnico, sus ofertas pendientes y vigentes pasan a RELEASED y las ya vencidas a EXPIRED. Las solicitudes correspondientes quedan PENDING y sin asignación.</p>
 <p>D-052. Al suspender un cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las IN_PROGRESS, Admin debe confirmar la cancelación. Se conserva el historial.</p>
@@ -371,8 +378,8 @@
 <p><strong>Decisiones funcionales vigentes:</strong></p>
 <p>S6-04 resolvió el acceso a description: ADMIN recibe el texto íntegro. Se excluyen los campos estructurados de dirección y teléfono, pero existe un riesgo residual de datos personales introducidos en el texto libre. No se aplica redacción automática.</p>
 <p>S6-04 resolvió la confirmación de D-041/D-052: body opcional con confirmInProgressCancellation booleano estricto. Con IN_PROGRESS, ausencia o false producen 409 sin efectos; true cancela los trabajos afectados y suspende atómicamente. S6-02.A resolvió la conservación histórica mediante la primera aceptación de ServiceRequest y acceptedAt/unassignedAt internos de ServiceOffer. Solo CLIENT y TECHNICIAN pueden ser suspendidos o reactivados; ADMIN no es administrable por estos endpoints.</p>
-<p><strong>Decisión funcional pendiente:</strong></p>
-<p>Permanece pendiente de PM si el mismo técnico puede volver a seleccionarse después de una retirada D-041. No se incorpora una exclusión nueva ni se certifica ese escenario.</p>
+<p><strong>Decisión funcional resuelta (D-054):</strong></p>
+<p>D-054. El técnico cuya asignación fue retirada por suspensión queda excluido de esa solicitud incluso después de reactivar su cuenta. La oferta histórica conserva ACCEPTED y unassignedAt no nulo. La búsqueda con requestId lo omite y la reoferta devuelve HTTP 409 /problems/technician-excluded. Puede recibir otras solicitudes; D-050 sigue permitiendo reseleccionar ofertas RELEASED cuando no exista exclusión por RN-008 o D-054.</p>
 <h2 id="correspondencia-con-el-embudo-de-adquisicion">Correspondencia con el embudo de adquisición</h2>
 <p>El embudo utiliza los permisos de registro público de CLIENT y TECHNICIAN, login de cuentas activas y consulta de la identidad y del estado de aprobación propios. Estas acciones ya están reflejadas en la matriz.</p>
 <p>Una cuenta técnica activa puede iniciar sesión y consultar su estado de aprobación.</p>

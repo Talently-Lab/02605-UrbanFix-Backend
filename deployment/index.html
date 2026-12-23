@@ -259,6 +259,8 @@ pnpm exec prisma migrate status --config=prisma7.config.ts
 <p><code>migrate deploy</code> escribe el esquema y <code>_prisma_migrations</code>. Ejecutarlo en un proceso hijo separado que reciba exclusivamente <code>DATABASE_URL</code> del destino autorizado y <code>DOTENV_CONFIG_PATH</code> apuntando a <code>os.devNull</code>, además de las variables del sistema necesarias.</p>
 <p>La configuración Prisma lee <code>DATABASE_URL</code>; las guardas del seed no protegen el CLI de migraciones. Verificar su URL efectiva de manera independiente antes de invocarlo.</p>
 <p>Aplicar únicamente las migraciones versionadas y aprobadas del repositorio. Comprobar nombres, finalización y checksums SHA-256 contra los archivos correspondientes.</p>
+<p>En Neon QA están aplicadas las seis migraciones versionadas y su historial en <code>_prisma_migrations</code> está regularizado. Sigue pendiente confirmar su reconocimiento mediante <code>prisma migrate status</code> contra ese destino.</p>
+<p><strong>Limitación conocida del CLI local:</strong> Prisma 7.10.1 en Windows presenta P1001 al conectar con Neon QA, con causa raíz no determinada. Esta deuda técnica no bloqueante no implica un fallo de la conectividad API–Neon, ya verificada. No reaplicar migraciones para resolver el error de conectividad.</p>
 <h3 id="carga-de-datos-de-referencia">Carga de datos de referencia</h3>
 <p>Una vez preparado el esquema, cargar el catálogo oficial y exclusivamente el dataset correspondiente al destino autorizado:</p>
 <pre><code class="language-powershell">pnpm exec prisma db seed --config=prisma7.config.ts -- --mode=catalog
@@ -419,6 +421,10 @@ pnpm exec prisma db seed --config=prisma7.config.ts -- --mode=volume
 <tr>
 <td><code>JWT_SECRET</code></td>
 <td>Secreto aleatorio para la firma de JWT</td>
+</tr>
+<tr>
+<td><code>NODE_ENV</code></td>
+<td><code>production</code> en el servicio Render QA</td>
 </tr>
 <tr>
 <td><code>FRONTEND_URL</code></td>
@@ -788,7 +794,7 @@ pnpm exec prisma db seed --config=prisma7.config.ts -- --mode=volume
 <h4 id="golden-volume-y-data-analytics">Golden, Volume y Data Analytics</h4>
 <p>Conservar los resultados y aserciones de Golden/Volume, incluidas ambas variantes de moderación. Las nuevas columnas representan hechos ya existentes en los generadores y los <code>unassignedAt</code> de referencia son nulos. Los seeds conservan la carga por lotes y el rechazo de discrepancias, sin actualizar registros existentes.</p>
 <p>Para atribuir la activación del técnico, utilizar <code>ServiceOffer.technicianId</code> y <code>ServiceOffer.acceptedAt</code>, manteniendo <code>EXISTS</code>, filtros, cohortes y operadores temporales. La disponibilidad histórica utiliza los intervalos de cada oferta aceptada y su <code>unassignedAt</code>.</p>
-<p><code>ServiceRequest.acceptedAt</code> conserva la primera aceptación y continúa siendo la fuente para aceptación, liquidez, mediana, P90 y match rate. Técnicos activos conserva aceptaciones y rechazos y su ventana sobre <code>ServiceOffer.createdAt</code>; no filtrar el historial por <code>unassignedAt</code> nulo. Estas consideraciones no modifican fórmulas ni incorporan métricas o endpoints analíticos.</p>
+<p><code>ServiceRequest.acceptedAt</code> conserva la primera aceptación histórica y continúa siendo la fuente para liquidez, mediana y P90. El Match Rate aplica D-055: cuenta cada solicitud una sola vez si existe una oferta <code>ServiceOffer</code> en estado <code>ACCEPTED</code> con <code>unassignedAt</code> nulo, conforme a los filtros y cohortes del <a href="../api-contract/">contrato API</a>. Una aceptación desasignada no cuenta; una nueva aceptación no desasignada restablece el match y una cancelación por Admin lo conserva mientras esa aceptación siga sin desasignar. La primera aceptación de la solicitud permanece intacta. Técnicos activos conserva aceptaciones y rechazos y su ventana sobre <code>ServiceOffer.createdAt</code>; ese historial no se limita a ofertas con <code>unassignedAt</code> nulo. Esta distinción no modifica las definiciones de Liquidez, mediana, P90 ni técnicos activos.</p>
 <h2 id="verificacion-del-deployment">Verificación del deployment</h2>
 <p>Después de cada despliegue, comprobar:</p>
 <ul>

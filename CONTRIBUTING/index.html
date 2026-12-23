@@ -261,7 +261,33 @@
 <li>El cambio respete el alcance y las decisiones aprobadas.</li>
 <li>Se cumplan los permisos y las reglas del repositorio.</li>
 </ul>
-<p>Si una revisión necesaria sigue pendiente, se coordinará su resolución antes del merge. Una vez satisfechas las condiciones, podrá realizarse el merge sin esperar a que transcurran las 24 horas.</p>
+<p>Si una revisión necesaria sigue pendiente, se coordinará su resolución antes del merge, salvo que se cumplan las condiciones del procedimiento de merge excepcional establecido en la sección 3.3. Una vez satisfechas las condiciones del procedimiento habitual, podrá realizarse el merge sin esperar a que transcurran las 24 horas.</p>
+<h3 id="33-merge-excepcional">3.3. Merge excepcional</h3>
+<p>Para evitar bloqueos que afecten el avance del equipo, se contempla un procedimiento de merge excepcional, aplicable tanto a Frontend como a Backend, sujeto al cumplimiento de todas las siguientes condiciones:</p>
+<ul>
+<li>
+<p>Existe un bloqueo real que afecta el avance del equipo.</p>
+</li>
+<li>
+<p>El responsable de la revisión no está disponible y ha transcurrido el período de revisión acordado.</p>
+</li>
+<li>
+<p>No hay impedimentos técnicos y las verificaciones correspondientes fueron completadas satisfactoriamente.</p>
+</li>
+<li>
+<p>No existen riesgos críticos conocidos ni observaciones bloqueantes pendientes.</p>
+</li>
+<li>
+<p>La excepción cuenta con autorización expresa del Project Manager y queda documentada en el PR.</p>
+</li>
+<li>
+<p>La revisión pendiente se realiza posteriormente y, si se requieren correcciones, se gestionan mediante un Pull Request independiente.</p>
+</li>
+</ul>
+<p>El merge excepcional deberá realizarse únicamente sobre la rama develop, no directamente sobre main.</p>
+<p>Para integrar los cambios en main, primero deberá completarse la revisión adicional pendiente, resolverse las posibles observaciones y pasar las verificaciones correspondientes.</p>
+<p>El merge excepcional modifica el momento de la revisión adicional, pero no elimina su obligatoriedad ni constituye una autorización automática para omitir revisiones.</p>
+<p>El objetivo es evitar bloqueos en el desarrollo sin comprometer la calidad del código, la seguridad, la estabilidad de la rama principal ni la integración entre Frontend y Backend.</p>
 <h2 id="4-principios-de-colaboracion">4. Principios de colaboración</h2>
 <ul>
 <li>Priorizar cambios pequeños, claros y verificables.</li>

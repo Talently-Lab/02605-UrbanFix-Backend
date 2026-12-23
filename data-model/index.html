@@ -157,6 +157,10 @@
               <ul class="nav flex-column">
               </ul>
             </li>
+            <li class="nav-item" data-bs-level="2"><a href="#estadisticas-agregadas-del-panel-administrativo" class="nav-link">Estadísticas agregadas del panel administrativo</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
             <li class="nav-item" data-bs-level="2"><a href="#campos" class="nav-link">Campos</a>
               <ul class="nav flex-column">
               </ul>
@@ -215,6 +219,10 @@
 <p><strong>TechnicianNeighborhood:</strong> cobertura declarada por el Técnico.</p>
 <p><strong>ServiceRequest:</strong> solicitud, titular, asignación y estado del trabajo.</p>
 <p><strong>ServiceOffer:</strong> destinatario, vigencia y resultado de cada oferta.</p>
+<h2 id="estadisticas-agregadas-del-panel-administrativo">Estadísticas agregadas del panel administrativo</h2>
+<p>GET /api/admin/stats utiliza únicamente las relaciones existentes de User, Technician, ServiceRequest y ServiceOffer. D-055 define el match por existencia de una oferta ACCEPTED con unassignedAt nulo, sin multiplicar solicitudes por su historial de ofertas. Las aceptaciones desasignadas no cuentan y una nueva aceptación sí cuenta; una cancelación por Admin sigue contando si conserva la oferta aceptada sin desasignar. ServiceRequest.acceptedAt conserva la primera aceptación histórica.</p>
+<p>R2 excluye clientes de prueba de las solicitudes, técnicos de prueba de las ofertas consideradas y sus cuentas del widget de técnicos. DQ-09 conserva las solicitudes sin cancelador al excluir únicamente moderación administrativa anterior a la primera aceptación. Una consulta SELECT agregada y parametrizada calcula los tres widgets con un reloj UTC y un snapshot; no añade tablas, vistas, campos, índices ni escrituras. Las cohortes, porcentajes y la respuesta se definen en el bloque 27 del <a href="../api-contract/">contrato API</a>.</p>
+<p>Esta definición del Match Rate sustituye la fórmula anterior que contaba cualquier ServiceRequest.acceptedAt no nulo. No cambia el cálculo de Liquidez ni incorpora ServiceOffer.respondedAt, eventos o reportes de Fase 2.</p>
 <h2 id="campos">Campos</h2>
 <p>phone pertenece a User y es obligatorio en el registro de CLIENT y TECHNICIAN; permanece nulo para ADMIN. La solicitud obtiene el teléfono del cliente mediante su relación con User y el del técnico mediante Technician.user.</p>
 <p>D-040. Todos los roles pueden editar su propio nombre mediante PATCH /api/usuarios/me. Solo CLIENT puede editar su teléfono. El teléfono del técnico no es editable en el MVP.</p>
@@ -252,7 +260,7 @@
 <p>D-041. Al suspender al técnico de una solicitud ACCEPTED, la solicitud vuelve a PENDING y technicianId queda nulo. Si está IN_PROGRESS, Admin debe confirmar la cancelación. Esta regla corresponde a la suspensión y es independiente de la liberación de otras ofertas por aceptación de D-029.</p>
 <p>ServiceRequest.acceptedAt conserva la primera aceptación histórica y nunca se sobrescribe ni se elimina al volver a PENDING o aceptar otra oferta. ServiceOffer.acceptedAt registra la aceptación de esa oferta específica. ServiceOffer.unassignedAt registra exclusivamente la retirada de la asignación por D-041; no representa finalización, cancelación ordinaria ni liberación de ofertas pendientes.</p>
 <p>La oferta retirada conserva ACCEPTED y sus timestamps. Una nueva selección crea otra oferta. ServiceRequest.technicianId identifica la asignación vigente, mientras que las ofertas aceptadas permiten atribuir cada aceptación histórica a su técnico. ACCEPTED, REJECTED y EXPIRED conservan sus resultados históricos. Los dos nuevos campos son internos y no amplían las respuestas de API.</p>
-<p>El modelo conserva el historial requerido por la suspensión, aceptación, rechazo y reselección implementadas; sus condiciones se describen en el <a href="../api-contract/">contrato API</a>. La aplicación de la migración y su verificación requieren autorización y comprobación del entorno de destino. Sigue pendiente de definición del PM si el mismo técnico puede volver a seleccionarse tras una retirada D-041.</p>
+<p>El modelo conserva el historial requerido por la suspensión, aceptación, rechazo y reselección implementadas; sus condiciones se describen en el <a href="../api-contract/">contrato API</a>. La aplicación de la migración y su verificación requieren autorización y comprobación del entorno de destino. D-054 excluye de la misma solicitud al técnico cuya asignación fue retirada por suspensión, incluso después de reactivarlo. Se identifica por ServiceOffer.status ACCEPTED y unassignedAt no nulo, sin modificar el historial ni agregar campos.</p>
 <p>D-049. Al suspender al técnico, sus ofertas pendientes y vigentes pasan a RELEASED y las ya vencidas a EXPIRED. Las solicitudes correspondientes quedan PENDING y sin asignación.</p>
 <p>D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las IN_PROGRESS, Admin debe confirmar la cancelación. Se conservan el historial y las fechas de aceptación; se aplican las reglas de cierre de ofertas. S6-04 define confirmInProgressCancellation como booleano estricto opcional en la petición de suspensión. Si existen IN_PROGRESS y no es true, la transacción devuelve 409 sin modificaciones. Con true, cancelación y suspensión son atómicas. No se agrega un campo persistido ni se cambian timestamps de ofertas aceptadas por una cancelación ordinaria.</p>
 <p>D-053. La reactivación restablece el acceso según las condiciones vigentes, sin restaurar solicitudes ni ofertas anteriores.</p>
@@ -268,7 +276,7 @@
 <p>Índices de oferta: (requestId, technicianId, status) apoya la exclusión por rechazo o vencimiento; (technicianId, status, expiresAt) apoya la consulta de ofertas vigentes y su liberación.</p>
 <p>PostgreSQL agrega los índices únicos parciales documentados en Migraciones.</p>
 <p>Crear la solicitud y su oferta inicial forma una sola transacción.</p>
-<p>La reoferta verifica titularidad, elegibilidad y vigencia; registra EXPIRED si la oferta anterior venció y todavía figura PENDING. D-050. Una oferta RELEASED permite volver a seleccionar al técnico si es elegible y está disponible; se mantiene la exclusión por rechazo o vencimiento previo (RN-008).</p>
+<p>La reoferta verifica titularidad, elegibilidad y vigencia; registra EXPIRED si la oferta anterior venció y todavía figura PENDING. D-050. Una oferta RELEASED permite volver a seleccionar al técnico si es elegible y está disponible; se mantienen las exclusiones por rechazo o vencimiento previo (RN-008) y por asignación retirada por suspensión (D-054).</p>
 <p>La aceptación verifica estado, vigencia y disponibilidad, asigna el trabajo y libera las demás ofertas vigentes en una transacción.</p>
 <p>Crear y aceptar ofertas se coordinan sobre el mismo Técnico para evitar carreras.</p>
 <p>La cancelación cambia la solicitud y deja inoperable su oferta abierta en la misma transacción.</p>

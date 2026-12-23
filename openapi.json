@@ -3,7 +3,7 @@
   "info": {
     "title": "UrbanFix Backend API",
     "version": "1.0.0",
-    "description": "Especificación de las operaciones implementadas del Backend: autenticación, perfiles, catálogos, búsqueda de técnicos, solicitudes, ofertas dirigidas, aceptación, rechazo, reselección, ciclo de vida y moderación administrativa. No incluye las métricas ni la telemetría planificadas. Números y ejemplos son ficticios. La disponibilidad en QA debe contrastarse con el commit desplegado y el esquema aplicado. Permanece pendiente de definición funcional D-041 la reselección del mismo técnico después de una retirada por suspensión."
+    "description": "Especificación de las operaciones implementadas del Backend: autenticación, perfiles, catálogos, búsqueda de técnicos, solicitudes, ofertas dirigidas, aceptación, rechazo, reselección, ciclo de vida y moderación administrativa. Incluye las estadísticas agregadas del panel administrativo; no incluye otros reportes analíticos ni la telemetría planificada. Números y ejemplos son ficticios. La disponibilidad en QA debe contrastarse con el commit desplegado y el esquema aplicado. D-054 excluye de la misma solicitud al técnico cuya asignación fue retirada por suspensión, incluso después de reactivarlo."
   },
   "servers": [
     {
@@ -573,7 +573,7 @@
         ],
         "operationId": "searchEligibleTechnicians",
         "summary": "Buscar técnicos elegibles",
-        "description": "Solo CLIENT ACTIVE. Técnicos APPROVED y ACTIVE, con categoría y barrio coincidentes, sin trabajos ACCEPTED o IN_PROGRESS. requestId exige solicitud propia PENDING y filtros coincidentes; excluye REJECTED, EXPIRED y PENDING con expiresAt alcanzado de esa solicitud. RELEASED por sí solo no excluye. preferredTime no interviene. Sin paginación ni orden definidos. Devuelve [] si no hay coincidencias; nunca nombre ni teléfono.",
+        "description": "Solo CLIENT ACTIVE. Técnicos APPROVED y ACTIVE, con categoría y barrio coincidentes, sin trabajos ACCEPTED o IN_PROGRESS. requestId exige solicitud propia PENDING y filtros coincidentes; excluye REJECTED, EXPIRED y PENDING con expiresAt alcanzado de esa solicitud. D-054 también excluye ACCEPTED con unassignedAt no nulo por retirada de asignación tras suspensión, incluso después de reactivar al técnico. RELEASED por sí solo no excluye (D-050). preferredTime no interviene. Sin paginación ni orden definidos. Devuelve [] si no hay coincidencias; nunca nombre ni teléfono.",
         "security": [
           {
             "bearerAuth": []
@@ -1208,7 +1208,7 @@
         ],
         "operationId": "createServiceOffer",
         "summary": "Seleccionar otro tecnico",
-        "description": "CLIENT ACTIVE titular. Solicitud PENDING sin asignacion ni oferta vigente. Revalida elegibilidad y disponibilidad bajo locks. RN-008 excluye rechazo o vencimiento; D-050 permite RELEASED. Expira ofertas PENDING vencidas solo dentro de una operacion exitosa y crea una oferta nueva de 24 horas. Repetir mientras existe oferta vigente devuelve 409. La exclusion por retirada D-041 sigue pendiente de PM.",
+        "description": "CLIENT ACTIVE titular. Solicitud PENDING sin asignacion ni oferta vigente. Revalida elegibilidad y disponibilidad bajo locks. RN-008 excluye rechazo o vencimiento; D-050 permite RELEASED si no existe otra exclusion. D-054 excluye al tecnico con una oferta ACCEPTED y unassignedAt no nulo en esa solicitud, incluso despues de reactivarlo: HTTP 409 technician-excluded sin escrituras. Expira ofertas PENDING vencidas solo dentro de una operacion exitosa y crea una oferta nueva de 24 horas. Repetir mientras existe oferta vigente devuelve 409.",
         "security": [
           {
             "bearerAuth": []
@@ -1528,7 +1528,7 @@
         ],
         "operationId": "acceptServiceOffer",
         "summary": "Aceptar oferta dirigida y liberar las demas ofertas pendientes del tecnico",
-        "description": "TECHNICIAN ACTIVE APPROVED destinatario, elegible y sin trabajo ACCEPTED o IN_PROGRESS. Solicitud PENDING sin asignacion; oferta PENDING con expiresAt estrictamente posterior al instante posterior a todos los locks. Transaccion atomica: asigna solicitud, registra aceptacion de oferta, conserva la primera aceptacion de solicitud y libera otras ofertas vigentes como RELEASED o vencidas como EXPIRED. Sin body. Reintento: 200 solo mientras la asignacion sigue ACCEPTED por esa oferta y ese tecnico; conserva timestamps y no repite liberaciones. El historial reconoce al destinatario antes de validar vigencia. La reseleccion del mismo tecnico tras D-041 sigue pendiente de PM.",
+        "description": "TECHNICIAN ACTIVE APPROVED destinatario, elegible y sin trabajo ACCEPTED o IN_PROGRESS. Solicitud PENDING sin asignacion; oferta PENDING con expiresAt estrictamente posterior al instante posterior a todos los locks. Transaccion atomica: asigna solicitud, registra aceptacion de oferta, conserva la primera aceptacion de solicitud y libera otras ofertas vigentes como RELEASED o vencidas como EXPIRED. Sin body. Reintento: 200 solo mientras la asignacion sigue ACCEPTED por esa oferta y ese tecnico; conserva timestamps y no repite liberaciones. El historial reconoce al destinatario antes de validar vigencia. D-054 impide volver a seleccionar al tecnico retirado por suspension para esa solicitud, incluso despues de reactivarlo.",
         "security": [
           {
             "bearerAuth": []
@@ -2164,6 +2164,152 @@
                   "items": {
                     "$ref": "#/components/schemas/AssignedServiceRequest"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization ausente: /problems/authentication-required. Authorization presente pero vacio, solo espacios, Bearer sin token, token malformado o firma invalida: /problems/invalid-token. JWT correctamente firmado pero vencido: /problems/token-expired. Todos devuelven HTTP 401 antes de consultar la cuenta o ejecutar la operacion protegida.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "authenticationRequired": {
+                    "summary": "Encabezado Authorization ausente",
+                    "value": {
+                      "type": "/problems/authentication-required",
+                      "title": "Autenticación requerida",
+                      "status": 401,
+                      "detail": "Iniciá sesión para continuar."
+                    }
+                  },
+                  "invalidToken": {
+                    "summary": "Encabezado vacio, solo espacios, Bearer sin token o token invalido",
+                    "value": {
+                      "type": "/problems/invalid-token",
+                      "title": "Sesión inválida",
+                      "status": 401,
+                      "detail": "La sesión no es válida. Iniciá sesión nuevamente."
+                    }
+                  },
+                  "tokenExpired": {
+                    "summary": "JWT correctamente firmado pero vencido",
+                    "value": {
+                      "type": "/problems/token-expired",
+                      "title": "Sesión vencida",
+                      "status": 401,
+                      "detail": "Tu sesión venció. Iniciá sesión nuevamente para continuar."
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Authorization ausente: Bearer realm=\"urbanfix\". Token invalido o vencido, incluido encabezado vacio o Bearer sin token: Bearer realm=\"urbanfix\", error=\"invalid_token\"."
+              }
+            }
+          },
+          "403": {
+            "description": "Cuenta suspendida, rol sin permiso o, para el detalle, perfil técnico no aprobado.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno sanitizado con traceId; no expone datos, SQL ni credenciales.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/stats": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "getAdminStats",
+        "summary": "Consultar los tres indicadores del panel administrativo",
+        "description": "ADMIN ACTIVE. Solo agregados, sin datos personales ni escrituras. Sin parametros: asOf y cualquier filtro producen 400. Un reloj UTC y una consulta SQL con snapshot consistente. D-055: match si existe una oferta ACCEPTED con unassignedAt nulo, sin duplicar solicitudes; una retirada no cuenta, una nueva aceptacion vuelve a contar y cancelar por Admin conserva el match si la oferta no fue desasignada. DQ-09: COALESCE preserva solicitudes sin cancelador. Excluye clientes de prueba de solicitudes y tecnicos de prueba de ofertas y conteos. Excluye moderacion administrativa anterior a la primera aceptacion. Cohortes por createdAt: actual [ahora-8d,ahora-24h), anterior [ahora-15d,ahora-8d), historica antes de ahora-24h. Porcentajes a dos decimales; null con denominador cero; delta en puntos porcentuales o null. Pendientes: oferta PENDING con expiresAt mayor al reloj; antiguedad inclusiva de 24h. Disponibles: APPROVED y ACTIVE sin ningun trabajo ACCEPTED o IN_PROGRESS. pendingApproval: PENDING y ACTIVE. Estados actuales, sin reconstruccion historica. Objetivo local menor de 500ms con Volume.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Estadisticas agregadas calculadas por Backend",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStats"
+                },
+                "example": {
+                  "generatedAt": "2026-12-07T15:00:00.000Z",
+                  "filters": {
+                    "excludeTestUsers": true,
+                    "excludeAdminModeration": true
+                  },
+                  "matchRate": {
+                    "current": {
+                      "from": "2026-11-29T15:00:00.000Z",
+                      "to": "2026-12-06T15:00:00.000Z",
+                      "accepted": 10,
+                      "total": 13,
+                      "value": 76.92
+                    },
+                    "previous": {
+                      "from": "2026-11-22T15:00:00.000Z",
+                      "to": "2026-11-29T15:00:00.000Z",
+                      "accepted": 1,
+                      "total": 1,
+                      "value": 100
+                    },
+                    "deltaPp": -23.08,
+                    "historical": {
+                      "to": "2026-12-06T15:00:00.000Z",
+                      "accepted": 11,
+                      "total": 14,
+                      "value": 78.57
+                    }
+                  },
+                  "pendingRequests": {
+                    "total": 3,
+                    "withActiveOffer": 1,
+                    "withoutActiveOffer": 2,
+                    "olderThan24h": 2
+                  },
+                  "technicians": {
+                    "approvedActive": 5,
+                    "availableNow": 2,
+                    "pendingApproval": 1
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos: enum, UUID, campos obligatorios, opcionales o adicionales. Incluye errors por campo cuando corresponde; JSON inválido usa /problems/invalid-json.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -2900,7 +3046,7 @@
         ],
         "operationId": "suspendAccount",
         "summary": "Suspender una cuenta de cliente o tecnico",
-        "description": "ADMIN ACTIVE; solo CLIENT y TECHNICIAN. confirmInProgressCancellation booleano estricto opcional. IN_PROGRESS sin confirmacion o false: 409 sin efectos. True cancela todos los IN_PROGRESS afectados y suspende atomicamente. D-041: ACCEPTED del tecnico vuelve PENDING sin asignacion, preserva primera aceptacion, oferta ACCEPTED y acceptedAt; registra unassignedAt. D-049: PENDING vigentes a RELEASED y vencidas a EXPIRED. D-052: cancela solicitudes PENDING y ACCEPTED del cliente y cierra ofertas, preservando historia. D-051 bloquea login/JWT previos. Reintento SUSPENDED: 200 sin efectos. D-053: reactivacion no restaura datos. Un reloj posterior a locks ordenados cuentas, tecnicos, solicitudes y ofertas. Si nuevos participantes impiden mantener ese orden: 409 sin efectos. Reseleccion del mismo tecnico D-041 pendiente y no certificada.",
+        "description": "ADMIN ACTIVE; solo CLIENT y TECHNICIAN. confirmInProgressCancellation booleano estricto opcional. IN_PROGRESS sin confirmacion o false: 409 sin efectos. True cancela todos los IN_PROGRESS afectados y suspende atomicamente. D-041: ACCEPTED del tecnico vuelve PENDING sin asignacion, preserva primera aceptacion, oferta ACCEPTED y acceptedAt; registra unassignedAt. D-049: PENDING vigentes a RELEASED y vencidas a EXPIRED. D-052: cancela solicitudes PENDING y ACCEPTED del cliente y cierra ofertas, preservando historia. D-051 bloquea login/JWT previos. Reintento SUSPENDED: 200 sin efectos. D-053: reactivacion no restaura datos. Un reloj posterior a locks ordenados cuentas, tecnicos, solicitudes y ofertas. Si nuevos participantes impiden mantener ese orden: 409 sin efectos. D-054 excluye al tecnico retirado de esa solicitud incluso despues de reactivarlo; D-050 conserva la reseleccion de RELEASED sin otras causas de exclusion.",
         "security": [
           {
             "bearerAuth": []
@@ -4767,6 +4913,214 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          }
+        }
+      },
+      "AdminStats": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "generatedAt",
+          "filters",
+          "matchRate",
+          "pendingRequests",
+          "technicians"
+        ],
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "excludeTestUsers",
+              "excludeAdminModeration"
+            ],
+            "properties": {
+              "excludeTestUsers": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "excludeAdminModeration": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            }
+          },
+          "matchRate": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "current",
+              "previous",
+              "deltaPp",
+              "historical"
+            ],
+            "properties": {
+              "current": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "from",
+                  "to",
+                  "accepted",
+                  "total",
+                  "value"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "accepted": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "value": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              },
+              "previous": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "from",
+                  "to",
+                  "accepted",
+                  "total",
+                  "value"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "accepted": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "value": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              },
+              "deltaPp": {
+                "type": "number",
+                "nullable": true,
+                "minimum": -100,
+                "maximum": 100
+              },
+              "historical": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "to",
+                  "accepted",
+                  "total",
+                  "value"
+                ],
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "accepted": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "value": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              }
+            }
+          },
+          "pendingRequests": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "total",
+              "withActiveOffer",
+              "withoutActiveOffer",
+              "olderThan24h"
+            ],
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "withActiveOffer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "withoutActiveOffer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "olderThan24h": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "technicians": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "approvedActive",
+              "availableNow",
+              "pendingApproval"
+            ],
+            "properties": {
+              "approvedActive": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "availableNow": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "pendingApproval": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         }
       },

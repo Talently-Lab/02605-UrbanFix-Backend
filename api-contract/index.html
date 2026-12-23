@@ -294,6 +294,12 @@
 </tr>
 <tr>
 <td>GET</td>
+<td>/api/admin/stats</td>
+<td>Consultar los tres indicadores agregados del panel administrativo.</td>
+<td>Admin</td>
+</tr>
+<tr>
+<td>GET</td>
 <td>/api/admin/usuarios</td>
 <td>Consultar el listado de cuentas para administración.</td>
 <td>Admin</td>
@@ -678,7 +684,7 @@ La exclusión de cuentas suspendidas de las métricas y el historial de logins q
 <p>id identifica Technician. specialties es un array de ServiceCategory. neighborhoods es un array de objetos con id UUID y name string.</p>
 <p>La búsqueda no devuelve el nombre ni el teléfono del técnico. Conforme a RN-015 y RN-032, el cliente solo puede acceder a estos datos después de que el técnico acepte la solicitud.</p>
 <p>Solo aparecen técnicos aprobados, con cuenta activa, que coinciden con el servicio y el barrio y no tienen trabajos ACCEPTED o IN_PROGRESS.</p>
-<p>Con requestId, también se excluyen quienes rechazaron esa solicitud o dejaron vencer su oferta (RN-008). D-050. Una oferta RELEASED no impide volver a seleccionar al técnico si cumple los requisitos de elegibilidad y disponibilidad; se mantiene la exclusión por rechazo o vencimiento previo. El horario preferido no interviene en la búsqueda.</p>
+<p>Con requestId, también se excluyen quienes rechazaron esa solicitud o dejaron vencer su oferta (RN-008). D-054. Se excluye al técnico cuya asignación anterior en esa solicitud fue retirada por suspensión, incluso después de reactivar su cuenta; el historial se identifica por una oferta ACCEPTED con unassignedAt no nulo. D-050. Una oferta RELEASED no impide volver a seleccionar al técnico si cumple los requisitos de elegibilidad y disponibilidad; se mantienen las exclusiones por rechazo, vencimiento previo o D-054. El horario preferido no interviene en la búsqueda.</p>
 <h3 id="bloque-9a-creacion-de-solicitud">BLOQUE 9A — CREACIÓN DE SOLICITUD</h3>
 <h4 id="post-apisolicitudes"><code>POST /api/solicitudes</code></h4>
 <p><strong>Actor y respuesta HTTP</strong></p>
@@ -874,11 +880,11 @@ La exclusión de cuentas suspendidas de las métricas y el historial de logins q
 }
 </code></pre>
 <p>id, requestId y technicianId son UUID. status es ServiceOfferStatus. createdAt y expiresAt son Fecha.</p>
-<p>REJECTED y EXPIRED excluyen al técnico de esa solicitud según RN-008. RELEASED no representa un rechazo ni un vencimiento. D-050. El cliente puede volver a seleccionar al técnico cuya oferta fue liberada si cumple los requisitos de elegibilidad y disponibilidad y no está excluido por rechazo o vencimiento previo.</p>
+<p>REJECTED y EXPIRED excluyen al técnico de esa solicitud según RN-008. D-054 también excluye al técnico con una oferta ACCEPTED cuya asignación fue retirada por suspensión (unassignedAt no nulo), incluso tras su reactivación. RELEASED no representa un rechazo, un vencimiento ni una asignación retirada. D-050. El cliente puede volver a seleccionar al técnico cuya oferta fue liberada si cumple los requisitos de elegibilidad y disponibilidad y no está excluido por RN-008 o D-054.</p>
 <p>La creación se realiza bajo control de concurrencia. Dos envíos simultáneos no pueden generar dos ofertas pendientes para la misma solicitud.</p>
 <p>Un reintento mientras ya existe una oferta vigente devuelve conflicto.</p>
 <p>S6-02.B implementa esta operación. Usa el orden de bloqueos cuentas, técnico, solicitud y ofertas; toma un único instante después de adquirirlos y revalida las condiciones dentro de la transacción. Los vencimientos almacenados se materializan únicamente si la creación de la nueva oferta se confirma. Un conflicto no deja cambios parciales ni modifica el historial de aceptación de la solicitud.</p>
-<p>La decisión sobre volver a seleccionar al mismo técnico cuya asignación fue retirada por D-041 sigue pendiente de PM. No se añade una exclusión por suspensión a RN-008 ni se certifica ese escenario; el flujo administrativo que produce la retirada no forma parte de S6-02.B.</p>
+<p>D-054. El intento de volver a seleccionar al técnico cuya asignación fue retirada por suspensión devuelve HTTP 409 con type /problems/technician-excluded y detail «Ese técnico fue desasignado de esta solicitud por suspensión. Elegí otro técnico.». Se conservan las validaciones y la precedencia de errores existentes; no se crea una oferta ni se modifica el historial al rechazar la operación.</p>
 <h3 id="bloque-14-aceptacion-de-oferta">BLOQUE 14 — ACEPTACIÓN DE OFERTA</h3>
 <h4 id="patch-apisolicitudesidaceptar"><code>PATCH /api/solicitudes/:id/aceptar</code></h4>
 <p><strong>Actor y respuesta HTTP</strong></p>
@@ -906,7 +912,7 @@ La exclusión de cuentas suspendidas de las métricas y el historial de logins q
 <p>El control de concurrencia impide asignar dos técnicos a una solicitud o dos trabajos activos al mismo técnico.</p>
 <p>S6-02.C implementa la aceptación y la liberación en una única transacción. Reutiliza la validación de cuenta y aprobación bajo locks, con orden cuentas → técnico → solicitud → ofertas. Antes de tomar el único instante de referencia, bloquea tanto las ofertas de la solicitud como las demás ofertas PENDING del técnico, ordenadas por ID. La clasificación RELEASED/EXPIRED se realiza después de cualquier espera por esos bloqueos, mediante operaciones agrupadas.</p>
 <p>La respuesta conserva el contrato existente: acceptedAt corresponde a la primera aceptación histórica de ServiceRequest. Solo se completa cuando era null. La aceptación de cada oferta se registra internamente en ServiceOffer.acceptedAt, con unassignedAt nulo para la nueva asignación. El reintento exitoso exige solicitud todavía ACCEPTED, técnico asignado coincidente y oferta ACCEPTED no retirada; no vuelve a asignar, cambiar timestamps ni liberar ofertas. IN_PROGRESS, COMPLETED y CANCELLED devuelven conflicto. Las solicitudes relacionadas con las ofertas liberadas no se actualizan.</p>
-<p>La aceptación sucesiva por otro técnico preserva la oferta aceptada y retirada anterior. Esta compatibilidad técnica no define la reselección del mismo técnico tras D-041, que continúa pendiente de PM.</p>
+<p>La aceptación sucesiva por otro técnico preserva la oferta aceptada y retirada anterior. D-054 impide volver a seleccionar al técnico retirado por suspensión para esa misma solicitud, incluso después de reactivarlo.</p>
 <h3 id="bloque-15-rechazo-de-oferta">BLOQUE 15 — RECHAZO DE OFERTA</h3>
 <h4 id="patch-apisolicitudesidrechazar"><code>PATCH /api/solicitudes/:id/rechazar</code></h4>
 <p><strong>Actor y respuesta HTTP</strong></p>
@@ -1193,7 +1199,7 @@ La exclusión de cuentas suspendidas de las métricas y el historial de logins q
 <p>D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las solicitudes IN_PROGRESS, Admin debe confirmar la cancelación. Se aplican las reglas de cierre de ofertas del bloque 19 y se conserva el historial.</p>
 <p>S6-04 conserva ServiceRequest.acceptedAt como primera aceptación histórica. Al retirar una asignación ACCEPTED por D-041, su ServiceOffer conserva ACCEPTED y acceptedAt, registra unassignedAt y la solicitud vuelve a PENDING sin técnico asignado. No se utiliza unassignedAt para cancelación ordinaria, finalización ni liberación de ofertas pendientes. Las cancelaciones D-052 conservan la asignación y las aceptaciones históricas; solo cierran ofertas PENDING, vigentes como CANCELLED y vencidas como EXPIRED.</p>
 <p>Las escrituras administrativas revalidan ADMIN ACTIVE dentro de la transacción. Se bloquean las cuentas relacionadas en orden por ID, luego técnicos, solicitudes y ofertas en el mismo orden determinista. La suspensión comprueba nuevamente su conjunto de participantes después de bloquear las cuentas: si apareció una cuenta no bloqueada, devuelve 409 sin efectos en vez de adquirir locks fuera del protocolo. Se captura un único instante después de todos los locks y se utilizan actualizaciones agrupadas. Los reintentos válidos no escriben ni vuelven a aplicar los efectos. No se amplían índices, schema ni privilegios de PostgreSQL.</p>
-<p>La reselección del mismo técnico después de una retirada D-041 continúa pendiente de PM. No se agrega una exclusión ni se certifica ese escenario. La suspensión y la reactivación implementadas no resuelven esa decisión.</p>
+<p>D-054. La retirada de una asignación por suspensión excluye al técnico de esa solicitud, incluso después de reactivarlo. GET /api/tecnicos con requestId omite al técnico y POST /api/solicitudes/:id/ofertas rechaza su reselección con HTTP 409 /problems/technician-excluded. La reactivación no elimina la exclusión; no impide recibir otras solicitudes. D-050 conserva la reselección de ofertas RELEASED cuando no existe otra exclusión.</p>
 <h3 id="bloque-26-reactivacion-de-cuenta">BLOQUE 26 — REACTIVACIÓN DE CUENTA</h3>
 <h4 id="patch-apiadminusuariosidreactivar"><code>PATCH /api/admin/usuarios/:id/reactivar</code></h4>
 <p><strong>Actor y respuesta HTTP</strong></p>
@@ -1213,6 +1219,37 @@ La exclusión de cuentas suspendidas de las métricas y el historial de logins q
 <p><strong>Reintentos</strong></p>
 <p>Si la cuenta ya está ACTIVE, devuelve HTTP 200 sin repetir efectos.</p>
 <p>D-053. La reactivación restablece el acceso según el rol y las condiciones vigentes, pero no restaura solicitudes ni ofertas anteriores.</p>
+<h3 id="bloque-27-estadisticas-del-panel-administrativo">BLOQUE 27 — ESTADÍSTICAS DEL PANEL ADMINISTRATIVO</h3>
+<h4 id="get-apiadminstats"><code>GET /api/admin/stats</code></h4>
+<p>ADMIN con cuenta ACTIVE y JWT válido. Devuelve HTTP 200 con los tres widgets calculados por Backend, exclusivamente agregados y sin datos personales. No recibe parámetros: <code>asOf</code>, filtros y cualquier otro parámetro producen HTTP 400 <code>/problems/validation-error</code>. El reloj controlado se inyecta únicamente en las pruebas, sin mecanismos de simulación por HTTP.</p>
+<p><strong>Respuesta JSON</strong></p>
+<p>Ejemplo Golden con referencia de prueba <code>2026-12-07T15:00:00.000Z</code>:</p>
+<pre><code class="language-json">{
+  &quot;generatedAt&quot;: &quot;2026-12-07T15:00:00.000Z&quot;,
+  &quot;filters&quot;: { &quot;excludeTestUsers&quot;: true, &quot;excludeAdminModeration&quot;: true },
+  &quot;matchRate&quot;: {
+    &quot;current&quot;: { &quot;from&quot;: &quot;2026-11-29T15:00:00.000Z&quot;, &quot;to&quot;: &quot;2026-12-06T15:00:00.000Z&quot;, &quot;accepted&quot;: 10, &quot;total&quot;: 13, &quot;value&quot;: 76.92 },
+    &quot;previous&quot;: { &quot;from&quot;: &quot;2026-11-22T15:00:00.000Z&quot;, &quot;to&quot;: &quot;2026-11-29T15:00:00.000Z&quot;, &quot;accepted&quot;: 1, &quot;total&quot;: 1, &quot;value&quot;: 100 },
+    &quot;deltaPp&quot;: -23.08,
+    &quot;historical&quot;: { &quot;to&quot;: &quot;2026-12-06T15:00:00.000Z&quot;, &quot;accepted&quot;: 11, &quot;total&quot;: 14, &quot;value&quot;: 78.57 }
+  },
+  &quot;pendingRequests&quot;: { &quot;total&quot;: 3, &quot;withActiveOffer&quot;: 1, &quot;withoutActiveOffer&quot;: 2, &quot;olderThan24h&quot;: 2 },
+  &quot;technicians&quot;: { &quot;approvedActive&quot;: 5, &quot;availableNow&quot;: 2, &quot;pendingApproval&quot;: 1 }
+}
+</code></pre>
+<p><strong>Criterios de cálculo</strong></p>
+<ul>
+<li>Una referencia UTC por petición determina <code>generatedAt</code> y todos los límites. <code>current</code> incluye solicitudes creadas en <code>[ahora − 8 días, ahora − 24 horas)</code>; <code>previous</code>, en <code>[ahora − 15 días, ahora − 8 días)</code>; <code>historical</code>, antes de <code>ahora − 24 horas</code>, sin límite inferior. <code>from</code> es inclusivo y <code>to</code> exclusivo.</li>
+<li>D-055 prevalece sobre la fórmula anterior de DA basada únicamente en ServiceRequest.acceptedAt: <code>accepted</code> cuenta solicitudes con al menos una oferta ACCEPTED y unassignedAt nulo. Una aceptación histórica desasignada no cuenta; una aceptación posterior vuelve a contar una sola vez. Una cancelación por Admin conserva el match si la oferta aceptada no fue desasignada. No se modifica la primera aceptación de ServiceRequest ni se calcula Liquidez.</li>
+<li>R2 está activo: las solicitudes excluyen clientes con isTestUser=true; las ofertas consideradas excluyen técnicos de prueba y el widget de técnicos excluye sus cuentas. La disponibilidad sigue exigiendo ausencia de cualquier trabajo ACCEPTED o IN_PROGRESS, también si pertenece a un cliente de prueba.</li>
+<li><code>excludeAdminModeration=true</code> excluye de las tres cohortes las solicitudes sin primera aceptación cuyo cancelador tiene rol ADMIN. DQ-09 aplica <code>COALESCE(uc.role::text, '')</code>: un cancelador nulo no elimina la solicitud. La exclusión de moderación no altera la foto de pendientes ni los conteos de técnicos.</li>
+<li><code>value</code> es <code>100 × accepted / total</code>, redondeado a dos decimales; devuelve null si total=0. <code>deltaPp</code> resta los valores actual y anterior, a dos decimales, y es null si alguno es null.</li>
+<li><code>pendingRequests.total</code> cuenta solicitudes PENDING. <code>withActiveOffer</code> exige una oferta PENDING con expiresAt estrictamente posterior al reloj; el vencimiento se interpreta sin escribir EXPIRED. <code>withoutActiveOffer</code> es la diferencia. <code>olderThan24h</code> cuenta pendientes con createdAt menor o igual a <code>ahora − 24 horas</code>.</li>
+<li><code>approvedActive</code> cuenta perfiles APPROVED con cuenta ACTIVE; <code>availableNow</code>, los mismos sin trabajos ACCEPTED o IN_PROGRESS; <code>pendingApproval</code>, perfiles PENDING con cuenta ACTIVE. No son métricas de actividad reciente ni filtros por categoría o barrio.</li>
+</ul>
+<p>Las ventanas son relativas al reloj, no a días calendario. Los estados son los actuales: el endpoint no reconstruye estados pasados. Una única consulta SQL parametrizada obtiene los tres widgets con un mismo snapshot, sin cargar registros individuales ni introducir consultas por elemento. El objetivo es menos de 500 ms con Volume local; no se incorpora caché.</p>
+<p><strong>Errores</strong></p>
+<p>HTTP 401 para token ausente, inválido o vencido; HTTP 403 para rol sin permiso o cuenta suspendida; HTTP 400 para parámetros no admitidos. Los errores inesperados producen HTTP 500 RFC 9457 con traceId y sin consultas, parámetros ni detalles internos. La autenticación y autorización preceden a la validación de parámetros.</p>
 <h3 id="manejo-de-errores">Manejo de errores</h3>
 <p>Los mensajes de errores siguen el formato RFC 9457 y los errores de autenticación incorporan el encabezado WWW-Authenticate. RFC 9457, RFC 6750.</p>
 <h4 id="bloque-1-formato-general">BLOQUE 1 — FORMATO GENERAL</h4>
@@ -1511,7 +1548,7 @@ La exclusión de cuentas suspendidas de las métricas y el historial de logins q
 <p>Todas las operaciones pueden devolver HTTP 500 ante una falla inesperada.</p>
 <h2 id="puntos-pendientes-para-cerrar-el-contrato">Puntos pendientes para cerrar el contrato</h2>
 <p>Las decisiones aprobadas sobre <code>description</code> íntegro para ADMIN y <code>confirmInProgressCancellation</code> están incorporadas en las operaciones administrativas y en el manejo de errores. No constituyen decisiones pendientes.</p>
-<p>D-041: PM debe definir si el técnico cuya asignación fue retirada por suspensión puede volver a ser seleccionado para esa misma solicitud después de reactivarse. No extender automáticamente RN-008 a ese caso. La representación histórica ya se resolvió en S6-02.A mediante ServiceRequest.acceptedAt como primera aceptación, ServiceOffer.acceptedAt y ServiceOffer.unassignedAt internos, conservando estados y relaciones; no se agregan campos públicos.</p></div>
+<p>D-054 resuelve la reselección tras una retirada D-041: el técnico queda excluido de esa solicitud incluso después de reactivarlo. No constituye una decisión pendiente. Se conserva la representación histórica mediante ServiceRequest.acceptedAt como primera aceptación y ServiceOffer.acceptedAt/unassignedAt internos, sin agregar campos públicos ni cambiar estados o relaciones.</p></div>
             </div>
         </div>
 
