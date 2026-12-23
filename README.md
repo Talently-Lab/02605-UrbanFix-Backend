@@ -14,7 +14,7 @@ API de UrbanFix para conectar clientes y técnicos. Backend en Node.js, Express 
 | GET    | `/api/especialidades` | Público                                                      |
 | GET    | `/api/barrios`        | Público                                                      |
 
-Además de estas operaciones, el Backend implementa búsqueda de técnicos, creación y consulta de solicitudes, ofertas dirigidas, reselección, aceptación y rechazo, inicio y finalización de trabajos, cancelación y moderación administrativa de cuentas y perfiles. Consultar [OpenAPI](docs/openapi.json) para las rutas implementadas y el [contrato API](docs/api-contract.md) para sus condiciones y las operaciones planificadas. Las métricas y la telemetría pendientes no se consideran implementadas.
+Además de estas operaciones, el Backend implementa búsqueda de técnicos, creación y consulta de solicitudes, ofertas dirigidas, reselección, aceptación y rechazo, inicio y finalización de trabajos, cancelación, moderación administrativa de cuentas y perfiles y los tres indicadores agregados de GET /api/admin/stats. Consultar [OpenAPI](docs/openapi.json) para las rutas implementadas y el [contrato API](docs/api-contract.md) para sus condiciones y las operaciones planificadas. Los demás reportes analíticos y la telemetría pendientes no se consideran implementados.
 
 Swagger: `/docs/`. Especificación: `/openapi.json`. La disponibilidad en QA depende del commit desplegado y del esquema aplicado en ese entorno.
 

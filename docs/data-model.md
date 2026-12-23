@@ -36,6 +36,14 @@
 
 **ServiceOffer:** destinatario, vigencia y resultado de cada oferta.
 
+## Estadísticas agregadas del panel administrativo
+
+GET /api/admin/stats utiliza únicamente las relaciones existentes de User, Technician, ServiceRequest y ServiceOffer. D-055 define el match por existencia de una oferta ACCEPTED con unassignedAt nulo, sin multiplicar solicitudes por su historial de ofertas. Las aceptaciones desasignadas no cuentan y una nueva aceptación sí cuenta; una cancelación por Admin sigue contando si conserva la oferta aceptada sin desasignar. ServiceRequest.acceptedAt conserva la primera aceptación histórica.
+
+R2 excluye clientes de prueba de las solicitudes, técnicos de prueba de las ofertas consideradas y sus cuentas del widget de técnicos. DQ-09 conserva las solicitudes sin cancelador al excluir únicamente moderación administrativa anterior a la primera aceptación. Una consulta SELECT agregada y parametrizada calcula los tres widgets con un reloj UTC y un snapshot; no añade tablas, vistas, campos, índices ni escrituras. Las cohortes, porcentajes y la respuesta se definen en el bloque 27 del [contrato API](api-contract.md).
+
+Esta definición del Match Rate sustituye la fórmula anterior que contaba cualquier ServiceRequest.acceptedAt no nulo. No cambia el cálculo de Liquidez ni incorpora ServiceOffer.respondedAt, eventos o reportes de Fase 2.
+
 ## Campos
 
 phone pertenece a User y es obligatorio en el registro de CLIENT y TECHNICIAN; permanece nulo para ADMIN. La solicitud obtiene el teléfono del cliente mediante su relación con User y el del técnico mediante Technician.user.
