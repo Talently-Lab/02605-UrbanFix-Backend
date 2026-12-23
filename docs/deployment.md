@@ -51,6 +51,10 @@ La configuración Prisma lee `DATABASE_URL`; las guardas del seed no protegen el
 
 Aplicar únicamente las migraciones versionadas y aprobadas del repositorio. Comprobar nombres, finalización y checksums SHA-256 contra los archivos correspondientes.
 
+En Neon QA están aplicadas las seis migraciones versionadas y su historial en `_prisma_migrations` está regularizado. Sigue pendiente confirmar su reconocimiento mediante `prisma migrate status` contra ese destino.
+
+**Limitación conocida del CLI local:** Prisma 7.10.1 en Windows presenta P1001 al conectar con Neon QA, con causa raíz no determinada. Esta deuda técnica no bloqueante no implica un fallo de la conectividad API–Neon, ya verificada. No reaplicar migraciones para resolver el error de conectividad.
+
 ### Carga de datos de referencia
 
 Una vez preparado el esquema, cargar el catálogo oficial y exclusivamente el dataset correspondiente al destino autorizado:
@@ -179,6 +183,7 @@ El deployment se realiza manualmente mediante **Manual Deploy → Deploy latest 
 | -------------- | ----------------------------------------- |
 | `DATABASE_URL` | Conexión exclusiva a la rama `qa` de Neon |
 | `JWT_SECRET`   | Secreto aleatorio para la firma de JWT    |
+| `NODE_ENV`     | `production` en el servicio Render QA     |
 | `FRONTEND_URL` | Orígenes de Frontend autorizados          |
 | `PORT`         | Puerto proporcionado por Render           |
 
@@ -443,7 +448,7 @@ Conservar los resultados y aserciones de Golden/Volume, incluidas ambas variante
 
 Para atribuir la activación del técnico, utilizar `ServiceOffer.technicianId` y `ServiceOffer.acceptedAt`, manteniendo `EXISTS`, filtros, cohortes y operadores temporales. La disponibilidad histórica utiliza los intervalos de cada oferta aceptada y su `unassignedAt`.
 
-`ServiceRequest.acceptedAt` conserva la primera aceptación y continúa siendo la fuente para aceptación, liquidez, mediana, P90 y match rate. Técnicos activos conserva aceptaciones y rechazos y su ventana sobre `ServiceOffer.createdAt`; no filtrar el historial por `unassignedAt` nulo. Estas consideraciones no modifican fórmulas ni incorporan métricas o endpoints analíticos.
+`ServiceRequest.acceptedAt` conserva la primera aceptación histórica y continúa siendo la fuente para liquidez, mediana y P90. El Match Rate aplica D-055: cuenta cada solicitud una sola vez si existe una oferta `ServiceOffer` en estado `ACCEPTED` con `unassignedAt` nulo, conforme a los filtros y cohortes del [contrato API](api-contract.md). Una aceptación desasignada no cuenta; una nueva aceptación no desasignada restablece el match y una cancelación por Admin lo conserva mientras esa aceptación siga sin desasignar. La primera aceptación de la solicitud permanece intacta. Técnicos activos conserva aceptaciones y rechazos y su ventana sobre `ServiceOffer.createdAt`; ese historial no se limita a ofertas con `unassignedAt` nulo. Esta distinción no modifica las definiciones de Liquidez, mediana, P90 ni técnicos activos.
 
 ## Verificación del deployment
 
