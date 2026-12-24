@@ -34,8 +34,12 @@ async function setup(t, account) {
 
 test('HTTP 401 conserva RFC 9457 y challenge y bloquea el handler antes de consultar Prisma', async t => {
   const fixture = await setup(t, { id: userId, role: 'ADMIN', accountStatus: 'ACTIVE' });
-  for (const [header, type] of [[undefined, 'authentication-required'], ['Bearer malformed', 'invalid-token'],
+  for (const [header, type] of [[undefined, 'authentication-required'],
+    ['', 'invalid-token'], ['   ', 'invalid-token'], ['Bearer', 'invalid-token'],
+    ['Bearer ', 'invalid-token'], ['Bearer   ', 'invalid-token'], ['Bearer malformed', 'invalid-token'],
+    [`Bearer ${jwt.sign({ userId, role: 'CLIENT' }, 'wrong-signature-test-key')}`, 'invalid-token'],
     [`Bearer ${sign({ expiresIn: -1 })}`, 'token-expired']]) {
+    if (header !== undefined) assert.equal(new Headers({ Authorization: header }).get('authorization'), header.trim());
     const response = await fixture.request(header);
     assert.equal(response.status, 401);
     assert.match(response.headers.get('content-type'), /^application\/problem\+json/);

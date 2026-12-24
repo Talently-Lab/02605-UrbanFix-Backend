@@ -1,120 +1,85 @@
 # UrbanFix Solutions — Backend
 
-Backend de UrbanFix Solutions, una plataforma web que busca conectar clientes con técnicos de servicios de forma organizada y transparente.
+API de UrbanFix para conectar clientes y técnicos. Backend en Node.js, Express (CommonJS), Prisma 7 y PostgreSQL.
 
-## 1. Descripción del proyecto
+## Capacidades implementadas
 
-Este repositorio contiene el Backend de UrbanFix Solutions, responsable de proporcionar la API y, progresivamente, implementar la lógica de negocio y el acceso a los datos de la plataforma.
+| Método | Ruta                  | Acceso                                                       |
+| ------ | --------------------- | ------------------------------------------------------------ |
+| GET    | `/`                   | Público; Health Check HTTP básico, sin consulta a PostgreSQL |
+| POST   | `/api/auth/register`  | Público; CLIENT y TECHNICIAN                                 |
+| POST   | `/api/auth/login`     | Público; cuenta activa                                       |
+| GET    | `/api/usuarios/me`    | Cuenta activa de cualquier rol                               |
+| PATCH  | `/api/usuarios/me`    | Nombre: todos los roles; teléfono: solo CLIENT               |
+| GET    | `/api/especialidades` | Público                                                      |
+| GET    | `/api/barrios`        | Público                                                      |
 
-## 2. Tecnologías
+Además de estas operaciones, el Backend implementa búsqueda de técnicos, creación y consulta de solicitudes, ofertas dirigidas, reselección, aceptación y rechazo, inicio y finalización de trabajos, cancelación, moderación administrativa de cuentas y perfiles y los tres indicadores agregados de GET /api/admin/stats. Consultar [OpenAPI](docs/openapi.json) para las rutas implementadas y el [contrato API](docs/api-contract.md) para sus condiciones y las operaciones planificadas. Los demás reportes analíticos y la telemetría pendientes no se consideran implementados.
 
-- **Node.js:** entorno de ejecución de JavaScript.
-- **Express:** framework para desarrollar la API.
-- **Prisma ORM:** herramienta para modelar y acceder a los datos.
-- **PostgreSQL:** base de datos relacional, con Neon como proveedor previsto.
+Swagger: `/docs/`. Especificación: `/openapi.json`. La disponibilidad en QA depende del commit desplegado y del esquema aplicado en ese entorno.
 
-## 3. Estructura del proyecto
+## Desarrollo local
 
-```text
-├── src/
-│   └── index.js           # Servidor Express
-├── prisma/
-│   └── schema.prisma      # Boceto inicial del modelo de datos
-├── prisma7.config.ts      # Configuración de Prisma
-├── package.json           # Dependencias y scripts
-├── pnpm-lock.yaml         # Versiones de dependencias
-├── .gitignore             # Archivos excluidos de Git
-└── README.md              # Documentación del proyecto
-```
+Usar Node.js compatible con las versiones fijadas en `pnpm-lock.yaml` y pnpm (entorno verificado: Node 24 y pnpm 11). Instalar con `pnpm install --frozen-lockfile --ignore-scripts`; no se ejecutan scripts de instalación. Generar Prisma Client con `pnpm build`, que utiliza `prisma7.config.ts`. Este comando genera código local, no aplica migraciones ni carga datos.
 
-## 4. Requisitos previos
+Utilizar `.env.example` como referencia para configurar `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV`, `FRONTEND_URL` y `PORT` en el entorno local protegido. No versionar secretos. `FRONTEND_URL` acepta orígenes HTTP/HTTPS exactos separados por comas, sin rutas ni comodines. `PORT` es opcional en local (3000); en Render se utiliza el valor suministrado por la plataforma. Ejecutar `pnpm dev` para el desarrollo local con reinicio automático o `pnpm start` para iniciar el servidor sin reinicio automático, solo después de confirmar el destino de la conexión.
 
-Entorno utilizado para la configuración inicial:
+La API utiliza JWT Bearer HS256 con expiración de una hora y no utiliza cookies de autenticación. El registro no devuelve token. Los errores usan `application/problem+json`; los detalles internos se sanitizan.
 
-- Node.js `v24.16.0`
-- pnpm `11.5.1`
-- Git, para clonar el repositorio.
+CLIENT y TECHNICIAN registran teléfono argentino internacional completo, sin normalización: fijo `+541143216543` o móvil `+5491164004700`. Se validan los códigos de área de ENACOM; Frontend incorpora el prefijo correspondiente en su presentación. ADMIN mantiene teléfono nulo. El nombre propio es editable por todos los roles; solo CLIENT edita su teléfono.
 
-## 5. Configuración
+## Pruebas
 
-El servidor Express utiliza actualmente el puerto `3000`, definido en `src/index.js`.
+`pnpm test` ejecuta `node --test`. Las integraciones PostgreSQL están deshabilitadas por defecto, pero variables heredadas pueden habilitarlas. Para una suite segura, ejecutar un proceso hijo con entorno mínimo, `URBANFIX_RUN_DB_TESTS=0`, `URBANFIX_RUN_SEED_DB_TESTS=0` y `URBANFIX_RUN_S5_DB_TESTS=0`, sin URLs de conexión ni variables de autorización Neon. No reutilizar una terminal preparada para migraciones o seeds. Ver [deployment y entrega](docs/deployment.md).
 
-La configuración de Prisma se encuentra en `prisma7.config.ts` y utiliza la variable de entorno `DATABASE_URL` para la conexión a PostgreSQL.
+No hay scripts de lint ni type checking configurados. No ejecutar integraciones sobre bases pobladas sin revisar sus efectos y obtener autorización.
 
-El archivo `.env` está excluido del control de versiones para evitar publicar credenciales.
+## Datos y entornos
 
-La conexión con Neon todavía no ha sido verificada y no es necesaria para ejecutar el endpoint inicial de Express.
+El seed siempre requiere modo y destino explícitos; nunca se ejecuta en startup, build o migraciones. `pnpm run seed --mode=catalog` y `pnpm exec prisma db seed --config=prisma7.config.ts -- --mode=catalog` utilizan el mismo runner. Estos comandos escriben datos y requieren autorización y destino verificado; no son parte del arranque normal.
 
-## 6. Instalación y ejecución
+Neon `golden` (Golden) y `preproduction` (Volume original) están reservados para DA. Las pruebas funcionales utilizan una copia independiente de Volume en la rama `qa`, mediante la API `https://urbanfix-api-test.onrender.com`. Render utiliza la rama de código `develop`; `production` queda excluida. Consultar [deployment y acceso a QA](docs/deployment.md) para Swagger, OpenAPI, Postman, las siete cuentas de prueba, el baseline inicial y los límites de recuperación. Las guardas de seeds conservan sus destinos originales y no habilitan cargas en QA.
 
-Clonar el repositorio:
-
-```bash
-git clone https://github.com/Talently-Lab/02605-UrbanFix-Backend.git
-```
-
-Ingresar al directorio del proyecto:
-
-```bash
-cd 02605-UrbanFix-Backend
-```
-
-Instalar las dependencias:
-
-```bash
-pnpm install
-```
-
-Iniciar el servidor:
-
-```bash
-pnpm start
-```
-
-El servidor estará disponible en:
-
-`http://localhost:3000`
-
-## 7. API disponible
-
-### GET /
-
-Endpoint inicial para comprobar que el servidor responde.
-
-**URL:** `http://localhost:3000/`
-
-**Método:** `GET`
-
-**Respuesta esperada (200 OK):**
-
-```json
-{
-  "message": "UrbanFix API funcionando"
-}
-```
-
-Este endpoint no requiere autenticación.
-
-## 8. Verificación
-
-Con el servidor iniciado, abrir en el navegador:
-
-`http://localhost:3000/`
-
-También se puede verificar desde PowerShell:
-
-```powershell
-Invoke-RestMethod -Uri http://localhost:3000/ -Method Get
-```
-
-El comando realiza una petición GET y muestra la respuesta del servidor.
-
-Si devuelve el mensaje `UrbanFix API funcionando`, el servidor inicial responde correctamente.
+Los fixtures utilizan teléfonos sintéticos estructuralmente válidos. Las bases locales de referencia conservadas contienen una versión anterior de esos teléfonos: no reejecutar los fixtures vigentes sobre ellas ni actualizarlas o recrearlas automáticamente. Consultar [compatibilidad y preservación de fixtures](docs/seed.md#compatibilidad-y-preservacion-de-fixtures).
 
 ## Documentación
 
-- [Contrato de API](docs/api-contract.md)
-- [Guía de contribución](docs/CONTRIBUTING.md)
-- [Modelo de Datos](docs/data-model.md)
+- [Contrato de API y operaciones planificadas](docs/api-contract.md)
+- [OpenAPI de operaciones implementadas](docs/openapi.json)
+- [Modelo de datos](docs/data-model.md)
 - [Matriz RBAC](docs/rbac-matrix.md)
-- [Catálogo de reglas de negocio](https://app.notion.com/p/UrbanFix-Cat-logo-de-Reglas-de-Negocio-40d21cf73aff80e1ad8fd06ce3c71d9e)
+- [Catálogos y datasets de prueba](docs/seed.md)
+- [Deployment, Postman y entrega](docs/deployment.md)
+- [Guía de contribución](docs/CONTRIBUTING.md)
+
+La Matriz de Reglas de Negocio vigente del equipo prevalece sobre el antiguo catálogo y sobre casos QA contradictorios. Su publicación o enlace compartido actualizado queda pendiente de coordinación; no se sustituye por un enlace obsoleto.
+
+### Portal local con MkDocs
+
+La [página de inicio documental](docs/README.md) orienta la consulta del equipo. El sitio utiliza directamente `docs/`, el tema oficial `mkdocs` en español y el buscador integrado. No requiere iniciar el Backend ni conectarse a una base de datos.
+
+Desde la raíz del repositorio, en PowerShell, crear el entorno aislado e instalar las versiones fijadas. Entorno verificado: Python 3.13.16, MkDocs 1.6.1 y Babel 2.19.0. Babel habilita la localización nativa de los controles del tema mediante `locale: es`; no agrega plugins ni traduce el contenido de los documentos. Los paquetes se instalan exclusivamente en `.venv-docs`; no requiere activarlo ni cambiar las políticas de ejecución.
+
+```powershell
+python -m venv .venv-docs
+.\.venv-docs\Scripts\python.exe -m pip install -r requirements-docs.txt
+.\.venv-docs\Scripts\python.exe -m pip check
+```
+
+Para consultar el sitio en `http://127.0.0.1:8000/`, ejecutar el servidor local y detenerlo con `Ctrl+C` al terminar. La vista previa recompila la documentación al editarla.
+
+```powershell
+.\.venv-docs\Scripts\python.exe -m mkdocs serve --dev-addr 127.0.0.1:8000
+```
+
+Para generar el sitio y comprobar enlaces internos, anchors y navegación:
+
+```powershell
+.\.venv-docs\Scripts\python.exe -m mkdocs build --strict
+```
+
+El build escribe en `site/` y falla ante advertencias. `site/` y `.venv-docs/` están ignorados por Git. No editar el HTML generado. Mantener `nav` en `mkdocs.yml` cuando se autorice añadir o cambiar páginas; MkDocs debe adaptarse a los documentos técnicos originales, conservando su contenido, enlaces y anchors. OpenAPI y Postman mantienen sus archivos como fuentes únicas. La portada y el modelo de datos enlazan el mismo esquema Prisma en `develop`; revisar su correspondencia con la versión documental al actualizar la base de trabajo. Las actualizaciones de dependencias requieren revisión y una nueva verificación con las versiones fijadas.
+
+La validación mantiene `strict: true`: los problemas de navegación, destinos internos no encontrados, anchors inexistentes, enlaces absolutos y enlaces no reconocidos se registran como advertencias y bloquean el build. Revisar los enlaces y anchors cuando se actualice la documentación y repetir el build antes de entregar cambios. Esta configuración no comprueba la disponibilidad ni los permisos de acceso de destinos externos, como GitHub o Swagger, ni sustituye la revisión visual en el navegador. En el tema oficial de MkDocs 1.6.1, el selector de color conserva las etiquetas «Light», «Dark», «Auto» y «Toggle theme» en inglés, aunque los controles de búsqueda y navegación estén localizados en español.
+
+Antes de compartir o publicar, revisar el contenido completo de `site/`: MkDocs también copia los JSON y otros recursos de `docs/` aunque no estén en el menú. Evaluar la audiencia de la información operativa, las cuentas sintéticas y las evidencias históricas; no incorporar credenciales, tokens ni exportaciones con valores privados. Este procedimiento solo prepara y verifica el sitio local: no publica ni certifica el estado remoto de QA.

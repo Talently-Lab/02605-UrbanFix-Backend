@@ -4,6 +4,8 @@
 
 Establecer criterios comunes para contribuir a los repositorios Frontend y Backend de UrbanFix, facilitando la colaboración, la autonomía de cada developer y la calidad técnica de los cambios.
 
+Esta guía debe estar versionada y mantenerse actualizada en ambos repositorios, Frontend y Backend. Cada developer es responsable de incorporarla en su repositorio y aplicar los criterios acordados.
+
 ## 1. Desarrollo y alcance
 
 - Trabajar en una rama específica para cada tarea o corrección.
@@ -80,6 +82,10 @@ Los cambios funcionales, de alcance o de reglas de negocio deberán cumplir las 
 
 El Tech Lead acompaña las decisiones de arquitectura, revisa los cambios de mayor riesgo dentro de su competencia, ayuda a resolver bloqueos y coordina los aspectos técnicos compartidos.
 
+La revisión técnica adicional entre Frontend y Backend se limita al impacto del cambio en la aplicación del developer revisor. En un PR de Backend, Frontend revisará los contratos API, los datos intercambiados, las respuestas de error y los comportamientos que deba gestionar su aplicación. La revisión interna del servidor permanece bajo responsabilidad de Backend.
+
+El mismo criterio se aplica en sentido inverso: En un PR de Frontend, Backend revisará únicamente los cambios que afecten al servidor o a su integración con la aplicación, como las peticiones, los datos enviados, la autenticación o los reintentos que puedan duplicar operaciones. La revisión interna de la aplicación permanece bajo responsabilidad de Frontend.
+
 ### 3.1. Cambios que requieren revisión adicional
 
 Requieren revisión adicional antes del merge los cambios que afecten alguno de estos aspectos.
@@ -106,7 +112,31 @@ El developer responsable podrá realizar el merge cuando se cumplan todas estas 
 - El cambio respete el alcance y las decisiones aprobadas.
 - Se cumplan los permisos y las reglas del repositorio.
 
-Si una revisión necesaria sigue pendiente, se coordinará su resolución antes del merge. Una vez satisfechas las condiciones, podrá realizarse el merge sin esperar a que transcurran las 24 horas.
+Si una revisión necesaria sigue pendiente, se coordinará su resolución antes del merge, salvo que se cumplan las condiciones del procedimiento de merge excepcional establecido en la sección 3.3. Una vez satisfechas las condiciones del procedimiento habitual, podrá realizarse el merge sin esperar a que transcurran las 24 horas.
+
+### 3.3. Merge excepcional
+
+Para evitar bloqueos que afecten el avance del equipo, se contempla un procedimiento de merge excepcional, aplicable tanto a Frontend como a Backend, sujeto al cumplimiento de todas las siguientes condiciones:
+
+- Existe un bloqueo real que afecta el avance del equipo.
+
+- El responsable de la revisión no está disponible y ha transcurrido el período de revisión acordado.
+
+- No hay impedimentos técnicos y las verificaciones correspondientes fueron completadas satisfactoriamente.
+
+- No existen riesgos críticos conocidos ni observaciones bloqueantes pendientes.
+
+- La excepción cuenta con autorización expresa del Project Manager y queda documentada en el PR.
+
+- La revisión pendiente se realiza posteriormente y, si se requieren correcciones, se gestionan mediante un Pull Request independiente.
+
+El merge excepcional deberá realizarse únicamente sobre la rama develop, no directamente sobre main.
+
+Para integrar los cambios en main, primero deberá completarse la revisión adicional pendiente, resolverse las posibles observaciones y pasar las verificaciones correspondientes.
+
+El merge excepcional modifica el momento de la revisión adicional, pero no elimina su obligatoriedad ni constituye una autorización automática para omitir revisiones.
+
+El objetivo es evitar bloqueos en el desarrollo sin comprometer la calidad del código, la seguridad, la estabilidad de la rama principal ni la integración entre Frontend y Backend.
 
 ## 4. Principios de colaboración
 
@@ -118,7 +148,7 @@ Si una revisión necesaria sigue pendiente, se coordinará su resolución antes 
 
 ### Enlace al PR
 
-[PR #n.º](enlace)
+PR #n.º: enlace
 
 - **Objetivo.** Qué implementa o resuelve el cambio.
 - **Cambios realizados.** Archivos modificados y descripción de los cambios.

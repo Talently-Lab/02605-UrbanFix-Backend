@@ -1,4 +1,9 @@
 const { validateRegistration, validateLogin } = require('../validators/auth.validator');
+const loginOperationalErrors = new WeakSet();
+
+function isLoginOperationalError(error) {
+  return loginOperationalErrors.has(error);
+}
 
 // The dummy hash uses the same bcrypt cost as public registration.
 const DUMMY_PASSWORD_HASH = '$2b$10$6S57Im9Ew3cqk98q9x/0q.ty850o588rUMoGbcvePu2M9TgLFMXAe';
@@ -36,7 +41,7 @@ async function registerUser(input, { prisma, hashPassword, databaseDiagnostics }
           data: {
             name: input.name,
             email: input.email,
-            phone: null,
+            phone: input.phone,
             passwordHash,
             role: 'TECHNICIAN',
           },
@@ -127,12 +132,14 @@ async function loginUser(input, { prisma, comparePassword, signToken, now = () =
     const error = new Error('El email o la contraseña son incorrectos.');
     error.status = 401;
     error.type = '/problems/invalid-credentials';
+    loginOperationalErrors.add(error);
     throw error;
   }
   if (user.accountStatus !== 'ACTIVE') {
     const error = new Error('Tu cuenta está suspendida. Contactá al equipo de UrbanFix.');
     error.status = 403;
     error.type = '/problems/account-suspended';
+    loginOperationalErrors.add(error);
     throw error;
   }
   const identity = {
@@ -141,10 +148,23 @@ async function loginUser(input, { prisma, comparePassword, signToken, now = () =
     lastLoginAt: user.lastLoginAt, isTestUser: user.isTestUser,
   };
   const accessToken = await signToken({ userId: user.id, role: user.role });
-  await runPrismaQuery(databaseDiagnostics, 'User', 'update', prisma.user, {
-    where: { id: user.id }, data: { lastLoginAt: now() },
-  });
+  try {
+    await runPrismaQuery(databaseDiagnostics, 'User', 'update', prisma.user, {
+      where: { id: user.id, accountStatus: 'ACTIVE' }, data: { lastLoginAt: now() },
+    });
+  } catch (error) {
+    if (error.code !== 'P2025') throw error;
+    const current = await runPrismaQuery(databaseDiagnostics, 'User', 'findUnique', prisma.user, {
+      where: { id: user.id }, select: { accountStatus: true },
+    });
+    if (current?.accountStatus !== 'SUSPENDED') throw error;
+    const suspended = Object.assign(new Error('Tu cuenta está suspendida. Contactá al equipo de UrbanFix.'), {
+      status: 403, type: '/problems/account-suspended',
+    });
+    loginOperationalErrors.add(suspended);
+    throw suspended;
+  }
   return { accessToken, tokenType: 'Bearer', expiresIn: 3600, user: identity };
 }
 
-module.exports = { registerUser, loginUser };
+module.exports = { registerUser, loginUser, isLoginOperationalError };

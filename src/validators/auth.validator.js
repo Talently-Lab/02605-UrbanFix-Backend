@@ -1,3 +1,10 @@
+const { isArgentinePhone } = require('./phone.validator');
+const loginValidationErrors = new WeakSet();
+
+function isLoginValidationError(error) {
+  return loginValidationErrors.has(error);
+}
+
 function validationError(message, field, detail = message) {
   const error = new Error(message);
   error.status = 400;
@@ -39,7 +46,7 @@ function validateRegistration(input) {
   const allowedFields =
     input.role === 'CLIENT'
       ? ['name', 'email', 'password', 'role', 'phone']
-      : ['name', 'email', 'password', 'role', 'specialties', 'neighborhoodIds'];
+      : ['name', 'email', 'password', 'role', 'phone', 'specialties', 'neighborhoodIds'];
 
   for (const field of Object.keys(input)) {
     if (!allowedFields.includes(field)) {
@@ -47,13 +54,11 @@ function validateRegistration(input) {
     }
   }
 
-  if (input.role === 'CLIENT') {
-    if (
-      typeof input.phone !== 'string' ||
-      !/^\+[1-9][0-9]{1,14}$/.test(input.phone)
-    ) {
-      throw validationError('Teléfono internacional obligatorio', 'phone');
-    }
+  if (
+    typeof input.phone !== 'string' ||
+    !isArgentinePhone(input.phone)
+  ) {
+    throw validationError('Teléfono argentino obligatorio en formato internacional', 'phone');
   }
 
   if (input.role === 'TECHNICIAN') {
@@ -139,10 +144,12 @@ function validateLogin(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     errors.push({ field: 'body', detail: 'El cuerpo debe ser un objeto JSON.' });
   } else {
-    if (typeof input.email !== 'string' ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) ||
-        input.email !== input.email.toLowerCase()) {
-      errors.push({ field: 'email', detail: 'El email debe ser válido y estar en minúsculas.' });
+    if (input.email === undefined || (typeof input.email === 'string' && !input.email.trim())) {
+      errors.push({ field: 'email', detail: 'El email es obligatorio.' });
+    } else if (typeof input.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) {
+      errors.push({ field: 'email', detail: 'El formato de email es inválido.' });
+    } else if (input.email !== input.email.toLowerCase()) {
+      errors.push({ field: 'email', detail: 'El email debe enviarse únicamente en minúsculas.' });
     }
     if (typeof input.password !== 'string' || !input.password.trim()) {
       errors.push({ field: 'password', detail: 'La contraseña es obligatoria.' });
@@ -157,8 +164,9 @@ function validateLogin(input) {
     const error = validationError('Revisá los campos indicados.');
     error.type = '/problems/validation-error';
     error.errors = errors;
+    loginValidationErrors.add(error);
     throw error;
   }
 }
 
-module.exports = { validateRegistration, validateLogin };
+module.exports = { validateRegistration, validateLogin, isLoginValidationError };

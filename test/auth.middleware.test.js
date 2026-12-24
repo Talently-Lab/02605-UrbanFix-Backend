@@ -38,7 +38,7 @@ test('authenticate comprueba JWT HS256 y usa identidad actual mediante una consu
 
 test('authenticate rechaza token ausente, malformado, firma, algoritmo y claims antes de Prisma', async () => {
   const noExpiry = jwt.sign({ userId, role: 'CLIENT' }, secret);
-  for (const header of [undefined, 'Basic abc', 'Bearer', 'Bearer bad',
+  for (const header of [undefined, '', '   ', 'Basic abc', 'Bearer', 'Bearer ', 'Bearer   ', 'Bearer bad',
     `Bearer ${token()} extra`, `Bearer ${jwt.sign({ userId, role: 'CLIENT' }, 'wrong')}`,
     `Bearer ${token(undefined, { algorithm: 'HS384' })}`, `Bearer ${noExpiry}`,
     `Bearer ${token({ role: 'CLIENT' })}`, `Bearer ${token({ userId: 'invalid', role: 'CLIENT' })}`,

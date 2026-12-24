@@ -2,7 +2,11 @@
 
 Este contrato utiliza la estructura de operaciones, parámetros, cuerpos y respuestas de OpenAPI, la semántica HTTP de RFC 9110 y el formato de errores de RFC 9457. [OpenAPI](https://spec.openapis.org/oas/latest.html), [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html), [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html).
 
-## 1. Inventario de endpoints
+## 1. Inventario de Endpoints
+
+El inventario contempla las operaciones definidas para el MVP, tanto implementadas como planificadas.
+
+La especificación OpenAPI de las operaciones implementadas se encuentra en [OpenAPI](openapi.json), accesible mediante `/openapi.json` y Swagger en `/docs/`.
 
 Auth indica quién puede acceder. «No» significa acceso público. Las condiciones específicas de cada rol se detallan en los contratos individuales.
 
@@ -11,6 +15,7 @@ Auth indica quién puede acceder. «No» significa acceso público. Las condicio
 | POST   | /api/auth/register                 | Registrar una cuenta Cliente o Técnico.                                        | No                 |
 | POST   | /api/auth/login                    | Autenticar una cuenta y obtener un JWT.                                        | No                 |
 | GET    | /api/usuarios/me                   | Consultar la identidad y el estado de la cuenta propia.                        | Cuenta autenticada |
+| PATCH  | /api/usuarios/me                   | Editar el nombre propio y, solo para CLIENT, el teléfono propio.               | Cuenta autenticada |
 | GET    | /api/especialidades                | Consultar especialidades y requisitos de matrícula.                            | No                 |
 | GET    | /api/barrios                       | Consultar el catálogo de barrios de CABA.                                      | No                 |
 | GET    | /api/tecnicos                      | Buscar técnicos aprobados y disponibles para el servicio y barrio.             | Cliente            |
@@ -25,6 +30,7 @@ Auth indica quién puede acceder. «No» significa acceso público. Las condicio
 | PATCH  | /api/solicitudes/:id/iniciar       | Pasar una solicitud asignada de ACCEPTED a IN_PROGRESS.                        | Técnico            |
 | PATCH  | /api/solicitudes/:id/completar     | Pasar una solicitud asignada de IN_PROGRESS a COMPLETED.                       | Técnico            |
 | PATCH  | /api/solicitudes/:id/cancelar      | Cancelar según rol, titularidad y estado permitido.                            | Cliente o Admin    |
+| GET    | /api/admin/stats                   | Consultar los tres indicadores agregados del panel administrativo.             | Admin              |
 | GET    | /api/admin/usuarios                | Consultar el listado de cuentas para administración.                           | Admin              |
 | GET    | /api/admin/solicitudes             | Consultar todas las solicitudes con barrio y sin dirección exacta ni teléfono. | Admin              |
 | GET    | /api/admin/tecnicos                | Consultar los perfiles técnicos para revisión.                                 | Admin              |
@@ -118,7 +124,7 @@ ServiceOfferStatus
 
 PENDING, ACCEPTED, REJECTED, EXPIRED, RELEASED y CANCELLED.
 
-RELEASED identifica las ofertas liberadas por D-029. CANCELLED identifica las ofertas pendientes y vigentes que se cierran al cancelar su solicitud. REJECTED conserva un rechazo y EXPIRED conserva el vencimiento sin respuesta.
+RELEASED identifica las ofertas liberadas por D-029 o D-049. CANCELLED identifica las ofertas pendientes y vigentes que se cierran al cancelar su solicitud. REJECTED conserva un rechazo y EXPIRED conserva el vencimiento sin respuesta.
 
 ### BLOQUE 1C — REGLAS COMUNES DE ACCESO
 
@@ -132,11 +138,11 @@ TECHNICIAN debe tener una cuenta activa y un perfil APPROVED para operar con ofe
 
 ADMIN consulta todas las solicitudes. Puede cancelarlas en PENDING o ACCEPTED por moderación, y en IN_PROGRESS únicamente en casos excepcionales.
 
-ADMIN puede suspender y reactivar cuentas CLIENT y TECHNICIAN.
+ADMIN puede suspender y reactivar cuentas CLIENT y TECHNICIAN (D-027). D-051. Una cuenta suspendida no puede iniciar sesión ni acceder a rutas protegidas, incluso con un JWT vigente. Los efectos sobre solicitudes y ofertas se detallan en los bloques 25 y 26.
 
-La dirección exacta comprende calle, número, piso, departamento e indicaciones. Se comparte únicamente con el técnico que aceptó la solicitud.
+La dirección exacta comprende calle, número, piso, departamento e indicaciones. D-043. Se comparte con el técnico asignado únicamente durante ACCEPTED e IN_PROGRESS, junto con el teléfono del cliente. Ambos datos quedan excluidos de sus respuestas en COMPLETED y CANCELLED.
 
-El teléfono se almacena en User.phone. Es obligatorio para CLIENT y queda en null para TECHNICIAN y ADMIN. La solicitud accede a él mediante su relación con la cuenta del cliente.
+El teléfono se almacena en User.phone. Es obligatorio en el registro de CLIENT y TECHNICIAN y queda en null para ADMIN. Solo CLIENT puede editarlo; el teléfono técnico no es editable en el MVP. La solicitud accede al teléfono del cliente mediante su relación con User y al del técnico mediante Technician.user. El teléfono técnico es visible para el cliente titular después de aceptar la solicitud.
 
 ADMIN nunca recibe la dirección exacta ni el teléfono del cliente. El barrio es su único dato de ubicación. Para moderar utiliza el email de la cuenta.
 
@@ -168,7 +174,7 @@ Público. Registra una cuenta CLIENT y devuelve HTTP 201.
   "name": "Ana Pérez",
   "email": "ana@example.com",
   "password": "EjemploSeguro123!",
-  "phone": "+5491100000000",
+  "phone": "+5491164004700",
   "role": "CLIENT"
 }
 ```
@@ -181,7 +187,7 @@ email es un string con formato email, debe enviarse íntegramente en minúsculas
 
 password es un string de al menos 8 caracteres.
 
-phone es un string obligatorio que contiene el teléfono del cliente en formato internacional, con el signo + seguido del prefijo de país y el número. Admite entre 2 y 15 dígitos en total, con el primer dígito distinto de cero. Se envía sin espacios, guiones ni paréntesis. Backend valida el formato antes de guardarlo.
+phone es un string obligatorio con el número argentino internacional completo: fijo `+54` seguido de 10 dígitos nacionales (12 dígitos en total) o móvil `+549` seguido de 10 dígitos nacionales (13 en total), sin contar el signo `+`. El número nacional se divide en un indicativo oficial ENACOM de 2 a 4 dígitos y un abonado de 6 a 8 dígitos que comienza de 2 a 9. Ejemplos: `+541143216543` y `+5491164004700`. Se rechazan otros países, códigos de área desconocidos, espacios, guiones, paréntesis y prefijos nacionales `0`/`15`. No hay normalización implícita: Backend guarda y responde el string completo recibido. Frontend es responsable de presentar e incorporar el prefijo correspondiente. La validación compartida comprueba estructura, no existencia ni titularidad de la línea. Fuente del catálogo: [ENACOM](https://www.enacom.gob.ar/indicativos-interurbanos_p143).
 
 role debe contener CLIENT para esta variante de registro.
 
@@ -230,6 +236,7 @@ Público. Registra una cuenta TECHNICIAN y su perfil. Devuelve HTTP 201.
   "email": "luis@example.com",
   "password": "EjemploSeguro123!",
   "role": "TECHNICIAN",
+  "phone": "+5491122222222",
   "specialties": [
     {
       "category": "ELECTRICITY",
@@ -240,7 +247,7 @@ Público. Registra una cuenta TECHNICIAN y su perfil. Devuelve HTTP 201.
 }
 ```
 
-name, email, password y role siguen los tipos del registro de Cliente. La política de email en minúsculas y unicidad se aplica también a TECHNICIAN. role debe ser TECHNICIAN. Esta variante no admite phone.
+name, email, password y role siguen los tipos del registro de Cliente. La política de email en minúsculas y unicidad se aplica también a TECHNICIAN. role debe ser TECHNICIAN. phone es obligatorio y utiliza el mismo formato internacional validado para CLIENT. El teléfono técnico no es editable en el MVP y se comparte con el cliente titular después de aceptar la solicitud.
 
 specialties es un array obligatorio con al menos una especialidad. category es ServiceCategory. Las categorías no pueden repetirse.
 
@@ -354,6 +361,7 @@ No recibe body ni parámetros de query.
   "id": "00000000-0000-4000-8000-000000000002",
   "name": "Luis Gómez",
   "email": "luis@example.com",
+  "phone": "+5491122222222",
   "role": "TECHNICIAN",
   "accountStatus": "ACTIVE",
   "technician": {
@@ -371,11 +379,81 @@ technician contiene id, de tipo UUID, y approvalStatus, de tipo TechnicianApprov
 
 Para CLIENT y ADMIN, technician es null.
 
+phone es un string o null y corresponde exclusivamente al usuario autenticado. CLIENT y TECHNICIAN consultan su propio teléfono; para ADMIN es null. Solo CLIENT puede editarlo.
+
 lastLoginAt es una Fecha o null. Representa la fecha y hora del último login exitoso registrado en la base de datos. Si la cuenta nunca inició sesión, devuelve null.
 
 isTestUser es un booleano que identifica si la cuenta corresponde a una cuenta de prueba.
 
 Backend obtiene la identidad del JWT y consulta el estado actual de la cuenta. La respuesta excluye passwordHash.
+
+### BLOQUE 5B — EDICIÓN DEL PERFIL PROPIO
+
+#### `PATCH /api/usuarios/me`
+
+**Actor y alcance**
+
+D-040. CLIENT, TECHNICIAN o ADMIN con sesión y cuenta activa pueden editar su propio name. Únicamente CLIENT puede editar su propio phone. La cuenta se identifica desde la sesión.
+
+**Body JSON**
+
+Ejemplo para CLIENT:
+
+```json
+{
+  "name": "Ana Pérez",
+  "phone": "+5491164004700"
+}
+```
+
+Para TECHNICIAN y ADMIN, el único campo editable es name. El teléfono del técnico se informa obligatoriamente al registrarse y no puede modificarse en el MVP.
+
+name es un string no vacío, como en el registro. phone conserva el formato internacional del registro de CLIENT. La edición es parcial: los campos omitidos conservan su valor. No se admiten cambios de email, password, role, accountStatus, aprobación, especialidades, barrios ni otros campos mediante esta operación.
+
+**Respuesta exitosa: HTTP 200 OK**
+
+Devuelve los datos públicos actualizados del usuario, con la misma estructura y tipos de GET /api/usuarios/me, incluido phone como string o null. La respuesta excluye passwordHash.
+
+Ejemplo para CLIENT después de actualizar el nombre y el teléfono:
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Ana Pérez",
+  "email": "ana@example.com",
+  "phone": "+5491164004700",
+  "role": "CLIENT",
+  "accountStatus": "ACTIVE",
+  "technician": null,
+  "lastLoginAt": null,
+  "isTestUser": false
+}
+```
+
+Para TECHNICIAN, la respuesta conserva el teléfono propio sin modificarlo. Para ADMIN, phone permanece null.
+
+**Errores de validación**
+
+Un body vacío, incluido un objeto {}, o sin campos editables para el rol autenticado devuelve HTTP 400 Bad Request. También se rechaza cualquier campo no autorizado, aunque se envíe junto con campos válidos; no se aplica ninguna actualización parcial de esa petición.
+
+Los errores utilizan Content-Type application/problem+json, RFC 9457 y las convenciones comunes de autenticación y validación. Ejemplo para un body vacío:
+
+```json
+{
+  "type": "/problems/validation-error",
+  "title": "Datos inválidos",
+  "status": 400,
+  "detail": "Revisá los campos indicados.",
+  "errors": [
+    {
+      "field": "body",
+      "detail": "Informá al menos un campo editable para tu rol."
+    }
+  ]
+}
+```
+
+Cuando se envían campos no autorizados, errors identifica cada campo rechazado. Por ejemplo, phone no está autorizado para TECHNICIAN ni ADMIN, incluso si la petición también incluye name.
 
 ### BLOQUE 6 — CATÁLOGO DE ESPECIALIDADES
 
@@ -484,7 +562,6 @@ requestId es un UUID opcional. Se envía cuando la búsqueda corresponde a una s
 [
   {
     "id": "00000000-0000-4000-8000-000000000003",
-    "name": "Luis Gómez",
     "specialties": ["ELECTRICITY"],
     "neighborhoods": [
       {
@@ -496,11 +573,13 @@ requestId es un UUID opcional. Se envía cuando la búsqueda corresponde a una s
 ]
 ```
 
-id identifica Technician. name es string. specialties es un array de ServiceCategory. neighborhoods es un array de objetos con id UUID y name string.
+id identifica Technician. specialties es un array de ServiceCategory. neighborhoods es un array de objetos con id UUID y name string.
+
+La búsqueda no devuelve el nombre ni el teléfono del técnico. Conforme a RN-015 y RN-032, el cliente solo puede acceder a estos datos después de que el técnico acepte la solicitud.
 
 Solo aparecen técnicos aprobados, con cuenta activa, que coinciden con el servicio y el barrio y no tienen trabajos ACCEPTED o IN_PROGRESS.
 
-Con requestId, también se excluyen quienes rechazaron esa solicitud o dejaron vencer su oferta. El horario preferido no interviene en la búsqueda.
+Con requestId, también se excluyen quienes rechazaron esa solicitud o dejaron vencer su oferta (RN-008). D-054. Se excluye al técnico cuya asignación anterior en esa solicitud fue retirada por suspensión, incluso después de reactivar su cuenta; el historial se identifica por una oferta ACCEPTED con unassignedAt no nulo. D-050. Una oferta RELEASED no impide volver a seleccionar al técnico si cumple los requisitos de elegibilidad y disponibilidad; se mantienen las exclusiones por rechazo, vencimiento previo o D-054. El horario preferido no interviene en la búsqueda.
 
 ### BLOQUE 9A — CREACIÓN DE SOLICITUD
 
@@ -613,7 +692,8 @@ No recibe body ni parámetros de query.
     "technicianId": "00000000-0000-4000-8000-000000000003",
     "technicianName": "Luis Gómez",
     "createdAt": "2026-11-18T12:00:00.000Z",
-    "acceptedAt": "2026-11-18T13:00:00.000Z"
+    "acceptedAt": "2026-11-18T13:00:00.000Z",
+    "offerExpiresAt": null
   }
 ]
 ```
@@ -622,11 +702,13 @@ id y neighborhoodId son UUID. category es ServiceCategory, preferredTime es Pref
 
 description, neighborhoodName y technicianName son strings.
 
-technicianId, technicianName y acceptedAt admiten null mientras no haya una aceptación.
+technicianId y technicianName admiten null cuando no hay asignación. acceptedAt admite null mientras no haya una aceptación registrada; se conserva el historial de aceptación si D-041 devuelve la solicitud a PENDING.
 
 createdAt es Fecha y acceptedAt es Fecha o null.
 
 Solo devuelve solicitudes del cliente autenticado. Los nombres de barrio y técnico se incluyen en la misma respuesta. Backend carga las relaciones necesarias para el listado sin ejecutar una consulta adicional por cada fila.
+
+offerExpiresAt está presente en todos los elementos. Es una Fecha ISO 8601 UTC con milisegundos únicamente cuando la solicitud está PENDING y tiene una oferta PENDING con expiresAt estrictamente posterior al instante de consulta; devuelve null en cualquier otro caso, incluido el instante exacto del vencimiento. Backend utiliza un único instante temporal para todo el listado y selecciona únicamente expiresAt como dato adicional de la oferta. No expone su identificador ni la identidad de su destinatario y no modifica estados ni fechas almacenadas durante la consulta.
 
 ### BLOQUE 11 — OFERTAS RECIBIDAS
 
@@ -710,6 +792,8 @@ createdAt siempre es Fecha. acceptedAt, completedAt y cancelledAt son Fecha o nu
 
 La respuesta del técnico con oferta vigente queda limitada a la solicitud dirigida a él.
 
+Para el CLIENT titular, el detalle incorpora technicianPhone, un string obtenido de Technician.user.phone, después de aceptar la solicitud. No se entrega antes de la aceptación. D-043 regula por separado el acceso del técnico a los datos del cliente.
+
 ### BLOQUE 12B — DETALLE PARA EL TÉCNICO QUE ACEPTÓ
 
 #### `GET /api/solicitudes/:id`
@@ -738,7 +822,7 @@ La respuesta del técnico con oferta vigente queda limitada a la solicitud dirig
     "apartment": "B",
     "directions": "Tocar el timbre del departamento."
   },
-  "clientPhone": "+5491100000000"
+  "clientPhone": "+5491164004700"
 }
 ```
 
@@ -748,11 +832,11 @@ address es un objeto. street y streetNumber son strings. floor, apartment y dire
 
 clientPhone es un string obtenido de la cuenta del cliente.
 
-La dirección exacta y el teléfono solo se entregan después de comprobar que el técnico autenticado es quien aceptó.
+La dirección exacta y el teléfono solo se entregan después de comprobar que el técnico autenticado es el asignado y que la solicitud está ACCEPTED o IN_PROGRESS (D-043).
 
 Este ejemplo documenta la entrega de address y clientPhone durante ACCEPTED e IN_PROGRESS.
 
-Regla funcional pendiente: definir hasta cuándo el técnico que aceptó conserva acceso a dirección y teléfono después de COMPLETED o CANCELLED. La restricción temporal posterior al cierre requiere esa definición.
+D-043. En COMPLETED y CANCELLED se excluyen address y clientPhone de las respuestas al técnico, incluido el detalle y el historial.
 
 ### BLOQUE 13 — ENVÍO DE OTRA OFERTA
 
@@ -789,11 +873,15 @@ El técnico debe estar aprobado, tener cuenta activa, estar disponible y coincid
 
 id, requestId y technicianId son UUID. status es ServiceOfferStatus. createdAt y expiresAt son Fecha.
 
-REJECTED y EXPIRED excluyen al técnico de esa solicitud según RN-008. RELEASED no representa un rechazo ni un vencimiento.
+REJECTED y EXPIRED excluyen al técnico de esa solicitud según RN-008. D-054 también excluye al técnico con una oferta ACCEPTED cuya asignación fue retirada por suspensión (unassignedAt no nulo), incluso tras su reactivación. RELEASED no representa un rechazo, un vencimiento ni una asignación retirada. D-050. El cliente puede volver a seleccionar al técnico cuya oferta fue liberada si cumple los requisitos de elegibilidad y disponibilidad y no está excluido por RN-008 o D-054.
 
 La creación se realiza bajo control de concurrencia. Dos envíos simultáneos no pueden generar dos ofertas pendientes para la misma solicitud.
 
 Un reintento mientras ya existe una oferta vigente devuelve conflicto.
+
+S6-02.B implementa esta operación. Usa el orden de bloqueos cuentas, técnico, solicitud y ofertas; toma un único instante después de adquirirlos y revalida las condiciones dentro de la transacción. Los vencimientos almacenados se materializan únicamente si la creación de la nueva oferta se confirma. Un conflicto no deja cambios parciales ni modifica el historial de aceptación de la solicitud.
+
+D-054. El intento de volver a seleccionar al técnico cuya asignación fue retirada por suspensión devuelve HTTP 409 con type /problems/technician-excluded y detail «Ese técnico fue desasignado de esta solicitud por suspensión. Elegí otro técnico.». Se conservan las validaciones y la precedencia de errores existentes; no se crea una oferta ni se modifica el historial al rechazar la operación.
 
 ### BLOQUE 14 — ACEPTACIÓN DE OFERTA
 
@@ -836,6 +924,12 @@ Si cambió a otro estado, el reintento devuelve conflicto.
 
 El control de concurrencia impide asignar dos técnicos a una solicitud o dos trabajos activos al mismo técnico.
 
+S6-02.C implementa la aceptación y la liberación en una única transacción. Reutiliza la validación de cuenta y aprobación bajo locks, con orden cuentas → técnico → solicitud → ofertas. Antes de tomar el único instante de referencia, bloquea tanto las ofertas de la solicitud como las demás ofertas PENDING del técnico, ordenadas por ID. La clasificación RELEASED/EXPIRED se realiza después de cualquier espera por esos bloqueos, mediante operaciones agrupadas.
+
+La respuesta conserva el contrato existente: acceptedAt corresponde a la primera aceptación histórica de ServiceRequest. Solo se completa cuando era null. La aceptación de cada oferta se registra internamente en ServiceOffer.acceptedAt, con unassignedAt nulo para la nueva asignación. El reintento exitoso exige solicitud todavía ACCEPTED, técnico asignado coincidente y oferta ACCEPTED no retirada; no vuelve a asignar, cambiar timestamps ni liberar ofertas. IN_PROGRESS, COMPLETED y CANCELLED devuelven conflicto. Las solicitudes relacionadas con las ofertas liberadas no se actualizan.
+
+La aceptación sucesiva por otro técnico preserva la oferta aceptada y retirada anterior. D-054 impide volver a seleccionar al técnico retirado por suspensión para esa misma solicitud, incluso después de reactivarlo.
+
 ### BLOQUE 15 — RECHAZO DE OFERTA
 
 #### `PATCH /api/solicitudes/:id/rechazar`
@@ -869,6 +963,8 @@ Backend conserva el motivo mediante REJECTED. La falta de respuesta durante 24 h
 Si esa oferta ya fue rechazada por el mismo técnico, devuelve HTTP 200 con el rechazo registrado. No modifica la solicitud ni las ofertas posteriores.
 
 Si la oferta fue aceptada, venció, se liberó o se canceló, el rechazo devuelve conflicto.
+
+S6-02.B implementa esta operación y su reintento. Se conserva el mismo orden de locks y un único instante posterior a los bloqueos. El rechazo nuevo verifica disponibilidad; el reintento reconoce primero el rechazo ya registrado y no repite esa decisión ni altera ofertas posteriores. La operación no modifica la solicitud ni sus fechas, ni los timestamps históricos de las ofertas.
 
 ### BLOQUE 16 — TRABAJOS DEL TÉCNICO
 
@@ -910,6 +1006,8 @@ acceptedAt es Fecha. completedAt y cancelledAt son Fecha o null.
 Solo devuelve solicitudes que fueron asignadas al técnico autenticado. Incluye trabajos activos y su historial de trabajos completados o cancelados después de la aceptación.
 
 El detalle de cada solicitud se consulta mediante GET /api/solicitudes/:id.
+
+Implementado en S6-03. La selección usa ServiceRequest.technicianId y los estados ACCEPTED, IN_PROGRESS, COMPLETED y CANCELLED; no convierte las ofertas históricas en asignaciones vigentes ni incluye PENDING después de una retirada D-041. El listado devuelve exclusivamente los campos del ejemplo, sin dirección exacta, contactos, datos del cliente ni ofertas. No realiza escrituras ni consultas por cada elemento.
 
 ### BLOQUE 17 — INICIO DEL TRABAJO
 
@@ -977,6 +1075,10 @@ La finalización y su fecha se registran en una misma operación. El trabajo dej
 
 Si la solicitud ya está COMPLETED y corresponde al mismo técnico, devuelve HTTP 200 con completedAt original. No repite la finalización.
 
+S6-03 implementa inicio y finalización reutilizando los bloqueos de cuentas → técnico → solicitud → ofertas y revalidando cuenta activa, aprobación y asignación dentro de la transacción. Captura un único instante después de los locks. Inicio registra updatedAt; finalización registra completedAt y updatedAt. Las dos operaciones conservan acceptedAt, technicianId y el historial de ofertas. No existe un timestamp startedAt en el contrato ni se incorpora uno.
+
+La asignación exigida por estas operaciones se comprueba antes del estado: un técnico no asignado recibe HTTP 404 aunque sea destinatario de una oferta PENDING consultable. Para un técnico asignado, un estado incompatible devuelve HTTP 409; los reintentos expresamente admitidos conservan sus fechas y no escriben. Las consultas de detalle existentes preservan D-043: dirección y teléfono del cliente únicamente en ACCEPTED e IN_PROGRESS; se excluyen después de completar.
+
 ### BLOQUE 19 — CANCELACIÓN DE SOLICITUD
 
 #### `PATCH /api/solicitudes/:id/cancelar`
@@ -1020,6 +1122,8 @@ Si ya fue cancelada por la misma cuenta, devuelve HTTP 200 con la cancelación o
 
 Las solicitudes COMPLETED no admiten cancelación. Una carrera entre aceptar y cancelar se resuelve comprobando el estado bajo control de concurrencia.
 
+S6-03 implementa únicamente la cancelación del CLIENT titular; las cancelaciones administrativas siguen reservadas para S6-04. Bloquea la cuenta del cliente, la solicitud y sus ofertas, sin tomar un lock de técnico porque PENDING no tiene asignación vigente. Revalida titularidad, estado PENDING y technicianId nulo, y utiliza un solo instante posterior a esos bloqueos. En ese instante, expiresAt igual o anterior se clasifica EXPIRED y el resto de ofertas PENDING se clasifica CANCELLED mediante dos operaciones agrupadas. Los demás estados de oferta y sus timestamps no se modifican. Una primera aceptación histórica conservada por D-041 no impide la cancelación válida de la solicitud que volvió a PENDING.
+
 ### BLOQUE 20 — LISTADO ADMINISTRATIVO DE USUARIOS
 
 #### `GET /api/admin/usuarios`
@@ -1030,7 +1134,7 @@ ADMIN con cuenta activa. Devuelve HTTP 200.
 
 **Body JSON**
 
-No recibe body ni parámetros de query.
+No recibe body. Admite únicamente los filtros opcionales role (CLIENT, TECHNICIAN o ADMIN) y accountStatus (ACTIVE o SUSPENDED), combinados mediante AND. Los valores son exactos; campos desconocidos, valores vacíos, enums inválidos o parámetros repetidos devuelven 400.
 
 **Respuesta JSON**
 
@@ -1065,15 +1169,16 @@ ADMIN con cuenta activa. Consulta todas las solicitudes según D-032. Devuelve H
 
 **Body JSON**
 
-No recibe body ni parámetros de query.
+No recibe body. Admite únicamente status opcional con un estado de ServiceRequestStatus. Un parámetro desconocido, repetido, vacío o con enum inválido devuelve 400.
 
-**Respuesta JSON propuesta**
+**Respuesta JSON**
 
 ```json
 [
   {
     "id": "00000000-0000-4000-8000-000000000005",
     "category": "ELECTRICITY",
+    "description": "Necesito revisar un enchufe que dejó de funcionar.",
     "neighborhoodId": "00000000-0000-4000-8000-000000000004",
     "neighborhoodName": "Caballito",
     "preferredTime": "ANY",
@@ -1097,7 +1202,7 @@ technicianId y technicianName admiten null. createdAt es Fecha. Las demás fecha
 
 D-032 y D-033. La respuesta excluye dirección exacta y teléfono. El barrio es el único dato de ubicación.
 
-Regla funcional pendiente: confirmar si Admin recibe description y cómo se garantiza que el texto libre respete D-032 y D-033. El ejemplo omite ese campo como una variante pendiente de confirmación. Admin conserva el barrio como único dato de ubicación y nunca recibe la dirección exacta ni el teléfono del cliente.
+Precisión aprobada en S6-04: la respuesta incluye además description, string íntegro de la solicitud. Se excluyen los campos estructurados de dirección exacta y teléfono; el barrio es la única ubicación estructurada. No se aplica redacción automática. Existe el riesgo residual de que el cliente haya escrito datos personales dentro de description, cuyo contenido íntegro queda expresamente autorizado para ADMIN.
 
 ### BLOQUE 22 — LISTADO DE PERFILES TÉCNICOS
 
@@ -1234,7 +1339,7 @@ La aprobación requiere los datos y las matrículas exigidas para las especialid
 
 Repetir el mismo valor devuelve HTTP 200 sin repetir efectos. La evaluación inicial de un perfil PENDING permite registrar APPROVED o REJECTED.
 
-Regla funcional pendiente: definir si se permite cambiar una aprobación ya emitida o reevaluar un perfil REJECTED, y cuáles son las transiciones y condiciones correspondientes. Esta autorización no se deriva de la regla técnica de reintentos.
+D-042. La reevaluación de perfiles técnicos y el cambio de una decisión de aprobación o rechazo ya emitida quedan fuera del MVP. Solo se permite la evaluación inicial desde PENDING y el reintento del mismo resultado ya registrado. Una decisión diferente sobre un perfil ya evaluado constituye un conflicto de estado; la regla de reintentos no autoriza reevaluarlo.
 
 ### BLOQUE 25 — SUSPENSIÓN DE CUENTA
 
@@ -1246,7 +1351,15 @@ ADMIN con cuenta activa. Puede suspender cuentas CLIENT y TECHNICIAN, según D-0
 
 **Body JSON**
 
-No recibe body. :id es el UUID de User.
+:id es el UUID de User. El body es opcional y admite exclusivamente confirmInProgressCancellation de tipo booleano estricto:
+
+```json
+{
+  "confirmInProgressCancellation": true
+}
+```
+
+La ausencia de body, un objeto vacío o false no confirman la cancelación. Si existe alguna solicitud IN_PROGRESS afectada, devuelve 409 /problems/invalid-state sin modificar cuenta, solicitudes, ofertas ni timestamps. Con true se cancelan todas las IN_PROGRESS afectadas y se suspende la cuenta en una única transacción. null, strings, números, arrays o campos adicionales devuelven 400; no hay coerción de tipos. Sin solicitudes IN_PROGRESS no se exige confirmación. Solo se administran cuentas CLIENT y TECHNICIAN; una cuenta ADMIN, incluida la propia, no admite suspensión ni reactivación por estos endpoints (403).
 
 **Respuesta JSON**
 
@@ -1260,13 +1373,23 @@ No recibe body. :id es el UUID de User.
 
 id es UUID. role es UserRole. accountStatus es AccountStatus.
 
-La suspensión bloquea el acceso a las rutas protegidas mediante la comprobación del estado actual de la cuenta. La aprobación del perfil técnico se conserva por separado.
+D-051. La suspensión bloquea el login y el acceso a las rutas protegidas, incluso con un JWT vigente, mediante la comprobación del estado actual de la cuenta. La aprobación del perfil técnico se conserva por separado.
 
 **Reintentos**
 
 Si la cuenta ya está SUSPENDED, devuelve HTTP 200 sin repetir efectos.
 
-Regla funcional pendiente: definir cómo se resuelven los trabajos activos de una cuenta suspendida. Esta operación actualiza accountStatus y aplica el bloqueo de acceso. Cualquier cancelación debe cumplir D-025 y D-026.
+D-041. Si el técnico tiene una solicitud ACCEPTED, esta vuelve a PENDING y queda sin técnico asignado. Si está IN_PROGRESS, Admin debe confirmar la cancelación, respetando D-026 y RN-027. Esta regla corresponde a la suspensión; no es la liberación de otras ofertas por aceptación de D-029.
+
+D-049. Al suspender al técnico, las ofertas pendientes y vigentes dirigidas a él pasan a RELEASED; las ya vencidas se registran como EXPIRED. Las solicitudes correspondientes quedan PENDING y sin técnico asignado.
+
+D-052. Al suspender al cliente, sus solicitudes PENDING y ACCEPTED se cancelan. Para las solicitudes IN_PROGRESS, Admin debe confirmar la cancelación. Se aplican las reglas de cierre de ofertas del bloque 19 y se conserva el historial.
+
+S6-04 conserva ServiceRequest.acceptedAt como primera aceptación histórica. Al retirar una asignación ACCEPTED por D-041, su ServiceOffer conserva ACCEPTED y acceptedAt, registra unassignedAt y la solicitud vuelve a PENDING sin técnico asignado. No se utiliza unassignedAt para cancelación ordinaria, finalización ni liberación de ofertas pendientes. Las cancelaciones D-052 conservan la asignación y las aceptaciones históricas; solo cierran ofertas PENDING, vigentes como CANCELLED y vencidas como EXPIRED.
+
+Las escrituras administrativas revalidan ADMIN ACTIVE dentro de la transacción. Se bloquean las cuentas relacionadas en orden por ID, luego técnicos, solicitudes y ofertas en el mismo orden determinista. La suspensión comprueba nuevamente su conjunto de participantes después de bloquear las cuentas: si apareció una cuenta no bloqueada, devuelve 409 sin efectos en vez de adquirir locks fuera del protocolo. Se captura un único instante después de todos los locks y se utilizan actualizaciones agrupadas. Los reintentos válidos no escriben ni vuelven a aplicar los efectos. No se amplían índices, schema ni privilegios de PostgreSQL.
+
+D-054. La retirada de una asignación por suspensión excluye al técnico de esa solicitud, incluso después de reactivarlo. GET /api/tecnicos con requestId omite al técnico y POST /api/solicitudes/:id/ofertas rechaza su reselección con HTTP 409 /problems/technician-excluded. La reactivación no elimina la exclusión; no impide recibir otras solicitudes. D-050 conserva la reselección de ofertas RELEASED cuando no existe otra exclusión.
 
 ### BLOQUE 26 — REACTIVACIÓN DE CUENTA
 
@@ -1300,7 +1423,48 @@ Un técnico también necesita approvalStatus APPROVED y cumplir las condiciones 
 
 Si la cuenta ya está ACTIVE, devuelve HTTP 200 sin repetir efectos.
 
-La reactivación no modifica automáticamente el estado de solicitudes u ofertas anteriores.
+D-053. La reactivación restablece el acceso según el rol y las condiciones vigentes, pero no restaura solicitudes ni ofertas anteriores.
+
+### BLOQUE 27 — ESTADÍSTICAS DEL PANEL ADMINISTRATIVO
+
+#### `GET /api/admin/stats`
+
+ADMIN con cuenta ACTIVE y JWT válido. Devuelve HTTP 200 con los tres widgets calculados por Backend, exclusivamente agregados y sin datos personales. No recibe parámetros: `asOf`, filtros y cualquier otro parámetro producen HTTP 400 `/problems/validation-error`. El reloj controlado se inyecta únicamente en las pruebas, sin mecanismos de simulación por HTTP.
+
+**Respuesta JSON**
+
+Ejemplo Golden con referencia de prueba `2026-12-07T15:00:00.000Z`:
+
+```json
+{
+  "generatedAt": "2026-12-07T15:00:00.000Z",
+  "filters": { "excludeTestUsers": true, "excludeAdminModeration": true },
+  "matchRate": {
+    "current": { "from": "2026-11-29T15:00:00.000Z", "to": "2026-12-06T15:00:00.000Z", "accepted": 10, "total": 13, "value": 76.92 },
+    "previous": { "from": "2026-11-22T15:00:00.000Z", "to": "2026-11-29T15:00:00.000Z", "accepted": 1, "total": 1, "value": 100 },
+    "deltaPp": -23.08,
+    "historical": { "to": "2026-12-06T15:00:00.000Z", "accepted": 11, "total": 14, "value": 78.57 }
+  },
+  "pendingRequests": { "total": 3, "withActiveOffer": 1, "withoutActiveOffer": 2, "olderThan24h": 2 },
+  "technicians": { "approvedActive": 5, "availableNow": 2, "pendingApproval": 1 }
+}
+```
+
+**Criterios de cálculo**
+
+- Una referencia UTC por petición determina `generatedAt` y todos los límites. `current` incluye solicitudes creadas en `[ahora − 8 días, ahora − 24 horas)`; `previous`, en `[ahora − 15 días, ahora − 8 días)`; `historical`, antes de `ahora − 24 horas`, sin límite inferior. `from` es inclusivo y `to` exclusivo.
+- D-055 prevalece sobre la fórmula anterior de DA basada únicamente en ServiceRequest.acceptedAt: `accepted` cuenta solicitudes con al menos una oferta ACCEPTED y unassignedAt nulo. Una aceptación histórica desasignada no cuenta; una aceptación posterior vuelve a contar una sola vez. Una cancelación por Admin conserva el match si la oferta aceptada no fue desasignada. No se modifica la primera aceptación de ServiceRequest ni se calcula Liquidez.
+- R2 está activo: las solicitudes excluyen clientes con isTestUser=true; las ofertas consideradas excluyen técnicos de prueba y el widget de técnicos excluye sus cuentas. La disponibilidad sigue exigiendo ausencia de cualquier trabajo ACCEPTED o IN_PROGRESS, también si pertenece a un cliente de prueba.
+- `excludeAdminModeration=true` excluye de las tres cohortes las solicitudes sin primera aceptación cuyo cancelador tiene rol ADMIN. DQ-09 aplica `COALESCE(uc.role::text, '')`: un cancelador nulo no elimina la solicitud. La exclusión de moderación no altera la foto de pendientes ni los conteos de técnicos.
+- `value` es `100 × accepted / total`, redondeado a dos decimales; devuelve null si total=0. `deltaPp` resta los valores actual y anterior, a dos decimales, y es null si alguno es null.
+- `pendingRequests.total` cuenta solicitudes PENDING. `withActiveOffer` exige una oferta PENDING con expiresAt estrictamente posterior al reloj; el vencimiento se interpreta sin escribir EXPIRED. `withoutActiveOffer` es la diferencia. `olderThan24h` cuenta pendientes con createdAt menor o igual a `ahora − 24 horas`.
+- `approvedActive` cuenta perfiles APPROVED con cuenta ACTIVE; `availableNow`, los mismos sin trabajos ACCEPTED o IN_PROGRESS; `pendingApproval`, perfiles PENDING con cuenta ACTIVE. No son métricas de actividad reciente ni filtros por categoría o barrio.
+
+Las ventanas son relativas al reloj, no a días calendario. Los estados son los actuales: el endpoint no reconstruye estados pasados. Una única consulta SQL parametrizada obtiene los tres widgets con un mismo snapshot, sin cargar registros individuales ni introducir consultas por elemento. El objetivo es menos de 500 ms con Volume local; no se incorpora caché.
+
+**Errores**
+
+HTTP 401 para token ausente, inválido o vencido; HTTP 403 para rol sin permiso o cuenta suspendida; HTTP 400 para parámetros no admitidos. Los errores inesperados producen HTTP 500 RFC 9457 con traceId y sin consultas, parámetros ni detalles internos. La autenticación y autorización preceden a la validación de parámetros.
 
 ### Manejo de errores
 
@@ -1382,6 +1546,32 @@ Si el body contiene JSON mal formado, devuelve HTTP 400 con type /problems/inval
 
 Frontend muestra errors en el campo correspondiente. Puede convertir el email a minúsculas antes de enviarlo. Un registro con un email existente conserva HTTP 409 y /problems/email-already-registered.
 
+##### HTTP 413
+
+Cuando el parser rechaza un body por superar el tamaño máximo permitido, devuelve Content-Type application/problem+json:
+
+```json
+{
+  "type": "/problems/payload-too-large",
+  "title": "Solicitud demasiado grande",
+  "status": 413,
+  "detail": "El cuerpo de la solicitud supera el tamaño máximo permitido."
+}
+```
+
+##### HTTP 415
+
+Cuando el parser rechaza un formato, charset o codificación no soportados, devuelve Content-Type application/problem+json:
+
+```json
+{
+  "type": "/problems/unsupported-media-type",
+  "title": "Formato no soportado",
+  "status": 415,
+  "detail": "El formato o la codificación de la solicitud no están soportados."
+}
+```
+
 #### BLOQUE 3 — AUTENTICACIÓN
 
 ##### HTTP 401
@@ -1405,6 +1595,8 @@ El mismo mensaje se utiliza tanto para un email inexistente como para una contra
 
 - Token ausente en una ruta protegida
 
+Este caso corresponde exclusivamente a la ausencia del encabezado Authorization. Devuelve HTTP 401 con type /problems/authentication-required y WWW-Authenticate: Bearer realm="urbanfix".
+
 ```json
 {
   "type": "/problems/authentication-required",
@@ -1415,6 +1607,8 @@ El mismo mensaje se utiliza tanto para un email inexistente como para una contra
 ```
 
 - Token inválido
+
+Si Authorization está presente pero vacío o contiene solo espacios, si contiene Bearer sin token, o si el token está malformado o tiene una firma inválida, devuelve HTTP 401 con type /problems/invalid-token. Un JWT correctamente firmado pero vencido devuelve HTTP 401 con type /problems/token-expired, según el bloque 4.
 
 ```json
 {
@@ -1713,12 +1907,6 @@ Todas las operaciones pueden devolver HTTP 500 ante una falla inesperada.
 
 ## Puntos pendientes para cerrar el contrato
 
-Las decisiones técnicas de Backend están incorporadas en los contratos y en el manejo de errores. Los siguientes comportamientos requieren una definición funcional y están señalados también en la operación correspondiente.
+Las decisiones aprobadas sobre `description` íntegro para ADMIN y `confirmInProgressCancellation` están incorporadas en las operaciones administrativas y en el manejo de errores. No constituyen decisiones pendientes.
 
-1. Regla funcional pendiente: definir hasta cuándo el técnico que aceptó conserva acceso a la dirección exacta y al teléfono del cliente cuando la solicitud pasa a COMPLETED o CANCELLED.
-
-2. Regla funcional pendiente: confirmar si Admin recibe description y qué tratamiento permite mostrarlo respetando D-032 y D-033, dado que el texto libre puede contener datos restringidos.
-
-3. Regla funcional pendiente: definir cómo se resuelven las solicitudes y trabajos activos de cuentas CLIENT o TECHNICIAN suspendidas, respetando las condiciones de cancelación de D-025 y D-026.
-
-4. Regla funcional pendiente: definir si Admin puede cambiar una aprobación ya emitida o reevaluar un perfil REJECTED, incluyendo las transiciones y condiciones permitidas.
+D-054 resuelve la reselección tras una retirada D-041: el técnico queda excluido de esa solicitud incluso después de reactivarlo. No constituye una decisión pendiente. Se conserva la representación histórica mediante ServiceRequest.acceptedAt como primera aceptación y ServiceOffer.acceptedAt/unassignedAt internos, sin agregar campos públicos ni cambiar estados o relaciones.

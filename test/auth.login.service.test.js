@@ -22,6 +22,7 @@ async function fixture(overrides = {}) {
         return user;
       },
       update: async query => { writes.push(query); return user; },
+      findUnique: async () => ({ accountStatus: user.accountStatus }),
     } },
     comparePassword: bcrypt.compare,
     signToken: payload => jwt.sign(payload, secret, { algorithm: 'HS256', expiresIn: 3600 }),
@@ -43,7 +44,7 @@ test('login devuelve identidad segura, JWT verificable y fecha anterior', async 
   assert.equal(payload.exp - payload.iat, 3600);
   assert.deepEqual(Object.keys(payload).sort(), ['exp', 'iat', 'role', 'userId']);
   assert.throws(() => jwt.verify(result.accessToken, 'wrong-key'));
-  assert.deepEqual(writes, [{ where: { id: 'user-id' }, data: { lastLoginAt: current } }]);
+  assert.deepEqual(writes, [{ where: { id: 'user-id', accountStatus: 'ACTIVE' }, data: { lastLoginAt: current } }]);
 });
 
 test('login incorrecto devuelve 401 uniforme y nunca actualiza fecha', async () => {
@@ -66,6 +67,17 @@ test('login incorrecto devuelve 401 uniforme y nunca actualiza fecha', async () 
 test('cuenta suspendida con credenciales correctas devuelve 403 sin efectos', async () => {
   const { deps, writes } = await fixture({ accountStatus: 'SUSPENDED' });
   deps.signToken = () => assert.fail('No debe emitir token');
+  await assert.rejects(loginUser(input, deps), error => error.status === 403 && error.type === '/problems/account-suspended');
+  assert.equal(writes.length, 0);
+});
+
+test('D-051: una suspensión concurrente impide devolver JWT y persistir lastLoginAt con una lectura ACTIVE anterior', async () => {
+  const { deps, writes } = await fixture();
+  deps.prisma.user.findUnique = async () => ({ accountStatus: 'SUSPENDED' });
+  deps.prisma.user.update = async args => {
+    if (args.where.accountStatus === 'ACTIVE') throw Object.assign(new Error('controlled'), { code: 'P2025' });
+    writes.push(args);return {};
+  };
   await assert.rejects(loginUser(input, deps), error => error.status === 403 && error.type === '/problems/account-suspended');
   assert.equal(writes.length, 0);
 });
